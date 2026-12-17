@@ -1,0 +1,677 @@
+{
+  "version": "4.3.0",
+  "data": "Hai phiên giả lập độc lập với bốn lượt API. Ba nhánh thử thêm bắt đầu từ lượt after đã lưu. Các ảnh web phát lại bốn phản hồi đầu.",
+  "turns": [
+    {
+      "message": "Chị bán bún bò, muốn vay vốn.",
+      "session": 1,
+      "request": {
+        "sentence": "chi ban bun bo muon vay von",
+        "types": [],
+        "last": "need",
+        "known": [],
+        "hints": [],
+        "context": {
+          "activity": "Ăn uống"
+        },
+        "tags": [
+          "Quán bún"
+        ],
+        "history": [],
+        "skipped": [],
+        "signals": [],
+        "allowed": [
+          "sectorCheck"
+        ],
+        "refs": [],
+        "profile": {
+          "kind": "Hộ kinh doanh",
+          "industry": "Dịch vụ cho doanh nghiệp",
+          "months": 10,
+          "staff": 2,
+          "electronicInvoices": true,
+          "missing": [
+            "Sao kê tài khoản",
+            "Báo cáo tài chính"
+          ],
+          "pending": [],
+          "paymentWithinWeek": true,
+          "hasConfirmedReceivable": false,
+          "comparison": {
+            "activity": "conflict",
+            "specialty": "declared"
+          },
+          "reported": {
+            "activity": "Ăn uống",
+            "specialty": "Bán bún"
+          }
+        },
+        "address": "chị"
+      },
+      "returned": {
+        "items": [],
+        "focus": "sectorCheck",
+        "question": "Chị bán bún thêm bên cạnh dịch vụ cho doanh nghiệp hay đã chuyển hẳn sang bán bún rồi ạ?",
+        "basis": "Chưa rõ bán bún là hoạt động bổ sung hay thay thế, cần xác nhận để ghi đúng hoạt động kinh doanh hiện tại."
+      },
+      "mode": "GPT",
+      "question": "Chị bán bún thêm bên cạnh dịch vụ cho doanh nghiệp hay đã chuyển hẳn sang bán bún rồi ạ?",
+      "basis": "Chưa rõ bán bún là hoạt động bổ sung hay thay thế, cần xác nhận để ghi đúng hoạt động kinh doanh hiện tại.",
+      "elapsed": 5.36
+    },
+    {
+      "message": "Chị bán bún là làm thêm thôi, vẫn làm dịch vụ cho doanh nghiệp.",
+      "session": 1,
+      "request": {
+        "sentence": "chi ban bun lam them van lam dich vu cho doanh nghiep",
+        "types": [],
+        "last": "sectorCheck",
+        "known": [
+          "activity",
+          "specialty"
+        ],
+        "hints": [],
+        "context": {
+          "activity": "Ăn uống"
+        },
+        "tags": [
+          "Quán bún"
+        ],
+        "history": [
+          {
+            "topic": "need",
+            "fields": [
+              "activity",
+              "specialty"
+            ],
+            "skipped": false,
+            "approx": false,
+            "tags": [
+              "Quán bún"
+            ]
+          }
+        ],
+        "skipped": [],
+        "signals": [],
+        "allowed": [
+          "need",
+          "purpose",
+          "due",
+          "bill",
+          "cash",
+          "incoming",
+          "payday",
+          "source",
+          "revenue",
+          "goods",
+          "overhead",
+          "debt",
+          "home"
+        ],
+        "refs": [],
+        "profile": {
+          "kind": "Hộ kinh doanh",
+          "industry": "Dịch vụ cho doanh nghiệp",
+          "months": 10,
+          "staff": 2,
+          "electronicInvoices": true,
+          "missing": [
+            "Sao kê tài khoản",
+            "Báo cáo tài chính"
+          ],
+          "pending": [],
+          "paymentWithinWeek": true,
+          "hasConfirmedReceivable": false,
+          "comparison": {
+            "activity": "declared",
+            "specialty": "declared"
+          },
+          "reported": {
+            "activity": "Ăn uống",
+            "specialty": "Bán bún",
+            "relationship": "Hoạt động bổ sung"
+          }
+        },
+        "address": "chị"
+      },
+      "returned": {
+        "items": [],
+        "focus": "purpose",
+        "question": "Khoản chị đang cần xoay là để chi cho quán bún hay cho công việc dịch vụ cho doanh nghiệp ạ?",
+        "basis": "Xác định khoản chi thuộc hoạt động nào giúp chuyên viên đối chiếu với nguồn tiền trả phù hợp."
+      },
+      "mode": "GPT",
+      "question": "Khoản chị đang cần xoay là để chi cho quán bún hay cho công việc dịch vụ cho doanh nghiệp ạ?",
+      "basis": "Xác định khoản chi thuộc hoạt động nào giúp chuyên viên đối chiếu với nguồn tiền trả phù hợp.",
+      "elapsed": 2.4
+    },
+    {
+      "message": "Tôi làm vệ sinh công nghiệp cho các nhà máy. Tôi phải trả cho thầu phụ 287 triệu ngày 05/12, có sẵn 52 triệu.",
+      "session": 2,
+      "request": {
+        "sentence": "toi lam ve sinh cong nghiep cho nha may toi phai tra cho thau phu V0 ngay V1 co san V2",
+        "types": [
+          "money",
+          "date",
+          "money"
+        ],
+        "last": "need",
+        "known": [],
+        "hints": [
+          "bill",
+          "due",
+          "cash"
+        ],
+        "context": {
+          "activity": "Dịch vụ",
+          "purpose": "Chi phí thầu phụ"
+        },
+        "tags": [],
+        "history": [],
+        "skipped": [],
+        "signals": [],
+        "allowed": [
+          "serviceProof",
+          "need",
+          "incoming",
+          "payday",
+          "source",
+          "revenue",
+          "goods",
+          "overhead",
+          "debt",
+          "home"
+        ],
+        "refs": [
+          "bill",
+          "cash",
+          "due"
+        ],
+        "profile": {
+          "kind": "Hộ kinh doanh",
+          "industry": "Dịch vụ cho doanh nghiệp",
+          "months": 10,
+          "staff": 2,
+          "electronicInvoices": true,
+          "missing": [
+            "Sao kê tài khoản",
+            "Báo cáo tài chính"
+          ],
+          "pending": [],
+          "paymentWithinWeek": true,
+          "hasConfirmedReceivable": false,
+          "comparison": {
+            "activity": "match",
+            "specialty": "declared",
+            "payee": "declared",
+            "due": "match",
+            "bill": "near",
+            "cash": "near"
+          },
+          "reported": {
+            "activity": "Dịch vụ",
+            "specialty": "Vệ sinh công nghiệp",
+            "payee": "Thầu phụ"
+          }
+        }
+      },
+      "returned": {
+        "items": [
+          {
+            "index": 0,
+            "key": "bill"
+          },
+          {
+            "index": 1,
+            "key": "due"
+          },
+          {
+            "index": 2,
+            "key": "cash"
+          }
+        ],
+        "focus": "serviceProof",
+        "question": "Nhà máy đã xác nhận nghiệm thu đợt vệ sinh này chưa ạ?",
+        "basis": "Xác nhận nghiệm thu giúp làm rõ căn cứ thu tiền từ nhà máy để trả khoản vốn."
+      },
+      "mode": "GPT",
+      "question": "Nhà máy đã xác nhận nghiệm thu đợt vệ sinh này chưa ạ?",
+      "basis": "Xác nhận nghiệm thu giúp làm rõ căn cứ thu tiền từ nhà máy để trả khoản vốn.",
+      "elapsed": 2.11
+    },
+    {
+      "message": "Bên thuê dịch vụ thường thanh toán sau 30 ngày kể từ ngày nghiệm thu. Tôi chưa có biên bản nghiệm thu.",
+      "session": 2,
+      "request": {
+        "sentence": "ben thue dich vu thuong thanh toan sau khoang ngay tu ngay nghiem thu toi chua co bien ban nghiem thu",
+        "types": [],
+        "last": "serviceProof",
+        "known": [
+          "activity",
+          "specialty",
+          "payee",
+          "purpose",
+          "bill",
+          "due",
+          "cash"
+        ],
+        "hints": [],
+        "context": {
+          "activity": "Dịch vụ",
+          "purpose": "Chi phí thầu phụ"
+        },
+        "tags": [],
+        "history": [
+          {
+            "topic": "need",
+            "fields": [
+              "activity",
+              "specialty",
+              "payee",
+              "purpose",
+              "bill",
+              "due",
+              "cash"
+            ],
+            "skipped": false,
+            "approx": false,
+            "tags": []
+          }
+        ],
+        "skipped": [],
+        "signals": [],
+        "allowed": [
+          "need",
+          "incoming",
+          "payday",
+          "source",
+          "revenue",
+          "goods",
+          "overhead",
+          "debt",
+          "home"
+        ],
+        "refs": [
+          "bill",
+          "cash",
+          "due"
+        ],
+        "profile": {
+          "kind": "Hộ kinh doanh",
+          "industry": "Dịch vụ cho doanh nghiệp",
+          "months": 10,
+          "staff": 2,
+          "electronicInvoices": true,
+          "missing": [
+            "Sao kê tài khoản",
+            "Báo cáo tài chính"
+          ],
+          "pending": [],
+          "paymentWithinWeek": true,
+          "hasConfirmedReceivable": false,
+          "comparison": {
+            "activity": "match",
+            "specialty": "declared",
+            "terms": "declared",
+            "proof": "declared",
+            "payee": "declared",
+            "due": "match",
+            "bill": "near",
+            "cash": "near"
+          },
+          "reported": {
+            "activity": "Dịch vụ",
+            "specialty": "Vệ sinh công nghiệp",
+            "payee": "Thầu phụ",
+            "proof": "Chưa có biên bản nghiệm thu",
+            "terms": "Đã nêu khoảng chờ, chưa thay thế ngày thu"
+          }
+        }
+      },
+      "returned": {
+        "items": [],
+        "focus": "payday",
+        "question": "Bên thuê đã hẹn ngày nào trả tiền đợt vệ sinh này chưa ạ?",
+        "basis": "Ngày dự kiến thu giúp đối chiếu với hạn trả thầu phụ."
+      },
+      "mode": "GPT",
+      "question": "Bên thuê đã hẹn ngày nào trả tiền đợt vệ sinh này chưa ạ?",
+      "basis": "Ngày dự kiến thu giúp đối chiếu với hạn trả thầu phụ.",
+      "elapsed": 2.23
+    }
+  ],
+  "branches": [
+    {
+      "message": "Cho quán bún.",
+      "after": 2,
+      "request": {
+        "sentence": "cho quan bun",
+        "types": [],
+        "last": "purpose",
+        "known": [
+          "activity",
+          "specialty",
+          "relationship"
+        ],
+        "hints": [],
+        "context": {
+          "activity": "Ăn uống"
+        },
+        "tags": [
+          "Quán bún"
+        ],
+        "history": [
+          {
+            "topic": "need",
+            "fields": [
+              "activity",
+              "specialty"
+            ],
+            "skipped": false,
+            "approx": false,
+            "tags": [
+              "Quán bún"
+            ]
+          },
+          {
+            "topic": "sectorCheck",
+            "fields": [
+              "activity",
+              "specialty",
+              "relationship"
+            ],
+            "skipped": false,
+            "approx": false,
+            "tags": [
+              "Quán bún"
+            ]
+          }
+        ],
+        "skipped": [],
+        "signals": [],
+        "allowed": [
+          "need",
+          "purpose",
+          "due",
+          "bill",
+          "cash",
+          "incoming",
+          "payday",
+          "source",
+          "revenue",
+          "goods",
+          "overhead",
+          "debt",
+          "home"
+        ],
+        "refs": [],
+        "profile": {
+          "kind": "Hộ kinh doanh",
+          "industry": "Dịch vụ cho doanh nghiệp",
+          "months": 10,
+          "staff": 2,
+          "electronicInvoices": true,
+          "missing": [
+            "Sao kê tài khoản",
+            "Báo cáo tài chính"
+          ],
+          "pending": [],
+          "paymentWithinWeek": true,
+          "hasConfirmedReceivable": false,
+          "comparison": {
+            "activity": "declared",
+            "fundingActivity": "declared",
+            "specialty": "declared"
+          },
+          "reported": {
+            "activity": "Ăn uống",
+            "specialty": "Bán bún",
+            "relationship": "Hoạt động bổ sung",
+            "fundingActivity": "Ăn uống"
+          }
+        },
+        "address": "chị"
+      },
+      "returned": {
+        "items": [],
+        "focus": "purpose",
+        "question": "Chị đang cần vốn để chi khoản gì cho quán bún ạ?",
+        "basis": "Cần xác định khoản chi cụ thể để tính phần vốn còn thiếu của quán bún."
+      },
+      "mode": "GPT",
+      "question": "Chị đang cần vốn để chi khoản gì cho quán bún ạ?",
+      "basis": "Cần xác định khoản chi cụ thể để tính phần vốn còn thiếu của quán bún.",
+      "elapsed": 5.9
+    },
+    {
+      "message": "Chưa ạ.",
+      "after": 3,
+      "request": {
+        "sentence": "chua",
+        "types": [],
+        "last": "serviceProof",
+        "known": [
+          "activity",
+          "specialty",
+          "payee",
+          "purpose",
+          "bill",
+          "due",
+          "cash"
+        ],
+        "hints": [],
+        "context": {
+          "activity": "Dịch vụ",
+          "purpose": "Chi phí thầu phụ"
+        },
+        "tags": [],
+        "history": [
+          {
+            "topic": "need",
+            "fields": [
+              "activity",
+              "specialty",
+              "payee",
+              "purpose",
+              "bill",
+              "due",
+              "cash"
+            ],
+            "skipped": false,
+            "approx": false,
+            "tags": []
+          }
+        ],
+        "skipped": [],
+        "signals": [],
+        "allowed": [
+          "need",
+          "incoming",
+          "payday",
+          "source",
+          "revenue",
+          "goods",
+          "overhead",
+          "debt",
+          "home"
+        ],
+        "refs": [
+          "bill",
+          "cash",
+          "due"
+        ],
+        "profile": {
+          "kind": "Hộ kinh doanh",
+          "industry": "Dịch vụ cho doanh nghiệp",
+          "months": 10,
+          "staff": 2,
+          "electronicInvoices": true,
+          "missing": [
+            "Sao kê tài khoản",
+            "Báo cáo tài chính"
+          ],
+          "pending": [],
+          "paymentWithinWeek": true,
+          "hasConfirmedReceivable": false,
+          "comparison": {
+            "activity": "match",
+            "specialty": "declared",
+            "proof": "declared",
+            "payee": "declared",
+            "due": "match",
+            "bill": "near",
+            "cash": "near"
+          },
+          "reported": {
+            "activity": "Dịch vụ",
+            "specialty": "Vệ sinh công nghiệp",
+            "payee": "Thầu phụ",
+            "proof": "Chưa có xác nhận nghiệm thu"
+          }
+        }
+      },
+      "returned": {
+        "items": [],
+        "focus": "payday",
+        "question": "Bên thuê đã hẹn ngày thanh toán đợt vệ sinh này chưa ạ?",
+        "basis": "Lịch thanh toán dự kiến giúp đối chiếu thời điểm thu tiền với hạn trả thầu phụ."
+      },
+      "mode": "GPT",
+      "question": "Bên thuê đã hẹn ngày thanh toán đợt vệ sinh này chưa ạ?",
+      "basis": "Lịch thanh toán dự kiến giúp đối chiếu thời điểm thu tiền với hạn trả thầu phụ.",
+      "elapsed": 2.49
+    },
+    {
+      "message": "Bên nhà máy hẹn trả 300 triệu ngày 29/12.",
+      "after": 4,
+      "request": {
+        "sentence": "ben nha may hen tra V0 ngay V1",
+        "types": [
+          "money",
+          "date"
+        ],
+        "last": "payday",
+        "known": [
+          "activity",
+          "specialty",
+          "payee",
+          "purpose",
+          "bill",
+          "due",
+          "cash",
+          "proof",
+          "terms"
+        ],
+        "hints": [
+          "incoming",
+          "payday"
+        ],
+        "context": {
+          "activity": "Dịch vụ",
+          "purpose": "Chi phí thầu phụ"
+        },
+        "tags": [],
+        "history": [
+          {
+            "topic": "need",
+            "fields": [
+              "activity",
+              "specialty",
+              "payee",
+              "purpose",
+              "bill",
+              "due",
+              "cash"
+            ],
+            "skipped": false,
+            "approx": false,
+            "tags": []
+          },
+          {
+            "topic": "serviceProof",
+            "fields": [
+              "activity",
+              "proof",
+              "terms"
+            ],
+            "skipped": false,
+            "approx": false,
+            "tags": []
+          }
+        ],
+        "skipped": [],
+        "signals": [
+          "Tiền về sau hạn chi"
+        ],
+        "allowed": [
+          "need",
+          "source",
+          "timing",
+          "revenue",
+          "goods",
+          "overhead",
+          "debt",
+          "home"
+        ],
+        "refs": [
+          "bill",
+          "cash",
+          "incoming",
+          "due",
+          "payday"
+        ],
+        "profile": {
+          "kind": "Hộ kinh doanh",
+          "industry": "Dịch vụ cho doanh nghiệp",
+          "months": 10,
+          "staff": 2,
+          "electronicInvoices": true,
+          "missing": [
+            "Sao kê tài khoản",
+            "Báo cáo tài chính"
+          ],
+          "pending": [],
+          "paymentWithinWeek": true,
+          "hasConfirmedReceivable": false,
+          "comparison": {
+            "activity": "match",
+            "specialty": "declared",
+            "terms": "declared",
+            "proof": "declared",
+            "payee": "declared",
+            "due": "match",
+            "bill": "near",
+            "cash": "near",
+            "source": "unknown"
+          },
+          "reported": {
+            "activity": "Dịch vụ",
+            "specialty": "Vệ sinh công nghiệp",
+            "payee": "Thầu phụ",
+            "proof": "Chưa có biên bản nghiệm thu",
+            "terms": "Đã nêu khoảng chờ, chưa thay thế ngày thu"
+          }
+        }
+      },
+      "returned": {
+        "items": [
+          {
+            "index": 0,
+            "key": "incoming"
+          },
+          {
+            "index": 1,
+            "key": "payday"
+          }
+        ],
+        "focus": "timing",
+        "question": "Trong lúc chờ nhà máy trả, bên thầu phụ có thể cho mình lùi hạn thanh toán đến [payday] không ạ?",
+        "basis": "Khả năng lùi hạn trả thầu phụ giúp xác định khoản chi có thể chờ đến ngày dự kiến thu tiền hay không."
+      },
+      "mode": "GPT",
+      "question": "Trong lúc chờ nhà máy trả, bên thầu phụ có thể cho mình lùi hạn thanh toán đến 29/12/2026 không ạ?",
+      "basis": "Khả năng lùi hạn trả thầu phụ giúp xác định khoản chi có thể chờ đến ngày dự kiến thu tiền hay không.",
+      "elapsed": 2.94
+    }
+  ]
+}
