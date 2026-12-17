@@ -1,0 +1,70 @@
+.xBanner,.xPage,.xPriorities,.xAssessment{--ink:#123e35;--soft:#eaf7f0;--accent:#00684f;--line:#dce9e2;color:var(--ink)}
+.xBanner,.xTalk,.xPage>*{min-width:0;overflow-wrap:anywhere}
+.xBanner{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;margin:0 0 16px;background:var(--soft);border-radius:14px;border:1px solid var(--line);font-size:14px}
+.xBanner.hasAction{background:#fff8e6;border-color:#f3dfb9}
+.xBanner p,.xPage p,.xAssessment p,.xPriorities p{line-height:1.55;margin:5px 0 0;font-size:14px}
+.xBanner .btn,.xQuick .btn{flex:none}
+.xBanner+.chatStart{margin-top:16px}
+.xDisclaimer{margin-top:5px;font-size:12px;color:#e1f6e4;position:relative}
+.xPage{align-items:start}
+.xTalk{overflow:hidden}
+.xTop,.xActions,.xTopics,.xState,.xFrom div,.xTo div{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.xTop,.xTimeline,.xCompose{padding:20px 24px}
+.xTop{border-bottom:1px solid var(--line);background:#fbfdfc}
+.xTop b{display:flex;gap:9px;align-items:center}
+.xTimeline{display:flex;flex-direction:column;gap:14px;background:linear-gradient(165deg,#fcfefd,#f5faf7);border-bottom:1px solid var(--line)}
+.xFrom,.xTo,.xPrompt{width:fit-content;max-width:92%;font-size:14px;line-height:1.6;background:var(--soft);padding:14px 17px;border-radius:3px 16px 16px 16px}
+.xTo{align-self:flex-end;border-radius:16px 3px 16px 16px;background:#075d4b;color:white}
+.xTo div{font-size:12px;margin-top:7px;border-top:1px solid #ffffff44;padding-top:8px}
+.xPage small,.xPriorities small,.xAssessment small,.xState{display:block;color:#55746e;font-size:12px;line-height:1.55}
+.xTo small{color:#cff6d2}
+.xFrom small,.xTo small,.xPrompt small{font-weight:650;margin-bottom:4px}
+.xState{text-align:right}
+.xTimeline summary{font-size:13px;cursor:pointer}
+.xTimeline details[open]{display:grid;gap:10px}
+.xCompose{display:grid;gap:15px;min-width:0}
+.xCompose>*{min-width:0}
+.xTopics .btn{font-size:13px;padding:9px 13px;white-space:normal;height:auto}
+.xTopics .selected{background:#e8f8ed;border:1px solid #078961;color:#006146}
+.xPrompt{width:100%;max-width:100%;border-radius:12px;background:#f3f8f6}
+.xFree,.xFields label{font-size:13px;font-weight:600}
+.xQuick{display:flex;gap:8px;margin-top:-6px}
+.xFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:12px}
+.xFields label{display:grid;gap:6px;min-width:0}
+.xFields input,.xQuick input{font:inherit;min-width:0;width:100%;font-size:14px;color:#123e35;min-height:44px;background:white;border:1px solid #c5d8d0;border-radius:11px;padding:9px 12px}
+.xFields input:focus,.xQuick input:focus{outline:2px solid #188567;outline-offset:1px}
+.xProof{border-radius:12px;background:var(--soft);padding:14px 16px;display:grid;gap:5px;font-size:14px;line-height:1.5}
+.xProof .check{margin:6px 0 0;font-size:14px;line-height:1.5}
+.xActions{justify-content:flex-end}
+.xActions .btn{white-space:normal;height:auto;min-height:41px}
+.xForecast small,.xPriorities>.btn,.xAssessment>.btn,.xAssessment .xProof,.xPriorities>small,.xAssessment>small{margin-top:14px}
+.xPriorities h2,.xAssessment h2{margin-top:10px}
+.xPriority{display:flex;align-items:flex-start;gap:11px;margin:16px 0;font-size:14px}
+.xPriority>span{display:grid;place-items:center;flex:none;background:#e7f6ef;border-radius:50%;width:25px;height:25px;font-weight:700;color:#09704f}
+.xPriority p{font-size:13px;color:#476660}
+.xPriority small{margin-top:4px;color:#007052}
+.xAssessment .xReason{padding:12px 0;border-bottom:1px solid var(--line);margin:0}
+.xAssessment .xReason:last-child{border:0}
+.vkInputs input:disabled{background:#e6f1eb;color:#3d6158}
+.client .cltop nav{min-width:0}
+@media(max-width:960px){.xPage{grid-template-columns:minmax(0,1fr)}.xPage .sidecol{display:grid;grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){
+ .xTop,.xTimeline,.xCompose{padding:15px}
+ .xBanner{display:grid;padding:12px}
+ .xFrom,.xTo{max-width:100%}
+ .xFields input,.xQuick input{font-size:16px}
+ .xPage .btn{white-space:normal}
+ .xActions .btn{flex:1}
+ .client .cltop nav{overflow-x:auto;width:100%;justify-content:flex-start;gap:3px}
+ .client .cltop nav button{padding:8px 7px;font-size:12px;flex:none}
+ .client .cltop nav .icon{display:none}
+ .xQuick{flex-wrap:wrap}.xQuick input{flex:1;min-width:155px}
+ .clientHero .herosub,.clientHero .xDisclaimer{max-width:95%}
+}
+
+.xAlternatives{margin-top:14px;line-height:1.5;font-size:13px}
+.xAlternatives summary{cursor:pointer;color:#00684f;font-weight:650}
+#xReplyFields{display:grid;gap:14px}
+#xHint:empty{display:none}
+#xHint{font-size:13px;color:#00684f;margin:0}
+@media(max-width:510px){.xQuick input{flex-basis:100%}.xQuick button{width:100%}}

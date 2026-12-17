@@ -1,0 +1,63 @@
+.rpPreview{padding:20px 22px;margin-bottom:14px;border:1px solid #c1dfd4;background:linear-gradient(112deg,#f2fcf7,#fff 75%);box-shadow:0 4px 20px #083a2d05}
+.rpTop,.rpTop h2,.rpFocus>strong,.rpActions,.rpEarlier,.rpSplit,.rpVersions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rpTop,.rpActions,.rpSplit{justify-content:space-between}
+.rpTop h2{font-size:18px;color:#074f40}
+.rpTop>span,.rpActions span,.rpDocument small,.rpDocument footer{font-size:12.5px;color:#4d675e;line-height:1.55}
+.rpLead,.rpDocument .rpLead{font-size:16px;line-height:1.68;font-weight:540;margin:13px 0 9px;color:#143f34}
+.rpLead strong,.rpDocument .dfFact{color:#00624e;font-weight:720}
+.rpPreview .rpChange,.rpDocument .rpChange{font-size:13px;font-weight:620;color:#126356;margin:4px 0}
+.rpFocus,.rpAlert{padding:12px 15px;margin:14px 0 17px;border-radius:11px;background:#fff5e3;color:#754000;font-size:14px}
+.rpFocus p,.rpDocument .rpAlert{margin:5px 0 0;line-height:1.55;color:#64370b}
+.rpFocus p{font-size:15px;font-weight:560}
+.rpFocus .dfFact{font-weight:750;color:inherit}
+.rpEarlier{margin-bottom:12px;justify-content:space-between;color:#526c66;font-size:14px}
+.ivChoices small{display:block;font-size:12px;color:#427462;margin-bottom:5px}
+dialog.rpModal{width:790px}
+.rpModal .inside{padding:18px clamp(16px,3.5vw,34px) 22px}
+.rpDocument{font-size:14px;line-height:1.55;color:#193c34;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.rpDocument h3{margin:19px 0 8px;font-size:17px;color:#005642;line-height:1.4}
+.rpDocument p{font-size:14px;color:#304f48;line-height:1.56;margin:4px 0}
+.rpDocument ol{list-style:decimal;margin:9px 0 13px;padding:12px 18px 12px 35px;border-radius:12px;background:#f1f8f4}
+.rpDocument li{padding:3px 0 3px 4px}
+.rpDocument li::marker,.rpSplit strong{color:#005d49;font-weight:710}
+.rpDocument li:first-child{font-weight:650}
+.rpDocument .rpLine,.rpEntry,.rpDocument footer,.rpTrail{border-top:1px solid #deebe6;padding:10px 0}
+.rpEntry .rpSplit b{font-weight:620}
+.rpEntry .rpSplit strong{font-size:16px}
+.rpLine{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) 60px;align-items:center;gap:12px}
+.rpLine small,.rpLine b{text-align:right}
+.rpLine b{font-weight:640}
+.rpTrail{margin-top:10px}
+.rpTrail summary{cursor:pointer;color:#006550;font-weight:660;padding:4px 0}
+.rpVersions{margin-bottom:18px}
+.rpVersions .btn{min-height:32px;padding:5px 12px;font-size:13px}
+#rpPrint{display:none}
+@media(max-width:790px){
+ .ivBoard:has(.rpPreview) .ivColumn{grid-row:1}
+ .rpPreview{padding:16px}
+ .rpModal .dialogFoot,.rpActions{flex-wrap:wrap}
+ .rpModal .dialogHead h2{font-size:17px}
+ .rpModal .dialogFoot .btn{padding:8px;font-size:13px}
+ .rpLine{grid-template-columns:1fr auto;gap:4px}
+ .rpLine b{grid-column:1/-1;grid-row:2;text-align:left}
+ .ivTitle .row{flex-wrap:wrap}
+}
+@media print{
+ @page{
+  size:A4;margin:15mm;
+  @bottom-left{content:"DE FUSTE    /    Dữ liệu giả lập    •    Nội bộ RM";font:9pt Arial;color:#537268}
+  @bottom-right{content:"Trang " counter(page) " / " counter(pages);font:9pt Arial;color:#537268}
+ }
+ body:has(#rpPrint)>:not(#rpPrint){display:none!important}
+ body:has(#rpPrint),html:has(#rpPrint){overflow:visible!important;background:white!important;display:block!important;height:auto!important}
+ body:has(#rpPrint) dialog::backdrop{display:none}
+ #rpPrint{display:block;color:#122f2a}
+ #rpPrint h2{margin-bottom:14px}
+ #rpPrint .rpTrail{break-before:page}
+ #rpPrint .rpTrail summary{list-style:none}
+ #rpPrint .rpTrail summary::marker{content:""}
+ #rpPrint h2,#rpPrint h3,#rpPrint summary{break-after:avoid}
+ #rpPrint .rpEntry,#rpPrint li,#rpPrint .rpLine,#rpPrint footer{break-inside:avoid}
+ #rpPrint .rpDocument,#rpPrint p{font-size:10pt}
+ #rpPrint .rpLine,#rpPrint .rpEntry{padding:5px 0}
+}
