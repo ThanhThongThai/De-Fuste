@@ -376,4 +376,4 @@ Kiểm tra RM ghi nợ hiện tại bằng 0, khả năng trả dự kiến 3 tr
 
 - BRD v1.7 là tài liệu DOCX nộp riêng. Mục 8 và Phụ lục B giải thích phương pháp và bốn tình huống trên.
 - [Đặc tả API](API-SPEC.md) · [Đặc tả JSON](openapi.json) · [Prompt và rào chắn](PROMPT.md)
-- [Mã nguồn và dữ liệu khi bàn giao](NOP-BAI.md) · [Cách tái lập các con số](reproduce.py) · [Kiểm tra lịch trả nợ](reproduce_capacity.py)
+- [Cách tái lập các con số](reproduce.py) · [Kiểm tra lịch trả nợ](reproduce_capacity.py)
