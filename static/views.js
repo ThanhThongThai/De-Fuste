@@ -133,7 +133,7 @@ function planCard(p,c){
  return `<details class="product"><summary><div><b>${esc(p.code)}</b> <small>${esc(p.bank)}</small><p>${esc(p.product)}</p></div><div><b>${p.cost==null?'—':fm(p.cost)}</b><small class="${p.reserve?.gap?'bad':p.fit?'good':'muted'}">${p.fit?(p.reserve?.gap?'Hụt đệm tuần '+p.reserve.week:'Đủ mức & kỳ hạn'):p.ok&&p.amount&&p.amount<c.need?'Chỉ bù '+nfm(p.amount/c.need*100,1)+'%':p.ok?'Đạt điều kiện hồ sơ':'Không phù hợp'}</small></div>${ic('ChevronDown',16)}</summary>
  ${p.reserve?.gap?note('Nếu chỉ vay, tuần '+p.reserve.week+' còn '+cash(p.reserve.minimum)+', dưới đệm '+cash(p.reserve.gap)+'. Đã tính gốc và phí cuối kỳ.','amber'):''}
  <div class="bodytext">${esc(p.issues.join(' · ')||p.reason)}</div>
- ${p.conditions.map(x=>`<small>ĐK ${x.number} · ${esc(x.reason)}</small>`).join('')}
+ ${p.conditions.map(x=>`<small>ĐK ${x.number} · ${esc(x.detail||x.reason)}</small>`).join('')}
  ${p.ok?`<div class="askTable">${[['Số tiền so sánh',cash(p.amount)],['Trần theo nguồn vốn',cash(p.cap)],['Thời gian xử lý',p.lag+' ngày'],['Ngày nhận dự kiến',fmtDate(p.draw)],['Ngày trả giả định',fmtDate(p.repay)],['Thời hạn sử dụng',p.days>0?p.days+' / '+p.daysMax+' ngày':'Chưa xác định'],['Lãi năm · Phí',pc(p.rate)+' · '+pc(p.fee)],['Chi phí dự tính',cash(p.cost)],['Bảo đảm',p.collateral],['Chứng từ bổ sung',p.proof]].map(([a,b])=>row(`<span>${a}</span>`,`<b>${esc(b)}</b>`)).join('')}</div><p class="small muted">Chi phí = số tiền × (lãi năm × ngày / 365 + phí). ${p.code==='P-VPB-OD-HDDT'?'Quy đổi 1,7%/tháng × 12 để so sánh.':''}</p>`:''}</details>`
 }
 function earlyBox(c){

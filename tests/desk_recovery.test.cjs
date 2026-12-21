@@ -77,3 +77,23 @@ test('An error mode, another tool or a truncated calculation cannot be displayed
     assert.equal(S.failedChat.kind,'rm')
   }
 })
+
+test('Recovery preview identifies the current draft assumption without changing the turn', async()=>{
+  const turn=preview()
+  turn.extra.recovery.percent=20
+  const ctx=await send(turn)
+  const review={percent:10,basis:'Giả định mặc định'}
+  const c={exchange:{assessment:{recovery:review}}}
+  const notice=()=>ctx.recoveryDraftNotice(turn,c)
+  assert.match(notice(),/Nháp mới dùng mức giảm 10%.*mặc định/)
+  assert.match(notice(),/hỏi khách/)
+  c.exchange.active={topic:'cut'}
+  assert.match(notice(),/xử lý trao đổi/)
+  assert.doesNotMatch(notice(),/Nháp mới dùng/)
+  c.exchange.active=null
+  Object.assign(review,{percent:20,basis:'Mức giảm đã được RM xác nhận'})
+  assert.match(notice(),/Nháp mới dùng mức giảm 20%/)
+  assert.doesNotMatch(notice(),/Để đổi mức giảm/)
+  assert.equal(turn.extra.recovery.percent,20)
+  assert.equal(ctx.recoveryDraftNotice({...turn,tool:'trial'},c),'')
+})

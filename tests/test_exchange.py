@@ -151,3 +151,51 @@ def test_recovery_and_ranking_all_profiles():
     v,_=agent.answer('SME0007','rm',store.default_record('SME0007'),'Giảm chi phí 20% thì sao?',{},False)
     assert v['tool']=='recovery' and '116.538.200' in v['text']
     assert advisor.search('SME1333')['options']==[]
+
+def test_recovery_draft_requires_reviewed_evidence(sandbox):
+    r,s=pair(sandbox,'SME0007')
+    original=act(r,'review',live=False).json()
+    rec=original['exchange']['assessment']['recovery']
+    assert rec['percent']==10 and 'mặc định' in rec['basis']
+    preview=inquiry.recovery(e.analysis('SME0007'),20)
+    assert preview['gap']==2_649_217_800
+    d=act(r,'draft').json()['draft']['text']
+    assert 'mặc định' in d and '10%' in d and '2.998.832.400' in d
+    assert send(r,'ask','cut').is_success
+    assert send(s,'reply','cut',reply=dict(choice='cut',percent=20)).is_success
+    assert send(r,'accept','cut',checked=True).status_code==409
+    assert act(r,'draft').status_code==409
+    assert send(s,'attach','cut').is_success
+    assert send(r,'accept','cut',checked=True).is_success
+    updated=act(r,'review',live=False).json()
+    rec=updated['exchange']['assessment']['recovery']
+    assert rec['percent']==20 and 'đã được RM xác nhận' in rec['basis']
+    assert updated['cash']==original['cash']
+    draft=act(r,'draft').json()['draft']['text']
+    assert 'đã được RM xác nhận' in draft and '20%' in draft and '2.649.217.800' in draft
+    assert '2.998.832.400' not in draft and not s.get('/api/current').json()['sent']
+
+
+@pytest.mark.parametrize('case,expected',[
+    ('SME0004','Điều kiện 10'),
+    ('SME0113','44.080.342 đ so với đệm ở tuần 26'),
+    ('SME0096','Hóa đơn chưa được xác nhận công nợ'),
+])
+def test_market_evidence_reaches_rm_draft(sandbox,case,expected):
+    r=sandbox('rm')
+    assert r.post('/api/open',json={'id':case}).is_success
+    current=act(r,'review',live=False).json()
+    vp=current['vp']
+    if case=='SME0004':
+        assert not vp['ok'] and vp['reason']=='Không có nguồn tài trợ phù hợp với sản phẩm'
+        assert vp['conditions'][0]['reason']==vp['reason']
+        assert vp['conditions'][0]['detail'] in current['comparison']
+        for token in ['CIC nhóm 1','20 tỷ đồng','hàng tồn kho','tài sản bảo đảm cứng']:
+            assert token in current['comparison']
+    elif case=='SME0113':
+        assert '26.692.027 đ' in current['comparison'] and expected in current['comparison']
+        assert vp['fit'] and vp['reserve']['gap']==44_080_342
+    else:
+        assert current['source']['ok']==0 and 'chưa xác nhận công nợ' in current['decision']
+    draft=act(r,'draft').json()['draft']['text']
+    assert expected in draft and 'P-VPB-REV' in draft

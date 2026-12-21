@@ -91,6 +91,17 @@ function deskRefs(x,keys,title){
  const relevant=keys.filter(k=>x.facts[k])
  return relevant.length?`<details class="dkRefs"><summary>${ic('BookOpen',14)} ${title} ${ic('ChevronDown',13)}</summary>${relevant.map(k=>{const t=x.facts[k];return `<div><span>${esc(t.label)} <b>${esc(t.value)}</b></span><small>${esc(t.source)}</small></div>`}).join('')}</details>`:''
 }
+function recoveryDraftNotice(x,c){
+ if(x.tool!=='recovery'||!x.extra?.recovery)return ''
+ const rec=c.exchange?.assessment?.recovery
+ let text='Phép thử trong chat không thay đổi giả định của bản nháp.'
+ if(c.exchange?.active)text+=' Hãy xử lý trao đổi đang mở trước khi lập nháp.'
+ else if(rec?.percent!=null){
+   text+=' Nháp mới dùng mức giảm '+String(rec.percent).replace('.',',')+'%'+(rec.basis?' ('+rec.basis.toLowerCase()+')':'')+'.'
+   if(x.extra.recovery.percent!==rec.percent)text+=' Để đổi mức giảm, hỏi khách, kiểm tra căn cứ, xác nhận và phân tích lại.'
+ }else text+=' Phân tích hồ sơ để kiểm tra mức giảm dùng cho bản nháp.'
+ return '<p class="dkNote" role="note">'+esc(text)+'</p>'
+}
 function deskTurn(x,j,c){
  const last=j===S.turns.length-1
  const preview=x.writer==='CALCULATION'
@@ -109,6 +120,7 @@ function deskTurn(x,j,c){
  ${x.decision&&x.blocks.length?`<div class="dkVerdict"><b>Điều kiện tư vấn</b>${emphasis(x.decision)}</div>`:''}
  ${x.ask&&x.blocks.length?`<div class="dkAsk"><b>Gợi ý hỏi khách</b>${emphasis(x.ask)}</div>`:''}
  ${deskRefs(x,Object.keys(x.facts),'Đối chiếu toàn bộ số liệu')}
+ ${last?recoveryDraftNotice(x,c):''}
  ${last&&run?`<div class="dkActions">${btn('ai','Xem báo cáo','FileText','dkText')+btn('exchange','Hỏi thêm khách','MessageCircle','dkText')+btn(c.draft?'draft':c.run.board.best&&c.need?'draftMix':'draft',c.draft?'Xem nháp':'Soạn nháp','ClipboardList','dkText')}</div>`:''}
  </article>`
 }

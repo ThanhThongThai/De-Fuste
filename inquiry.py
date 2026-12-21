@@ -194,7 +194,10 @@ def explain(f,st):
     proof=None
     if product and not f['loss']:
         proof=dict(code=product['code'],name=product['proof'],reason='Đối chiếu điều kiện của sản phẩm trong phương án đang xét. Không thay thế các giấy tờ bắt buộc.')
-    rec=recovery(f,accepted(st).get('cut',{}).get('percent'))
+    reviewed_cut=accepted(st).get('cut',{}).get('percent')
+    rec=recovery(f,reviewed_cut)
+    if rec:
+        rec['basis']='Mức giảm đã được RM xác nhận' if reviewed_cut is not None else 'Giả định mặc định, chưa có mức giảm được RM xác nhận'
     why=[]
     if x and (x.get('debt') or x.get('owner') or x.get('shift') or x.get('face')):
         why.append(f"Trong {b['tested']} tổ hợp, {b['valid']} giữ đủ đệm suốt 26 tuần. So sánh tổng lãi, phí và chiết khấu, sau đó ưu tiên ít vốn chủ và vay ít hơn.")

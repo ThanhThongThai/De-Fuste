@@ -21,12 +21,14 @@ function reportStory(c){
  const due=c.date&&c.critical?'Khoản chi '+reportMoney(c.critical)+' đến hạn '+fmtDate(c.date)+'. ':''
  const first=due+(c.deficit?home+' dự kiến âm '+c.negative+' tuần, bắt đầu từ tuần '+c.first+'. Thiếu nhiều nhất '+reportMoney(c.deficit)+' vào cuối tuần '+c.low+'.':
    home+' có số dư thấp nhất '+reportMoney(c.minimum)+' vào tuần '+c.low+(c.need?', dưới mức dự phòng.':', đủ dự phòng cả kỳ.'))
+ const unconfirmed=c.source?.ok===0
  const timely=x?.debt&&c.back?`Tuần ${c.back} dự kiến thu ${reportMoney(c.flow[c.back-1])}. Khoản vay giả định đến hạn ${fmtDate(x.repay)}. Cần xác minh tiền thực về trước hạn trả nợ.`:''
  const insight=c.loss?`Biên gộp ${pc(c.grossMargin)} so với chi phí vận hành ${pc(c.opexRatio)} doanh thu. Cần xác minh cách bù chi phí trước khi tính khoản vay mới.`:
   !c.need?'Theo dõi lại nếu phát sinh đơn hàng mới hoặc có thay đổi lịch thanh toán.':
   x?.face?`Phương án đang xét phụ thuộc vào việc thu sớm ${reportMoney(x.face)}. Cần kiểm tra bên mua có chấp nhận chiết khấu và ngày tiền về hay chưa.`:
   timely||(!x?.debt&&x?.shift?`Cần xác nhận được lùi hạn ${x.days} ngày miễn phí. Khoản chi vẫn phải thanh toán đủ vào ngày ${reportDate(c.date,x.days)}.`:r.decision||c.decision)
  const checks=[]
+ if(x?.debt&&unconfirmed)checks.push(c.source.label+' chưa được xác nhận công nợ. Bên mua có thể xác nhận số tiền và ngày thanh toán không?')
  if(r.mode==='GPT'&&r.question)checks.push(r.question)
  if(c.loss)checks.push('Khoản chi nào có thể giảm và khi nào hoạt động trở lại hòa vốn?')
  if(x?.face)checks.push('Bên mua có đồng ý trả sớm '+reportMoney(x.face)+' và xác nhận mức chiết khấu không?')
@@ -145,10 +147,11 @@ function reportOptions(c){
  const rec=c.exchange?.assessment?.recovery
  const plain=c.products.filter(p=>p.fit&&p.reserve&&!p.reserve.gap).sort((a,z)=>a.cost-z.cost)
  const cheap=plain[0],fast=plain.find(p=>p.lag<cheap.lag&&p.bank!==cheap.bank&&p.amount===cheap.amount)
- const compare=fast?`Với cùng số tiền vay, ${esc(fast.bank)} dự kiến nhanh hơn ${cheap.lag-fast.lag} ngày và tốn thêm <b>${cash(fast.cost-cheap.cost)}</b> so với ${esc(cheap.bank)}. Cần xác minh ngày nhận tiền trước khi chọn phương án.`:emphasis(c.comparison||'')
+ const needsVpContext=c.scope==='thi_truong'&&c.comparison&&(!fast||fast.code!==c.vp?.code||c.vp?.reserve?.gap)
+ const compare=fast&&!needsVpContext?`Với cùng số tiền vay, ${esc(fast.bank)} dự kiến nhanh hơn ${cheap.lag-fast.lag} ngày và tốn thêm <b>${cash(fast.cost-cheap.cost)}</b> so với ${esc(cheap.bank)}. Cần xác minh ngày nhận tiền trước khi chọn phương án.`:emphasis(c.comparison||'')
  return `<div class="df-line df-title"><h3>${title}</h3><small>${b.valid}/${b.tested} tổ hợp giữ đủ dự phòng</small></div>
  <div class="df-list">${rows.join('')}</div>
- ${rec?`<p class="df-note">${emphasis(rec.statement)} ${emphasis(rec.scenario)}</p><p class="df-sub">${esc(rec.method)}</p>${btn('recoveryChat','Thử mức giảm khác','MessageCircle','df-link')}`:''}
+ ${rec?`<p class="df-note">${emphasis(rec.statement)}</p><p class="df-note"><b>${esc(rec.basis||'Giả định của bản nháp')}.</b> ${emphasis(rec.scenario)}</p><p class="df-sub">${esc(rec.method)}</p>${btn('recoveryChat','Thử mức giảm khác','MessageCircle','df-link')}`:''}
  ${compare&&c.need&&!c.loss?`<p class="df-note">${compare}</p>`:''}
  ${!x&&!rec?`<p class="df-note">${emphasis(c.decision)}</p>`:''}
  ${b.curve&&c.need?`<details><summary>So sánh số dư trước và sau phương án</summary>${forecastLines(c,b)}</details>`:''}

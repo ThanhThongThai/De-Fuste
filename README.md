@@ -301,6 +301,8 @@ RM mở hồ sơ thị trường, giữ nguyên doanh thu và biên gộp. Trong
 
 Chi phí vận hành chiếm 25,14% doanh thu, trong khi biên gộp là 15,24%. Mức cắt 20% mới tiết kiệm khoảng một nửa số tiền cần để hòa vốn vận hành. RM ưu tiên rà soát biên gộp, cắt chi và thu hồi công nợ rồi cập nhật dự báo. Ngay cả khi hòa vốn, doanh nghiệp vẫn cần chứng minh nguồn trả gốc và lãi đúng hạn. P-VPB-REV chưa có lịch trả khả thi.
 
+**Kiểm tra giả định trước khi lập nháp.** Chat chỉ thử mức giảm 20%. Khi RM chưa xác nhận mức giảm, nháp dùng mặc định 10%, tương ứng tiết kiệm 58.269.100 đồng/tháng và còn hụt 2.998.832.400 đồng so với đệm. Để dùng 20% trong nháp mới, RM hỏi khách về kế hoạch giảm chi phí. Khách phản hồi 20% và gửi căn cứ mẫu. RM kiểm tra, xác nhận phản hồi rồi phân tích lại trước khi tạo nháp. Phép thử trong chat không sửa bản đã duyệt.
+
 [Đối chiếu phép tính, câu trả lời và căn cứ](tests/test_rm_recovery.py)
 
 <a id="tc04"></a>

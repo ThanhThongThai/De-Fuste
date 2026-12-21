@@ -174,6 +174,19 @@ def annual_rate(c,p):
     a,b=D(p['lai_suat_nam_toi_thieu']),D(p['lai_suat_nam_toi_da'])
     return (a+(b-a)*f).quantize(D('.0001'),rounding=ROUND_HALF_UP)
 
+def product_conditions(c, p):
+    """Preserve the practice-set reasons and explain the separate VPBank gate."""
+    result = []
+    for number, reason in conditions(c, p):
+        row = dict(number=number, reason=reason)
+        if number == 10 and p['ma_san_pham'] == 'P-VPB-REV':
+            row['detail'] = ('Chưa có tài sản bảo đảm cứng hoặc hàng tồn kho phù hợp. '
+                             'Nếu thiếu các tài sản này, cần đồng thời có CIC nhóm 1 '
+                             'và doanh thu 12 tháng từ 20 tỷ đồng.')
+        result.append(row)
+    return result
+
+
 def quote(i,c,f,p):
     code=p['ma_san_pham']
     ok,reason=evaluate(c,p,False)
@@ -210,7 +223,7 @@ def quote(i,c,f,p):
             low=min(balances)
             reserve=dict(minimum=low,week=balances.index(low)+1,gap=max(0,f['buffer']-low))
     return dict(reserve=reserve,code=code,bank=p['nha_cung_cap'],product=p['ten_san_pham'],ok=bool(ok),reason=reason,
-        conditions=[dict(number=n,reason=r) for n,r in conditions(c,p)],cap=cap,amount=amount,cost=cost,
+        conditions=product_conditions(c,p),cap=cap,amount=amount,cost=cost,
         draw=str(draw),repay=str(repay) if repay else None,days=days,daysMax=int(p['ky_han_toi_da_ngay']),
         lag=int(p['so_ngay_giai_ngan']),rate=float(rate),fee=float(fee),issues=issues,
         fastEnough=ready<=due,proof=('Hóa đơn điện tử, chứng từ thanh toán và sao kê đối chiếu' if code=='P-VPB-OD-HDDT'
@@ -231,6 +244,9 @@ def narrative(f):
                 + ("Chưa xác định nguồn trả. " if not f['source'] else "")
                 + "Xác minh lịch thu và thử bổ sung vốn chủ hoặc giãn chi.")
     if not f['source']:return 'Chưa chốt vay. Khoản thu tuần '+str(f['back'])+' chưa có hóa đơn, đơn hàng hoặc vụ mùa đủ căn cứ để làm nguồn trả nợ.'
+    if f['source'].get('ok') == 0:
+        return (f"Chưa chốt vay. {f['source']['label']} là khoản thu dự kiến, chưa xác nhận công nợ. "
+                "Cần đối chiếu số tiền và ngày thực thu với bên mua.")
     if f['conflict']:return 'Đối chiếu phạm vi công nợ với bên mua trước khi đề xuất. Ưu tiên thu sớm nếu tổng chi phí thấp hơn.'
     if f['source']['v']<best['amount']+best['cost']:return 'Chưa xác minh đủ nguồn trả cả gốc và chi phí. Cần bổ sung bằng chứng trước khi vay.'
     return 'Có thể cân nhắc '+best['code']+' nếu xác nhận đủ nguồn trả và chứng từ. So sánh với thương lượng giãn chi trước khi quyết định.'
@@ -256,8 +272,16 @@ def compute_analysis(i,forecast_data):
             delta=vp['cost']-best['cost']
             f['comparison']=f"{vp['code']} chênh {money(delta)} so với {best['code']}. "+(
                 'Cần giảm tổng chi phí nhiều hơn mức chênh để rẻ hơn, nếu các điều kiện còn lại giữ nguyên.' if delta>0 else 'Cân nhắc theo thời điểm nhận tiền và yêu cầu hồ sơ khi chi phí ngang nhau.')
+            reserve=vp.get('reserve')
+            if reserve and reserve['gap']:
+                f['comparison']+=(f" Sau khi tính cả gốc và chi phí, {vp['code']} còn hụt "
+                                  f"{money(reserve['gap'])} so với đệm ở tuần {reserve['week']}. "
+                                  "Cần tính lại dòng tiền trước khi chọn.")
         else:
             f['comparison']=vp['code']+' · '+('; '.join(vp['issues']) or 'Chưa cần vay hoặc chưa có nguồn trả phù hợp.')
+            for condition in vp['conditions']:
+                if condition.get('detail'):
+                    f['comparison']+=f". Điều kiện {condition['number']}. {condition['detail']}"
     return f
 
 @synchronized

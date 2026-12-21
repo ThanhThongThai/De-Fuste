@@ -4,6 +4,7 @@
 
 | Phiên bản | Ngày | Người soạn | Mô tả |
 |---|---|---|---|
+| 1.1 | 21-Dec-2026 | Nhóm De Fuste | Làm rõ quyền chat, chuyển giả định và gửi phiếu trong v6 |
 | 1.0 | 20-Dec-2026 | Nhóm De Fuste | Bản đầu, đối chiếu `app.py` và `openapi.json` của MVP 7.1.0 |
 
 ## Mục lục
@@ -385,7 +386,7 @@ RM hỏi bằng câu tự nhiên trên hồ sơ đang mở. Agent chọn công c
 | 409 | `rev` cũ hoặc phiếu chưa được rà soát. |
 | 422 | Thiếu `live` hoặc câu hỏi sai định dạng. |
 
-Khách dùng `POST /api/v6/chat` với cùng tham số `id`, `rev`, `question`, `live`; phản hồi là JSON một lần, chỉ đọc số liệu của chính khách.
+Cả RM và khách có thể gọi `POST /api/v6/chat` với `id`, `rev`, `question`, `live=true`. Phản hồi JSON trả một lần. Khách chỉ đọc số liệu của mình. RM truy vấn hồ sơ trong phạm vi được cấp. Giao diện RM dùng `/api/desk` để nhận từng sự kiện.
 
 ### 10. Tạo bản nháp tư vấn
 
@@ -473,8 +474,8 @@ Ví dụ 409:
 | POST | `/api/adjust` | RM | `id, rev, kind` (`income`, `expense`, `undo`), `week` 1–26, `amount` | Điều chỉnh thử dòng tiền, có hoàn tác. |
 | POST | `/api/ack` | RM | `id, rev` | Đánh dấu đã xem cảnh báo biến động. |
 | POST | `/api/exchange` | RM, khách | `id, rev, action` (`ask`, `reply`, `attach`, `accept`, `return`, `cancel`), `topic` (`source`, `early`, `defer`, `owner`, `cut`) | Hỏi khách xác nhận giả định và nhận phản hồi. |
-| POST | `/api/v6/chat` | Khách | `id, rev, question, live` | Câu trả lời chỉ đọc, công cụ đã dùng, nguồn. |
-| POST | `/api/forward` | Khách | `id, rev` | Chuyển giả định từ hội thoại cho RM. |
+| POST | `/api/v6/chat` | Cả hai | `id, rev, question, live=true` | Câu trả lời chỉ đọc, công cụ đã dùng, nguồn. |
+| POST | `/api/forward` | Khách | `id, rev` | Cần `transfer` đã có trong phiên, nếu thiếu trả 403. Chat v6 không tạo `transfer`. Khách gửi phiếu qua `/api/v6/interview` với `action=submit` và `checked=true`. |
 
 ## Quy ước
 

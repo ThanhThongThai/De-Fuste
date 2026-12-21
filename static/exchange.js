@@ -23,7 +23,7 @@ function assessmentCard(c){
  const r=a.recovery
  return `<section class="card pad xAssessment"><span class="vkOver">${ic('Calculator',16)} Căn cứ tính toán</span>
  <h2>${r?'Mô phỏng phục hồi hoạt động':'Vì sao chọn phương án này?'}</h2>
- ${r?`<p>${emphasis(r.statement)}</p><div class="xProof"><b>Giả định giảm ${r.percent}% chi phí</b><p>${emphasis(r.scenario)}</p></div><small>${esc(r.method)}</small>${btn('recoveryChat','Thử mức giảm khác','MessageCircle','btn full')}`:''}
+ ${r?`<p>${emphasis(r.statement)}</p><div class="xProof"><b>${esc(r.basis||'Giả định của bản nháp')}</b><p>${emphasis(r.scenario)}</p></div><small>${esc(r.method)}</small>${btn('recoveryChat','Thử mức giảm khác','MessageCircle','btn full')}`:''}
  ${a.reasons.map(t=>`<p class="xReason">${emphasis(t)}</p>`).join('')}
  ${a.proof?`<div class="xProof"><b>Chứng từ cho ${esc(a.proof.code)}</b><p>${esc(a.proof.name)}</p></div>`:''}</section>`
 }

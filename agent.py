@@ -315,18 +315,20 @@ def as_text(i,st,early=None,mix=False):
         lines.append(f"Dự báo âm từ tuần {f['first']}, tổng cộng {f['negative']} tuần âm. Mức thiếu lớn nhất {money(f['deficit'])}, đệm an toàn {money(f['buffer'])}. Nhu cầu sau làm tròn {money(f['need'])}.")
     if f['loss']:
         rec=inquiry.explain(f,st)['recovery']
-        if rec: lines.extend([rec['statement'],rec['scenario']+' '+rec['method']])
+        if rec: lines.extend([rec['statement'],rec['basis']+'. '+rec['scenario']+' '+rec['method']])
         lines.append(f"EBITDA âm {f['lossMonths']} tháng trong năm vừa qua. Nên rà soát giá vốn, chi phí và lịch thu nợ rồi lập lại dự báo.")
     elif best:
         p=best
         lines.append(f"Để so sánh, {p['code']} có thể bù {money(p['amount'])} từ {vn(p['draw'])} trong {p['days']} ngày. Lãi phí minh họa {money(p['cost'])} theo {pct(p['rate'])}/năm và phí {pct(p['fee'])}.")
         if f['source']:
             s=f['source']
-            lines.append(f"Nguồn trả dự kiến {s['label']} ngày {vn(s['d'])}"+(f", giá trị {money(s['v'])}." if s['v'] else '.')+' Cần xác nhận số thực thu đủ cả gốc và chi phí. Nếu thu trễ, đối chiếu lại ngày đáo hạn.')
+            status=' Hóa đơn chưa được xác nhận công nợ.' if s.get('ok') == 0 else ''
+            lines.append(f"Nguồn trả dự kiến {s['label']} ngày {vn(s['d'])}"+(f", giá trị {money(s['v'])}." if s['v'] else '.')+status+' Cần xác nhận số thực thu đủ cả gốc và chi phí. Nếu thu trễ, đối chiếu lại ngày đáo hạn.')
         elif not source:lines.append('Thời hạn trên giả định trả ở đầu tuần phục hồi. Cần chứng từ xác định khoản thu cụ thể và ngày trả.')
         if f['comparison']:
             other=f['vp']
-            lines.append(f"So với {other['code']}"+(f" với chi phí {money(other['cost'])}. " if other['cost'] else '. ')+f['comparison'])
+            cost_line=f"Chi phí của {other['code']} là {money(other['cost'])}. " if other['cost'] is not None else ''
+            lines.append(cost_line+f['comparison'])
         lines.append('Cần chuẩn bị thêm theo sản phẩm dự kiến xét · '+p['proof']+'.')
     if mix:
         run=st.get('run') or {}
