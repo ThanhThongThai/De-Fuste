@@ -1,0 +1,256 @@
+[
+  {
+    "input": {
+      "sentence": "minh muon vay mo quan cafe ban co dich vu vay nao khong",
+      "types": [],
+      "last": "purpose",
+      "known": [
+        "need"
+      ],
+      "hints": [],
+      "context": {
+        "activity": "Ăn uống",
+        "purpose": "Mở quán cà phê"
+      },
+      "tags": [
+        "Cà phê"
+      ],
+      "history": [
+        {
+          "topic": "need",
+          "fields": [
+            "need"
+          ],
+          "skipped": false,
+          "approx": false,
+          "tags": []
+        }
+      ],
+      "skipped": [],
+      "signals": [],
+      "allowed": [
+        "sectorCheck"
+      ],
+      "refs": [
+        "need"
+      ],
+      "profile": {
+        "kind": "Hộ kinh doanh",
+        "industry": "Dịch vụ cho doanh nghiệp",
+        "months": 10,
+        "staff": 2,
+        "electronicInvoices": true,
+        "missing": [
+          "Sao kê tài khoản",
+          "Báo cáo tài chính"
+        ],
+        "pending": [],
+        "paymentWithinWeek": true,
+        "hasConfirmedReceivable": false,
+        "intakeMode": "partial",
+        "comparison": {
+          "activity": "conflict",
+          "fundingActivity": "declared",
+          "specialty": "declared"
+        },
+        "reported": {
+          "activity": "Ăn uống",
+          "specialty": "Quán cà phê",
+          "fundingActivity": "Ăn uống"
+        }
+      }
+    },
+    "raw": {
+      "items": [],
+      "focus": "sectorCheck",
+      "question": "Bên mình có thể tiếp nhận nhu cầu vốn để chuyên viên xem xét. Mình định mở thêm quán cà phê bên cạnh dịch vụ cho doanh nghiệp hay chuyển hẳn sang kinh doanh quán ạ?",
+      "basis": "Làm rõ quan hệ giữa hai hoạt động để chuyên viên xem xét khoản vốn mở quán riêng."
+    },
+    "error": "unsafe",
+    "mode": "FORMAT"
+  },
+  {
+    "input": {
+      "sentence": "mo han dong",
+      "types": [],
+      "last": "sectorCheck",
+      "known": [
+        "need",
+        "activity",
+        "specialty",
+        "purpose",
+        "fundingActivity"
+      ],
+      "hints": [],
+      "context": {
+        "activity": "Ăn uống",
+        "purpose": "Mở quán cà phê"
+      },
+      "tags": [],
+      "history": [
+        {
+          "topic": "need",
+          "fields": [
+            "need"
+          ],
+          "skipped": false,
+          "approx": false,
+          "tags": []
+        },
+        {
+          "topic": "purpose",
+          "fields": [
+            "activity",
+            "specialty",
+            "purpose",
+            "fundingActivity"
+          ],
+          "skipped": false,
+          "approx": false,
+          "tags": [
+            "Cà phê"
+          ]
+        }
+      ],
+      "skipped": [],
+      "signals": [],
+      "allowed": [
+        "costType"
+      ],
+      "refs": [
+        "need"
+      ],
+      "profile": {
+        "kind": "Hộ kinh doanh",
+        "industry": "Dịch vụ cho doanh nghiệp",
+        "months": 10,
+        "staff": 2,
+        "electronicInvoices": true,
+        "missing": [
+          "Sao kê tài khoản",
+          "Báo cáo tài chính"
+        ],
+        "pending": [],
+        "paymentWithinWeek": true,
+        "hasConfirmedReceivable": false,
+        "intakeMode": "partial",
+        "comparison": {
+          "activity": "declared",
+          "fundingActivity": "declared",
+          "specialty": "declared"
+        },
+        "reported": {
+          "activity": "Ăn uống",
+          "specialty": "Quán cà phê",
+          "relationship": "Đã chuyển hoạt động",
+          "fundingActivity": "Ăn uống"
+        }
+      }
+    },
+    "raw": {
+      "items": [],
+      "focus": "costType",
+      "question": "Tiền mở quán cà phê mình định dùng để mua thiết bị, sửa quán hay nhập nguyên liệu ạ?",
+      "basis": "Xác định khoản chi cụ thể giúp phân biệt chi phí mở quán với chi phí vận hành."
+    },
+    "mode": "GPT"
+  },
+  {
+    "input": {
+      "sentence": "ca",
+      "types": [],
+      "last": "costType",
+      "known": [
+        "need",
+        "activity",
+        "specialty",
+        "purpose",
+        "fundingActivity",
+        "relationship"
+      ],
+      "hints": [],
+      "context": {
+        "activity": "Ăn uống",
+        "purpose": "Mở quán cà phê"
+      },
+      "tags": [],
+      "history": [
+        {
+          "topic": "need",
+          "fields": [
+            "need"
+          ],
+          "skipped": false,
+          "approx": false,
+          "tags": []
+        },
+        {
+          "topic": "purpose",
+          "fields": [
+            "activity",
+            "specialty",
+            "purpose",
+            "fundingActivity"
+          ],
+          "skipped": false,
+          "approx": false,
+          "tags": [
+            "Cà phê"
+          ]
+        },
+        {
+          "topic": "sectorCheck",
+          "fields": [
+            "relationship"
+          ],
+          "skipped": false,
+          "approx": false,
+          "tags": []
+        }
+      ],
+      "skipped": [],
+      "signals": [],
+      "allowed": [
+        "bill",
+        "due"
+      ],
+      "refs": [
+        "need"
+      ],
+      "profile": {
+        "kind": "Hộ kinh doanh",
+        "industry": "Dịch vụ cho doanh nghiệp",
+        "months": 10,
+        "staff": 2,
+        "electronicInvoices": true,
+        "missing": [
+          "Sao kê tài khoản",
+          "Báo cáo tài chính"
+        ],
+        "pending": [],
+        "paymentWithinWeek": true,
+        "hasConfirmedReceivable": false,
+        "intakeMode": "partial",
+        "comparison": {
+          "activity": "declared",
+          "fundingActivity": "declared",
+          "specialty": "declared"
+        },
+        "reported": {
+          "activity": "Ăn uống",
+          "specialty": "Quán cà phê",
+          "relationship": "Đã chuyển hoạt động",
+          "fundingActivity": "Ăn uống",
+          "costType": "Cả đầu tư và vận hành"
+        }
+      }
+    },
+    "raw": {
+      "items": [],
+      "focus": "bill",
+      "question": "Tính cả đầu tư và vận hành, đợt mở quán cà phê này mình cần chi tổng cộng bao nhiêu?",
+      "basis": "Tổng chi đợt mở quán là căn cứ để tách phần tự có và phần còn thiếu."
+    },
+    "mode": "GPT"
+  }
+]

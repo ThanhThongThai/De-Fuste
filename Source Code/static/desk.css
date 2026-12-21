@@ -1,0 +1,140 @@
+/* A private, scrollable RM workspace. Financial cards are not HTML from the model. */
+body.deskPage .shell{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+body.deskPage main{padding:0!important;height:100%;width:100%;max-width:none;min-height:0;min-width:0}
+.desk{--ink:#0c3631;--muted:#597571;--jade:#006a54;--line:#dce9e4;display:grid;grid-template: auto minmax(0,1fr) auto / minmax(0,1fr);height:100%;color:var(--ink);font-size:15px;line-height:1.55;background:radial-gradient(ellipse at 48% 15%,#edf8f2,transparent 62%),#f7faf8}
+.desk button{transition:background .16s,color .16s,border-color .16s;cursor:pointer}
+.dkHead,.dkWho,.dkBar,.dkBy,.dkActions,.dkChartHead,.dkText,.dkMode,.dkLegal,.dkWeek{display:flex;align-items:center;gap:10px}
+.dkHead,.dkBar,.dkChartHead,.dkWeek{justify-content:space-between}
+.dkHead{padding:14px clamp(18px,3vw,48px);border-bottom:1px solid var(--line);background:#ffffffb5}
+.dkWho{min-width:0;text-align:left;color:var(--ink);gap:12px}
+.dkWho span{min-width:0}
+.dkWho b,.dkWho small{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.dkWho b{font-size:16px;letter-spacing:-.35px}
+.dkWho small{font-size:12px;color:var(--muted);margin-top:1px}
+.dkWho svg,.dkWho .companyLogo,.dkHead>.row{flex-shrink:0}
+.deskFeed{overflow-y:auto;overscroll-behavior:contain;min-height:0;scrollbar-color:#b8d5ca transparent;scrollbar-width:thin}
+.dkInner,.dkWidth{width:min(858px,100% - 60px);margin:auto;min-width:0}
+.dkInner{display:flex;flex-direction:column;min-height:100%}
+.dkEmpty{padding:30px 0;margin:auto 0;text-align:center}
+.dkEmblem svg{width:158px;max-height:90px;margin:0 auto 13px;display:block}
+.dkEmpty h1{font-size:clamp(25px,2.45vw,36px);letter-spacing:-1.3px;line-height:1.2;margin:0;font-weight:740}
+.dkEmpty p{font-size:15px;color:var(--muted);margin:12px auto 0}
+.dkChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:33px 0 0}
+.dkChoices button{display:flex;align-items:flex-start;justify-content:flex-start;gap:0;flex-direction:column;text-align:left;line-height:1.55;padding:19px 20px 23px;color:#4b6560;font-size:14px;border:1px solid #d9e7e1;border-radius:17px;box-shadow:0 4px 10px -7px #183d3426;background:white}
+.dkChoices button:hover,.dkChip:hover,.dkText:hover,.dkMode:hover{background:#e8f6ef;color:#00533d;border-color:#97cabb}
+.dkChoices span{display:flex;width:100%;justify-content:space-between;color:#81958f}
+.dkChoices span .icon:first-child{color:#03725b;background:#e3f6ec;padding:8px;box-sizing:content-box;border-radius:11px}
+.dkChoices button:nth-child(2) span .icon:first-child{color:#4568ac;background:#ebf0ff}
+.dkChoices button:nth-child(3) span .icon:first-child{color:#a05a17;background:#fff1df}
+.dkChoices b{font-size:16px;font-weight:700;color:var(--ink);margin:16px 0 6px;letter-spacing:-.35px}
+.dkText,.dkMode,.dkChip{display:inline-flex;justify-content:center;font-size:13px;line-height:1.4;color:var(--jade);font-weight:600;border-radius:10px;padding:7px 9px;gap:6px}
+.dkEmpty .dkText{margin:15px auto 0;color:var(--muted);font-weight:500}
+.dkDock{padding:11px 0 13px;background:linear-gradient(0deg,#f7faf8 80%,transparent)}
+.dkInput{background:white;box-shadow:0 4px 18px #0c453913,0 1px 2px #0c45390b;border:1px solid #bcd7cc;border-radius:21px;padding:16px 15px 11px}
+.dkInput:focus-within{box-shadow:0 0 0 3px #d3eee4,0 4px 18px #0c453913;border-color:#248d72}
+.dkInput textarea,.dkInput textarea:focus{font:inherit;font-size:16px;outline:0;border:0;resize:none;box-shadow:none;display:block;height:52px;min-height:0;background:transparent;padding:0 5px;width:100%;color:var(--ink)}
+.dkInput textarea::placeholder{color:#728a84}
+.dkMode{font-weight:550;padding:6px;gap:7px}
+.dkBar .row{gap:10px}
+.dkBar .dkSend,.dkBy i{display:inline-grid;place-items:center;flex-shrink:0;background:var(--jade);color:white;border-radius:13px;width:39px;height:39px}
+.dkBar .dkSend:hover{background:#004337}
+.dkLegal{justify-content:center;color:var(--muted);font-size:11.5px;gap:6px;margin:10px 0 0;text-align:center}
+.dkNext,.dkTabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin}
+.dkNext{padding-bottom:9px}
+.dkChip{background:#fff;border:1px solid var(--line);color:#375d56;font-size:13px;font-weight:500;border-radius:16px;padding:6px 13px;white-space:nowrap}
+.dkTurn{padding:22px 0 18px;overflow-wrap:anywhere}
+.dkTurn+.dkTurn{border-top:1px solid var(--line);margin-top:12px}
+.dkBubble{margin:0 0 21px auto;border-radius:18px 18px 4px 18px;padding:12px 18px;background:#006551;color:white;width:fit-content;max-width:85%;white-space:pre-wrap;font-size:15px;line-height:1.55}
+.dkBy{font-size:12px;color:var(--muted);gap:9px}
+.dkBy i{width:29px;height:29px;border-radius:10px;color:#dcff94}
+.dkBy b{font-size:15px;color:var(--ink)}
+.dkBy span+span:before{content:'·';margin-right:8px}
+.dkLead{font-size:20px;letter-spacing:-.4px;font-weight:680;margin:13px 0;line-height:1.48}
+.dkCard{border-radius:17px;overflow:hidden;background:white;border:1px solid #d6e6de;margin:15px 0 18px;box-shadow:0 2px 6px #47685908}
+.dkTabs{padding:0 16px;gap:20px;border-bottom:1px solid var(--line)}
+.dkTabs button{color:var(--muted);border-bottom:3px solid transparent;white-space:nowrap;font-size:14px;padding:12px 1px 10px;font-weight:600}
+.dkTabs button[aria-pressed=true],.dkTabs button:hover{color:var(--jade);border-bottom-color:var(--jade)}
+.dkBody{padding:17px 20px}
+.dkBody h4{font-size:15px;margin:13px 0 10px}
+.dkBody h4:first-child{margin-top:0}
+.dkStats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.dkStats div{padding:10px 15px;background:#f3f8f6;border-radius:10px}
+.dkStats small,.dkWeek small{display:block;color:#526f68;font-size:12px;font-weight:500}
+.dkStats b{display:block;line-height:1.45;font-size:20px;font-weight:700;letter-spacing:-.55px;font-variant-numeric:tabular-nums}
+.dkBad{color:#b53c29}.dkGood{color:var(--jade)}
+.dkStats .dkGood{background:#e5f7ee}.dkStats .dkBad{background:#fff2ee}
+.dkChartHead{margin:14px 0 8px;font-size:14px}
+.dkChartHead span{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}
+.dkPlot{position:relative;height:clamp(99px,15vh,160px)}
+.dkPlot svg,.dkMarks{position:absolute;inset:0;width:100%;height:100%}
+.dkMarks{display:grid;grid-template-columns:repeat(26,1fr)}
+.dkMarks button:hover,.dkMarks button.chosen{background:#008b6910;border-radius:6px}
+.dkTicks{height:23px;position:relative;font-size:11px;color:var(--muted);margin-top:2px}
+.dkTicks span{white-space:nowrap;position:absolute;transform:translateX(-50%)}
+.dkWeek{padding:10px 13px;background:#f4f8f7;border-radius:11px;font-size:13px;flex-wrap:wrap}
+.dkWeek small{display:inline;margin-left:3px}
+.dkWeek b{white-space:nowrap}
+.dkNote{font-size:13px;color:#486961;margin:10px 0 0;line-height:1.6}
+.dkNote:first-child{margin:0 0 11px}
+.dkTable{overflow-x:auto}
+.dkTable table{min-width:0;width:100%;font-size:13px;border-collapse:collapse}
+.dkTable th,.dkTable td{text-align:left;padding:10px 9px;white-space:nowrap;font-size:13px;border-bottom:1px solid #e2eee9;height:auto;letter-spacing:0;text-transform:none}
+.dkTable th{color:var(--muted);background:#f4f8f7}
+.dkTable td:first-child{font-weight:650;color:#006551}
+.dkRows>div,.dkRefs>div>span{display:flex;justify-content:space-between;gap:20px}
+.dkRows>div{border-bottom:1px solid #edf3f0;padding:9px 0;font-size:14px}
+.dkRows>div:last-child{border:0}
+.dkRows span{color:var(--muted);min-width:28%}
+.dkRows b,.dkRefs b{font-weight:620;text-align:right}
+.dkCard summary,.dkRefs summary{font-weight:600;font-size:13px;color:var(--jade);cursor:pointer}
+.dkCard details{margin-top:12px}
+.dkRefs{margin:6px 0 10px}
+.dkRefs summary{display:flex;align-items:center;gap:6px;width:fit-content}
+.dkRefs[open] summary svg:last-child{transform:rotate(180deg)}
+.dkRefs>div{border-bottom:1px solid var(--line);font-size:14px;padding:10px 4px}
+.dkRefs small{color:var(--muted)}
+.dkPara{font-size:16px;line-height:1.65;margin:14px 0 5px}
+.dkVerdict,.dkAsk,.dkWarn{padding:12px 17px;font-size:14.5px;background:#e8f5ee;border-radius:12px;border-left:3px solid #009874;margin:14px 0;line-height:1.6}
+.dkVerdict,.dkWarn{background:#fff6e6;border-color:#d89b40}
+.dkVerdict b,.dkAsk b{display:block;margin-bottom:3px}
+.dkActions{flex-wrap:wrap;margin:8px 0 0;gap:7px}
+.dkActions .dkText{background:#fff;border:1px solid var(--line)}
+.dkActions .dkText:hover{border-color:var(--jade)}
+.dkTrack{display:flex;gap:4px;width:min(350px,100%);margin:8px 0}
+.dkTrack i{flex:1;height:4px;border-radius:4px;background:#dbe8e3}
+.dkTrack .done{background:#007960}
+.dkTrack .active{background:linear-gradient(90deg,#0b8166,#97e9c9,#0b8166);background-size:200%;animation:dkLoading 1.3s linear infinite}
+.dkPending b{font-size:13px;color:var(--muted)}
+@keyframes dkLoading{to{background-position:-200% 0}}
+@media(max-height:800px){.dkEmpty{padding:16px 0}.dkEmblem svg{width:105px}.dkChoices{margin-top:21px}.dkChoices button{padding:15px}.dkChoices b{margin-top:8px}.dkHead{padding-block:9px}.dkInput textarea{height:42px}.dkDock{padding-bottom:7px}.dkInput{padding-block:10px}.dkLegal{margin-top:6px}.dkTurn{padding-top:12px}}
+@media(max-width:970px){.dkInner,.dkWidth{width:calc(100% - 32px)}.dkChoices button{padding:14px}.dkStats b{font-size:17px}.dkBody{padding:13px}.dkStats div{padding:9px}}
+@media(max-width:700px){
+ .dkHead{gap:5px;padding:9px 12px}.dkHead>.row{gap:1px}.dkWho{gap:8px}.dkWho b{font-size:14px}.dkWho small{font-size:11px}.dkWho .companyLogo{display:none}
+ .dkHead .dkReport{font-size:0;padding:7px;gap:0}.dkEmpty h1{font-size:24px;letter-spacing:-.7px}.dkEmpty p{font-size:13.5px;margin-top:7px}
+ .dkEmblem svg{width:92px;margin-bottom:10px}.dkEmpty{padding:18px 0}
+ .dkChoices{grid-template-columns:1fr;gap:9px;margin-top:19px}.dkChoices button{position:relative;padding:11px 32px 12px 53px;font-size:13px;line-height:1.45;border-radius:14px}.dkChoices b{margin:0 0 2px;font-size:14px}
+ .dkChoices span{position:absolute;left:11px;top:14px;width:calc(100% - 23px);align-items:center}.dkChoices span .icon:first-child{padding:6px}
+ .dkDock{padding:6px 0 9px}.dkInput{padding:10px 9px 8px;border-radius:16px}.dkInput textarea{font-size:15px;height:43px}.dkMode{font-size:11px;gap:4px}.dkLegal{font-size:10px;gap:4px;margin-top:6px}.dkBar .row{gap:2px}.dkBar .dkSend{width:34px;height:34px;border-radius:10px}
+ .dkTurn{padding-top:15px}.dkLead{font-size:17px}.dkBubble,.dkPara{font-size:14.5px}.dkBubble{max-width:95%;margin-bottom:15px}.dkBy{gap:6px;font-size:11px;flex-wrap:wrap}
+ .dkStats{gap:4px}.dkStats div{padding:8px 6px}.dkStats b{font-size:14px;letter-spacing:-.3px}.dkStats small{font-size:11px;line-height:1.3;min-height:30px}
+ .dkTabs{gap:16px;padding:0 12px}.dkTabs button{font-size:13px}.dkBody{padding:11px}.dkChartHead{font-size:13px}.dkChartHead span{font-size:11px}.dkWeek{display:grid;grid-template-columns:auto auto;gap:4px 8px;font-size:12px;padding:9px}.dkWeek small{display:none}.dkRows>div{gap:10px;font-size:13px}.dkVerdict,.dkAsk{font-size:13.5px}
+ .dkTable th,.dkTable td{padding:7px;font-size:12px}.dkTick{font-size:10px}.dkText{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){.dkTrack .active{animation:none}}
+
+.ivSelf{background:#eef8f3;border:1px solid #cde9dd;border-radius:13px;color:#19473f;padding:12px 16px;margin:14px 0;font-size:14px}
+.ivSelf>div{height:7px;overflow:hidden;border-radius:10px;margin:9px 0 7px;background:#efb895}
+.ivSelf i{display:block;height:100%;background:#008266}
+.ivSelf span,.ivSelf small{display:block;font-size:12px;line-height:1.55}
+.ivSelf small{color:#59716c}
+.dkCarry{font-size:13px;color:#406e62;font-weight:550;margin-bottom:8px}
+.dkTicks span:last-child{right:0;left:auto!important;transform:none}
+.dkTicks span:first-child{left:0!important;transform:none}
+
+.dkTest{border:1px solid var(--line,#d9eae5);border-radius:14px;background:#f5fbf8;margin:16px 0;font-size:14px;padding:12px 16px}
+.dkTest summary{display:flex;align-items:center;gap:8px;cursor:pointer;color:#006954;font-weight:650}
+.dkTest summary:after{content:'+';margin-left:auto}.dkTest[open] summary:after{content:'−'}
+.dkTest>div{display:flex;justify-content:space-between;gap:4px 16px;flex-wrap:wrap;border-top:1px solid #dcece4;padding:12px 0 2px;margin-top:12px}
+.dkTest small{width:100%;color:#536c68;font-size:13px}
+.ivFree{display:grid;text-align:center;justify-items:center;gap:10px;color:#58706d;max-width:420px;margin:8vh auto;padding:0 16px}
+.ivFree b{font-size:21px;color:#123834}.ivFree svg{color:#008668}

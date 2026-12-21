@@ -1,0 +1,60 @@
+.cpOpen{color:#00614e;background:#edfaf4;border-color:#c5e5d6}
+#overlay dialog.cpDialog{width:min(965px,96vw);max-width:96vw;max-height:92dvh;padding:0;border-radius:20px;background:white;color:#153e39}
+.cpDialog .inside{max-height:calc(92dvh - 80px);overflow:auto;padding:8px 26px 26px;overscroll-behavior:contain}
+.cpRoot,.cpSection,.cpCheck{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;font-size:14px;line-height:1.55;text-align:left}
+.cpRoot h3,.cpRoot h2,.cpRoot p,.cpCheck p,.cpProof p,.cpChart small{margin:0}
+.cpRoot p,.cpCheck p,.cpProof p{color:#45625f}
+.cpRoot small,.cpChart small,.cpStats small,.cpCheck small,.cpProof small{color:#506d68;font-size:12px}
+.cpLine,.cpButtons,.cpNav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.cpNav{justify-content:start;gap:4px;border-bottom:1px solid #d9e6df}
+.cpNav button{background:transparent;padding:10px 16px;color:#47645e;font-weight:600;border:0;border-bottom:3px solid transparent}
+.cpNav button[aria-pressed=true]{color:#006653;border-color:#00886a}
+.cpHero{background:linear-gradient(117deg,#00463d,#006653);border-radius:16px;padding:20px 24px;color:white}
+.cpHero small{color:#cbf5da}.cpHero h2{font-size:24px;letter-spacing:-.8px;color:white;margin:4px 0}.cpHero p{color:#e5fff6}.cpHero b{color:#d9ff99}
+.cpStats,.cpGrid,.cpCompare{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.cpStats>div{border:1px solid #d9e7e2;border-radius:11px;padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;gap:4px}
+.cpStats strong{font-size:clamp(14px,1.5vw,18px);letter-spacing:-.5px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;color:#073e37}
+.cpChart{border:1px solid #d8e5e0;border-radius:14px;padding:14px 18px;margin:6px 0}
+.cpChart svg{display:block;width:100%;overflow:visible;margin-top:8px}
+.cpChart i{display:inline-block;width:14px;height:3px;background:#94aaa4;vertical-align:middle;margin-right:6px}
+.cpChart i:last-of-type{background:#00745d}
+.cpNotes,.cpProof,.cpCheck{background:#fff7ea;color:#824015;padding:14px 18px;border-radius:12px}
+.cpNotes ul{margin:6px 0 0;padding-left:18px}.cpNotes li+li{margin-top:4px}
+.cpNotes.questions,.cpProof,.cpCheck{color:#005947;background:#eff8f5}
+.cpCheck{gap:9px}.cpCheck progress{height:7px;width:100%;accent-color:#007f66}
+.cpCheck button,.cpSection>.btn{justify-self:start}
+.cpRoot summary,.ivGuide summary{cursor:pointer;font-weight:600;color:#00634e}
+.cpScroll{overflow:auto;max-width:100%;border:1px solid #dee9e5;border-radius:12px}
+table.cpTable{font-size:13px;border-collapse:collapse;width:100%;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cpTable th,.cpTable td{padding:10px 12px;text-align:right;border-bottom:1px solid #edf3f0}
+.cpTable th{background:#f1f8f5;color:#365853;font-weight:600}
+.cpTable th:first-child,.cpTable td:first-child{text-align:left}
+.cpTable tr:last-child td{border-bottom:none}.cpTable tr:hover{background:#f6fbf8}
+.cpCompare{grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr))}
+.cpOption{background:white;text-align:left;border:1px solid #d8e7e1;border-radius:12px;padding:12px;display:grid;gap:4px;color:#183c38;white-space:normal;min-width:0}
+.cpOption span{color:#006854;font-weight:600;font-size:13px}.cpOption b{font-size:16px}
+.cpOption[aria-pressed=true],.cpOption:hover{background:#eefaf3;border-color:#008769}
+#cpForm{padding-top:8px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+#cpForm label{display:grid;gap:6px;color:#385d56;font-size:13px;font-weight:600;min-width:0}
+.cpGrid{align-items:start}
+.cpPeriods{min-width:0}
+#cpForm #cpPeriods{margin-top:6px;font-size:13px;font-weight:600}
+#cpForm #cpPeriods[aria-invalid=true]{border-color:#ac301f}
+#cpForm #cpPeriods:focus-visible{outline:3px solid #00725e;outline-offset:2px}
+#cpPeriodsError{display:block;color:#9b2c1b;font-size:13px;font-weight:600;line-height:1.45}
+#cpPeriodsError:not(:empty){margin-top:6px}
+#cpForm input:not([type=checkbox]),#cpForm select{border:1px solid #cadfd8;background:white;color:#143b35;padding:7px 10px;min-width:0;width:100%;border-radius:9px;height:40px;font:inherit}
+.cpDebt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:10px;align-items:end;margin-bottom:10px}
+#cpForm .cpIncl{display:flex;align-items:center;font-weight:500}#cpForm input[type=checkbox]{width:18px;height:18px;accent-color:#007c64;flex-shrink:0}
+.cpButtons{justify-content:start}.cpError:empty{display:none}
+.cpError,.cpRoot .cpWarn,.cpCheck p.cpWarn{color:#a34012}
+@media(max-width:750px){
+ .dkHead .cpOpen{font-size:0;gap:0;padding:8px}
+ .cpGrid,.cpDebt,.cpCompare{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cpNav button{font-size:12px;padding:8px 4px}.cpNav{justify-content:space-between}
+ .cpDialog .inside{padding:8px 14px 20px}
+ .cpHero{padding:15px}.cpHero h2{font-size:20px}
+ .cpStats{grid-template-columns:1fr;gap:6px}.cpStats>div{padding:9px;flex-direction:row;flex-wrap:wrap;align-items:center}
+ .cpChart{padding:10px}.cpRoot,.cpSection{gap:12px;font-size:13px}
+ .cpOption{padding:8px}.cpOption b{font-size:14px}.cpDebt{border-top:1px solid #dceae6;padding-top:10px}
+}

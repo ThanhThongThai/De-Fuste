@@ -1,0 +1,19 @@
+.chatThinking{display:flex;gap:10px;align-items:center;align-self:flex-start;flex-shrink:0;padding:8px 0}
+.chatThinking .ivMark{width:30px;height:30px;border-radius:10px}
+.chatThinking .ivMark svg{width:17px}
+.chatThinking .dfTyping i{height:22px;padding:0 10px;border-radius:16px;background:#e2f6ed}
+.chatThinking .dfTyping span{font-size:14px;font-weight:550}
+#ivQueued,.chatOldQ,.chatOldA,.chatFail,.chatPast{overflow-wrap:anywhere;min-width:0;flex-shrink:0}
+.chatFail,.chatPast{display:flex;flex-direction:column;width:100%;gap:12px;line-height:1.6;font-size:15px}
+.chatOldQ{color:white;background:#006852;align-self:flex-end;max-width:89%;padding:10px 15px;border-radius:17px 17px 4px 17px;white-space:pre-wrap}
+.chatOldA{color:#173f3a;white-space:pre-wrap;max-width:94%;margin-block:2px 14px}
+.chatPast>div:first-child{font-size:12px;color:#536f68;align-self:center;background:#f1f7f5;border-radius:8px;padding:4px 10px}
+.chatProblem{border:1px solid #f2ccb4;padding:12px 15px;border-radius:14px;align-self:flex-start;max-width:98%;background:#fff7f1;color:#993a15}
+.chatProblem p{margin:3px 0 6px;font-size:14px;line-height:1.5}
+.chatRetry{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.chatRetry .lnk,.chatRetry .btn{font-size:13px}
+.chatRetry .btn{height:32px}
+.chatOldQ,#ivQueued,.dkBubble,.queryBubble{white-space:pre-wrap;overflow-wrap:anywhere}
+#ivThinking,#ivQueued,.chatFail{animation:chatAppear .16s ease-out}
+@keyframes chatAppear{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){#ivThinking,#ivQueued,.chatFail{animation:none}}

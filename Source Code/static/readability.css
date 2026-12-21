@@ -1,0 +1,51 @@
+/* De Fuste · text hierarchy for financial reviews */
+.brand span{white-space:nowrap;letter-spacing:-.045em}
+.agentConfig{color:#365750}
+.dfPoint{--key:#095d46;--edge:#178661;--paper:#edf8f3;
+ background:var(--paper);border-inline-start:4px solid var(--edge);padding:13px 16px 14px;
+ margin:14px 0;border-radius:4px 12px 12px 4px;text-align:left;overflow-wrap:anywhere}
+.dfPoint:first-child{margin-top:0}
+.df-risk{--key:#894009;--edge:#cf781e;--paper:#fff5e7}
+.df-ask,.replyText .verifyNote{--key:#224f76;--edge:#4d82ac;--paper:#f0f6fc}
+.df-why{--key:#38534c;--edge:#86a59c;--paper:#f3f6f5}
+.dfLabel,.agentNotes h3,.replyText .verifyNote>strong,.replyText .probe>strong{
+ display:flex;align-items:center;gap:7px;font-weight:750;font-size:14px;line-height:1.45;
+ color:var(--key,#08604a);letter-spacing:0;margin:0 0 5px}
+.dfLabel svg,.dfFallback svg{flex:none}
+.card .dfPoint>p,.replyText .verifyNote p,.replyText .probe p{
+ font-size:16px;font-weight:580;line-height:1.6;margin:0;color:#173831;letter-spacing:0}
+.card .df-lead>p,.chatPanel .replyText .keyAnswer,.replyText .keyAnswer{
+ color:#102f29;font-size:17px;line-height:1.55;font-weight:690;letter-spacing:-.01em}
+.sidecol .dfPoint>p{font-size:15px}
+.sidecol .df-lead>p{font-size:16px}
+.card .df-risk>p{color:#60330d}
+.card .df-ask>p,.replyText .verifyNote p{color:#183d5d}
+.dfFallback{display:flex;align-items:flex-start;gap:7px;font-size:13px;line-height:1.5;color:#774310;margin:8px 0}
+.dfFact,.verifyNote p .dfFact,.probe p .dfFact{display:inline;color:var(--key,#035844);font-weight:810;
+ font-size:inherit;font-variant-numeric:tabular-nums;line-height:inherit;white-space:normal}
+.agentNotes{margin:18px 0 12px}
+.observation,.observation+.observation{padding:10px 0 8px}
+.observation .dfArgument{font-size:16px;line-height:1.65;font-weight:600;color:#163630}
+.observation details,.observation summary,.replyText .chatSource summary{font-size:13px}
+.observation details p,.replyText .chatSource p{color:#415d55;font-size:14px;line-height:1.6}
+.replyText .importantFacts,.replyText .detailFacts,.reviewCopy,.jCard .jSub,.jCard .jNote p,.vkRisks .vkMore p,
+.vkJoint p,.reviewSummary>p,.xReason{font-size:15px;line-height:1.62;color:#24453e;font-weight:500}
+.replyText .verifyNote,.replyText .probe{background:var(--paper,#edf8f3);border-left:4px solid var(--edge,#178661);border-radius:4px 12px 12px 4px}
+.jCard .jWarn{font-size:15px;line-height:1.55;color:#693c09}
+.jCard .jTests>div,.jCard .jMore p{font-size:14px;line-height:1.55}
+.jTests small{color:#00674e;font-weight:650}
+.jCard .jDivide>b,.jCard .jNote>b,.vkMore summary{font-size:15px}
+.jHint{color:#4c6861}
+.jCard .jStepTitle{margin-bottom:9px}
+.jCard .jStepTitle+h2{line-height:1.32}
+.jHint{font-size:13px}
+.vkJoint p{color:inherit}
+.reviewSummary .note,.copilot .note{font-size:14px;line-height:1.55}
+.reviewCopy{font-size:16px}
+@media(max-width:680px){
+ .dfPoint{padding:11px 12px;margin:12px 0}
+ .card .dfPoint>p,.replyText .verifyNote p,.replyText .probe p,.observation .dfArgument{font-size:15px}
+ .card .df-lead>p,.chatPanel .replyText .keyAnswer{font-size:16px}
+ .jCard .jTests>div{flex-wrap:wrap}
+ .jCard .jTests>div>b{flex:1 1 65%}
+}
