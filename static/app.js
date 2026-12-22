@@ -380,6 +380,10 @@ async function checkState(){
       }else toast('Hồ sơ đã được cập nhật.')
       return
     }
+  if(!isCustomer()&&view.signal?.autoReview?.status==='pending'&&c.signal?.autoReview?.status!=='pending'){
+    view.signal=c.signal
+    if(c.signal)updateReview(c)
+  }
   if(!isCustomer()&&['home','list','queue'].includes(S.page)){
     const versions=await api(groupPath('updates'))
     if(view!==S.c||loading||S.group!==oldGroup)return
@@ -389,6 +393,17 @@ async function checkState(){
       cases=refreshed;render()
       if($('#signalSearch'))signalList(1)
       toast('Danh mục đã được cập nhật.')
+    }else if(cases.some(x=>x.signal?.autoReview?.status==='pending')){
+      const refreshed=await api(groupPath('portfolio'))
+      if(view!==S.c||loading||S.group!==oldGroup)return
+      const pending=new Map(cases.filter(x=>x.signal?.autoReview?.status==='pending').map(x=>[x.id,x]))
+      for(const item of refreshed){
+        const old=pending.get(item.id)
+        if(old&&old.rev===item.rev&&item.signal&&item.signal.autoReview?.status!=='pending'){
+          old.signal=item.signal
+          updateReview(old)
+        }
+      }
     }
   }
  }catch(e){if(S.c)toast(e.message)}

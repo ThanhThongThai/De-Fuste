@@ -1,9 +1,9 @@
-"""Track changes to the read-only casebook. This module never enables paid calls."""
+"""Screen the read-only casebook. Queue opt-in reviews only after a committed change."""
 import json
 from pathlib import Path
 import logging
 import engine as e
-import store,journey,interview
+import store,journey,interview,radar_ai
 from fastapi import HTTPException
 
 _last=None
@@ -31,12 +31,32 @@ def signal(i,st):
     alert=st.get('alert') or {}
     event=alert.get('radar') or {}
     before=event.get('previousNeed') if event.get('need')==now['need'] else None
-    return dict(**now,kind=event.get('kind','source' if alert else 'baseline'),
+    result=dict(**now,kind=event.get('kind','source' if alert else 'baseline'),
                 week=event.get('week'),amount=event.get('amount'),entryKind=event.get('entryKind'),
                 when=alert.get('when'),previousNeed=before,
                 delta=now['need']-before if before is not None else None)
+    if before is not None and event.get('ticket'):
+        result['autoReview']=radar_ai.view(st)
+    if before is not None and event.get('sourceChange'):
+        result['sourceChange']=event['sourceChange']
+    return result
 
-def invalidate_result(i,st,reason,previous,kind='source',entry=None):
+def weekly_change(i,previous):
+    """Describe one comparable forecast edit, never infer a transaction or payer."""
+    if any(previous['CASES'][i][field]!=e.CASES[i][field] for field in
+           ('tien_kha_dung_vnd','chi_phi_van_hanh_thang_vnd')):
+        return None
+    found=None
+    for old,new in zip(previous['WEEKS'][i],e.WEEKS[i],strict=True):
+        if any(old[k]!=new[k] for k in ('tuan','ngay_bat_dau','ngay_ket_thuc')):return None
+        for kind,field in (('income','thu_ky_vong_vnd'),('expense','chi_ky_vong_vnd')):
+            delta=int(new[field])-int(old[field])
+            if not delta:continue
+            if found:return None
+            found=dict(kind=kind,week=int(new['tuan']),delta=delta)
+    return found
+
+def invalidate_result(i,st,reason,previous,kind='source',entry=None,*,prior_screen=None,source_change=None):
     """Only screen the new cash path. Never rerun advice, approval or delivery."""
     board=(st.get('run') or {}).get('board') or {}
     st['limits']=None if st.get('thread') else board.get('limits',st.get('limits'))
@@ -47,7 +67,9 @@ def invalidate_result(i,st,reason,previous,kind='source',entry=None):
         event=dict(kind=kind,previousNeed=previous,need=current['need'])
         if entry:
             event.update(week=entry['week'],amount=entry['amount']*e.M,entryKind=entry['kind'])
+        if source_change:event['sourceChange']=source_change
         st['alert']['radar']=event
+        radar_ai.prepare(i,st,prior_screen,current)
     journey.discard(case=i)
 
 def adjust(u,i,st,kind,week,amount):
@@ -69,7 +91,7 @@ def adjust(u,i,st,kind,week,amount):
     try:
         e.ADJUSTMENTS[i]=st['changes']=changes
         e.invalidate()
-        invalidate_result(i,st,desc,previous['need'],kind,x)
+        invalidate_result(i,st,desc,previous['need'],kind,x,prior_screen=previous)
         with store.connect() as db:
             store.write_state(db,u,i,st,'Cập nhật dữ liệu · chờ phân tích',desc)
     except Exception:
@@ -77,6 +99,7 @@ def adjust(u,i,st,kind,week,amount):
         e.forget_screen(i)
         e.invalidate()
         raise
+    radar_ai.schedule(i,st)
 
 def reload_snapshot(start=False):
     global _last,failed
@@ -103,16 +126,17 @@ def reload_snapshot(start=False):
                     known={r['id']:r for r in db.execute('SELECT * FROM fingerprints')}
                     e.ADJUSTMENTS.clear()
                     e.ADJUSTMENTS.update({i:s['changes'] for i,s in states.items() if s.get('consent') and s.get('changes')})
-                    # Capture only the previous need, never a client-supplied estimate.
+                    # Keep the previous local screen, never a client-supplied estimate.
                     # At startup the file may have changed while the service was down.
                     before={}
                     if not start:
                         for i in e.CASES:
                             if i in known and (prior_screen:=screen(i,states[i])):
-                                before[i]=prior_screen['need']
+                                before[i]=prior_screen
                     e.install(data)
                     products=store.digest(store.dump(e.PRODUCTS))
                     updates=[]
+                    changed=[]
                     for i in e.CASES:
                         st=states[i]
                         if not st['consent']:continue
@@ -127,8 +151,12 @@ def reload_snapshot(start=False):
                                                for link in ([],True))
                         if prior and not migrated:
                             prior_data=(st.get('alert') or {}).get('radar') or st.get('financials') or {}
-                            invalidate_result(i,st,'Dữ liệu nguồn SQLite đã thay đổi',before.get(i,prior_data.get('need')))
+                            old=before.get(i)
+                            invalidate_result(i,st,'Dữ liệu nguồn SQLite đã thay đổi',
+                                              (old or prior_data).get('need'),prior_screen=old,
+                                              source_change=weekly_change(i,prev) if old else None)
                             store.write_state(db,SYSTEM,i,st,'Dữ liệu thay đổi','SQLite · chờ phân tích')
+                            changed.append(i)
                         updates.append((i,digest,'{}'))
                     db.executemany('INSERT OR REPLACE INTO fingerprints VALUES (?,?,?)',updates)
             except Exception:
@@ -138,6 +166,7 @@ def reload_snapshot(start=False):
                 raise
             _last=sig
             failed=False
+            for i in changed:radar_ai.schedule(i,states[i])
             return True
         except Exception as exc:
             if not failed:logging.warning('Source refresh suspended (%s)',type(exc).__name__)

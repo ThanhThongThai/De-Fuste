@@ -14,11 +14,20 @@ The application filters new messages before sending them to the model. The assis
 
 ## Cash radar and the RM assistant
 
-[Cash radar](README.md#radar-check) uses [the local cash flow calculation](engine.py) and [source monitoring](monitor.py). No model runs during screening. **Draft AI question** opens an editable question in RM chat. The AI receives a request only when the RM sends it.
+[Cash radar](README.md#radar-check) uses [the local cash flow calculation](engine.py) and [source monitoring](monitor.py). No model runs during screening. **Draft AI question** opens an editable question in RM chat. Only Send submits the chat question. The optional event review below runs independently of chat.
 
 For `forecast`, `assess` and `risk`, [desk.radar_evidence](desk.py) checks that the current estimate matches the calculation. On a change alert, `desk.write` adds an instruction to cite the last event (`radar_event`) and the current need including the buffer (`need`). When comparing estimates, use `radar_previous` and the signed `radar_delta` only when available. Never add the event twice or present the need as a loan. Ask the RM to verify the underlying event.
 
 **Example.** In the [SME1091 change check](README.md#radar-check), the additional outflow of VND 300 million already appears in the projected need of VND 4.335 billion. Counting it again would overstate the need. If only the new estimate is available, omit the comparison.
+
+### Automatic event review
+
+The exact [planner, tool definitions and interpretation prompt](radar_probes.py) are separate from the chat prompts. [The worker](radar_ai.py) requires a committed material change, consent, an unlocked case, a comparison and both budgets. It never submits customer communication. One successful review uses two calls through `agent.plan` with the configured model, low reasoning effort, up to 960 output tokens per call, `store=false` and no SDK retries.
+
+1. The planner gets only VND aggregates, week indices, the type of change and a list of available tests. The API requires one function call without arguments. Python can shift the new entry two weeks, delay the largest weekly inflow through the trough by two weeks, or isolate the unbuffered gap. The schedule must retain the full amount and stay within 26 weeks.
+2. The interpreter gets the same inputs plus the trial result. It returns a timing classification, the direction of the trial effect relative to the **current** need, and a short verification question in both languages. The server recomputes both classifications, screens the questions and renders checked values with bilingual labels. Free text cannot set figures, authorize credit or trigger another tool.
+
+For SME1091, `pre_existing` means the first negative week precedes the week 4 expense. The observed `shift_entry` result is `lower`, while both schedules still go negative in week 3. For a single comparable source revision, the planner also receives the signed change in forecast receipts or outflows and its week. For multiple edits, no single entry is attributed. Other legitimate model choices may produce a different scenario. A stale, unsafe or incomplete result leaves the local estimate available. The RM retains control of all advice.
 
 ## Language selection
 

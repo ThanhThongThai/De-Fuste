@@ -30,6 +30,13 @@
 .sgHead h2 { font-size:16px; gap:7px; color:var(--sg-accent); margin:0 }
 .sgHead .sgNew { color:var(--sg-accent); font-weight:680 }
 .sgHead button { margin-left:auto; min-height:32px }
+.sgNote:empty,html[lang="vi"] .sgCopy[lang="en"],html[lang="en"] .sgCopy[lang="vi"] { display:none }
+.sgNote { margin:0 18px 12px; padding:12px 14px; background:#f1f9f6; border-left:3px solid #06755a; border-radius:6px; color:#103934 }
+.sgBy { display:inline-block; color:#00634e; font-weight:700; margin-right:10px }
+.sgTrial { margin:5px 0; color:#294845; font-variant-numeric:tabular-nums }
+.sgQuestion b { margin-right:5px }
+.sgStatus { font-size:13px }
+@media(max-width:540px){.sgNote{margin:0 10px 10px;padding:10px 12px}}
 .sgPanel button:focus-visible,#signalMatches button:focus-visible,#signalPages button:focus-visible {
   outline:3px solid #125bba;outline-offset:2px
 }

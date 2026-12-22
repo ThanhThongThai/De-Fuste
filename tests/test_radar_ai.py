@@ -1,0 +1,236 @@
+"""Network-free tests of the same committed events and worker used by the RM app."""
+import json
+import queue
+import shutil
+import sqlite3
+from contextlib import closing
+
+import pytest
+
+from test_review import act, sandbox
+from test_live_conversation import production
+from test_proactive_radar import CASE, BASE, change, current, portfolio
+import agent
+import engine
+import monitor
+import radar_ai as jobs
+import radar_probes as probes
+import store
+
+
+def answer():
+    return dict(timing='pre_existing',effect='lower',
+                vi='Cần kiểm tra ngày thanh toán nào trước khi đề nghị giãn chi?',
+                en='Which payment dates should be verified before requesting a deferral?')
+
+
+@pytest.fixture
+def live(sandbox,monkeypatch):
+    monkeypatch.setenv('OPENAI_API_KEY','isolated-test-only')
+    monkeypatch.setenv('VK_CALL_LIMIT','10')
+    monkeypatch.setenv('VK_RADAR_AI_LIMIT','4')
+    monkeypatch.setattr(jobs,'_jobs',queue.Queue())
+    calls=[]
+
+    original=agent.plan
+    def provider(payload,live,*,instructions=None,validate=None,functions=None,schema=None):
+        if not live:return original(payload,False)
+        calls.append(payload)
+        if functions:
+            assert 'shift_entry' in {x['name'] for x in functions}
+            result=validate('shift_entry',payload)
+        else:
+            assert schema==probes.SCHEMA
+            result=validate(answer(),payload)
+        return dict(**result,mode='GPT')
+
+    monkeypatch.setattr(agent,'plan',provider)
+    return [production(sandbox(n)) for n in ('rm','rm-vpb','sme1091')]+[calls]
+
+
+def test_event_is_autonomous_but_not_a_review_or_client_advice(live):
+    rm,observer,owner,calls=live
+    assert current(rm)['radarAI']
+    assert 'autoReview' not in portfolio(observer)[CASE]['signal']
+    assert not calls and jobs._jobs.empty()
+    assert change(rm)['autoReview']==dict(status='pending')
+    st=store.get(CASE)
+    jobs.schedule(CASE,st)
+    assert jobs._jobs.qsize()==1
+    jobs.run_next()
+    jobs.run_next()
+    assert len(calls)==2
+    assert set(calls[0])=={'unit','weeks','current','previous','event'}
+    assert CASE not in json.dumps(calls) and 'name' not in json.dumps(calls)
+    ai=current(observer)['signal']['autoReview']
+    assert ai==portfolio(rm)[CASE]['signal']['autoReview']
+    assert (ai['status'],ai['timing'],ai['effect'])==('ready','pre_existing','lower')
+    assert ai['trial']==dict(tool='shift_entry',fromWeek=4,toWeek=6,amount=300_000_000,
+                             need=BASE,first=3,negative=8)
+    assert ai['questions']['en']==answer()['en']
+    assert store.get(CASE)==st
+    assert not {'radarAI','signal','autoReview','alert'}.intersection(current(owner))
+    assert act(rm,'draft').status_code==409
+    assert act(rm,'decision',action='send').status_code==409
+    assert act(observer,'ack').is_success
+    assert current(rm)['signal']['autoReview']==ai
+    assert not portfolio(observer)[CASE]['alert']
+    assert act(rm,'review',live=False).json()['need']==4_335_000_000
+    assert 'autoReview' not in current(observer)['signal']
+    assert len(calls)==2
+
+
+@pytest.mark.parametrize('limit',['0','1','-1','101','unlimited','bad'])
+def test_no_opt_in_no_work(live,limit,monkeypatch):
+    rm,_,_,calls=live
+    monkeypatch.setenv('VK_RADAR_AI_LIMIT',limit)
+    assert not current(rm)['radarAI']
+    assert 'autoReview' not in change(rm)
+    assert not calls and jobs._jobs.empty()
+
+
+def test_threshold_undo_and_no_automatic_replay(live):
+    rm,_,_,calls=live
+    assert 'autoReview' not in change(rm,amount=99)
+    assert 'autoReview' not in change(rm,'undo')
+    assert 'autoReview' not in change(rm,week=26)
+    assert 'autoReview' not in change(rm,'undo')
+    assert jobs._jobs.empty()
+    assert change(rm,amount=100)['autoReview']['status']=='pending'
+    assert 'autoReview' not in change(rm,'undo')
+    jobs.run_next()
+    assert not calls
+    assert monitor.reload_snapshot(start=True)
+    assert current(rm)['signal']['need']==BASE
+    assert jobs._jobs.empty()
+
+
+@pytest.mark.parametrize('global_budget',[False,True])
+def test_background_slots_and_global_budget_are_both_enforced(live,monkeypatch,global_budget):
+    rm,_,_,calls=live
+    if global_budget:
+        monkeypatch.setenv('VK_CALL_LIMIT','2')
+        assert store.reserve('test') is not None
+    else:
+        monkeypatch.setenv('VK_RADAR_AI_LIMIT','2')
+        change(rm)
+        jobs.run_next()
+        change(rm,'undo')
+    assert change(rm)['autoReview']==dict(status='budget')
+    assert jobs._jobs.empty()
+    assert len(calls)==(0 if global_budget else 2)
+
+
+@pytest.mark.parametrize('replace_after',[1,2])
+def test_newer_entry_wins_even_during_a_provider_call(live,monkeypatch,replace_after):
+    rm,_,_,calls=live
+    change(rm)
+    send=agent.plan
+    def interleave(*args,**kwargs):
+        result=send(*args,**kwargs)
+        if len(calls)==replace_after:
+            assert change(rm,'undo')['need']==BASE
+        return result
+    monkeypatch.setattr(agent,'plan',interleave)
+    jobs.run_next()
+    assert len(calls)==replace_after
+    assert 'autoReview' not in current(rm)['signal']
+
+
+def test_withdrawal_cancels_and_purges(live):
+    rm,_,owner,calls=live
+    change(rm)
+    jobs.run_next()
+    assert current(rm)['signal']['autoReview']['status']=='ready'
+    assert act(owner,'consent',give=False).is_success
+    assert CASE not in portfolio(rm)
+    with store.connect() as db:
+        assert db.execute('SELECT output FROM radar_checks').fetchone()[0]==''
+    assert act(owner,'consent',give=True).is_success
+    change(rm)
+    assert act(owner,'consent',give=False).is_success
+    jobs.run_next()
+    assert len(calls)==2
+
+
+@pytest.mark.parametrize('failure',['LIMIT','HTTP_429','FORMAT','exception'])
+def test_provider_failure_leaves_local_alert_and_other_workflows_intact(live,monkeypatch,failure):
+    rm,_,_,calls=live
+    def fail(*args,**kwargs):
+        if failure=='exception':raise TimeoutError()
+        return dict(mode=failure)
+    monkeypatch.setattr(probes,'choose',fail)
+    change(rm)
+    jobs.run_next()
+    s=current(rm)['signal']
+    assert s['autoReview']==dict(status='unavailable')
+    assert s['need']==4_335_000_000
+    assert change(rm,'undo')['need']==BASE
+    assert act(rm,'review',live=False).json()['need']==BASE
+
+
+def test_source_replacement_triggers_only_a_material_live_change(live,monkeypatch,tmp_path):
+    rm,_,_,calls=live
+    copy=tmp_path/'copy.sqlite'
+    shutil.copyfile(engine.DATA,copy)
+    monkeypatch.setattr(engine,'DATA',copy)
+    assert monitor.reload_snapshot(start=True)
+    assert jobs._jobs.empty()
+    with closing(sqlite3.connect(copy)) as db:
+        with db:
+            db.execute("UPDATE weekly_cashflow_forecast SET chi_ky_vong_vnd=chi_ky_vong_vnd+300000000 "
+                       "WHERE sme_id='SME1091' AND cast(tuan AS int)=4")
+    assert monitor.reload_snapshot()
+    assert current(rm)['signal']['autoReview']['status']=='pending'
+    assert jobs._jobs.qsize()==1
+    def source(payload,live,*,instructions,validate,functions=None,schema=None):
+        calls.append(payload)
+        if functions:
+            assert 'shift_entry' not in {t['name'] for t in functions}
+            result=validate('without_buffer',payload)
+        else:
+            result=validate(answer(),payload)
+        return dict(mode='GPT',**result)
+    monkeypatch.setattr(agent,'plan',source)
+    jobs.run_next()
+    review=current(rm)['signal']['autoReview']
+    assert review['trial']['need']==3_458_000_000
+    detail=dict(kind='expense',week=4,delta=300_000_000)
+    assert calls[0]['event']==dict(kind='source',week=4,amount=None,sourceChange=detail)
+    assert current(rm)['signal']['sourceChange']==detail
+    assert monitor.reload_snapshot(start=True) and jobs._jobs.empty()
+
+
+def test_incomparable_source_does_not_invent_one_event():
+    weeks=[row.copy() for row in engine.WEEKS[CASE]]
+    previous={'CASES':engine.CASES,'WEEKS':{CASE:weeks}}
+    assert monitor.weekly_change(CASE,previous) is None
+    weeks[2]['thu_ky_vong_vnd']=int(weeks[2]['thu_ky_vong_vnd'])+250_000_000
+    assert monitor.weekly_change(CASE,previous)==dict(kind='income',week=3,delta=-250_000_000)
+    weeks[1]['chi_ky_vong_vnd']=int(weeks[1]['chi_ky_vong_vnd'])+1
+    assert monitor.weekly_change(CASE,previous) is None
+    weeks[1]['ngay_bat_dau']='other'
+    assert monitor.weekly_change(CASE,previous) is None
+
+
+@pytest.mark.parametrize('field,value',[
+    ('timing','closed'),('effect','higher'),('en','Which payment of 999,000 should be deferred?'),
+    ('vi','Khoản vay nào đã được phê duyệt?'),('vi','Xác nhận khoản thu nào vào ngày mai?'),
+    ('en','Which receipt confirms the loan?'),('en','Which date <script> is required?'),
+    ('en','Which account gets the payment?'),('en','Which date in week four is correct?')])
+def test_wrong_diagnoses_or_unsafe_questions_are_suppressed(field,value):
+    payload={'previous':{'first':3},'event':{'week':4},'current':{'need':400,'first':3},'trial':{'need':300}}
+    with pytest.raises(ValueError):probes.validate({**answer(),field:value},payload)
+
+
+def test_tool_cannot_create_funds_or_move_money_out_of_horizon():
+    f=engine.compute_forecast(CASE)
+    entry=dict(kind='income',week=25,amount=200)
+    assert 'shift_entry' not in probes.available(f,entry)
+    with pytest.raises(ValueError):probes.calculate(f,entry,'shift_entry')
+    with pytest.raises(ValueError):probes.calculate(f,entry,'approve')
+    with pytest.raises(ValueError):probes.calculate(f,dict(entry,week=4,amount=10**13),'shift_entry')
+    check=probes.calculate(f,entry,'late_receipt')
+    assert check['toWeek']==check['fromWeek']+2
+    assert check['need']>=f['need']
+    assert f==engine.compute_forecast(CASE)

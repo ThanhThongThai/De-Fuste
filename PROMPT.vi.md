@@ -12,11 +12,20 @@ Xem [chính sách hội thoại khách](prompts/free-chat.vi.md), [chọn công 
 
 ## Radar vốn và trợ lý RM
 
-[Radar vốn](README.vi.md#radar-check) dùng [phép tính dòng tiền tại máy](engine.py) và [cơ chế theo dõi dữ liệu](monitor.py). Bước sàng lọc không gọi mô hình. Nút **Soạn câu hỏi cho AI** mở câu hỏi có thể sửa trong khung chat của RM. Chỉ khi RM bấm gửi, hệ thống mới yêu cầu AI trả lời.
+[Radar vốn](README.vi.md#radar-check) dùng [phép tính dòng tiền tại máy](engine.py) và [cơ chế theo dõi dữ liệu](monitor.py). Bước sàng lọc không gọi mô hình. Nút **Soạn câu hỏi cho AI** mở câu hỏi có thể sửa trong khung chat của RM. Chỉ khi RM bấm gửi, hệ thống mới chuyển câu hỏi chat. Bước kiểm tra sự kiện bên dưới chạy độc lập.
 
 Với các công cụ `forecast`, `assess` và `risk`, [desk.radar_evidence](desk.py) đối chiếu ước tính hiện tại với kết quả tính. Khi có cảnh báo thay đổi, `desk.write` bổ sung chỉ dẫn về sự kiện gần nhất (`radar_event`) và nhu cầu hiện tại gồm đệm (`need`). Chỉ đối chiếu với mức trước đó (`radar_previous`) và chênh lệch có dấu (`radar_delta`) khi có căn cứ. Không cộng sự kiện hai lần hay coi nhu cầu vốn là khoản vay. Gợi ý điều RM cần xác minh.
 
 **Ví dụ.** Trong [phép thử thay đổi ở SME1091](README.vi.md#radar-check), nhu cầu dự kiến 4,335 tỷ đồng đã gồm khoản chi mới 300 triệu đồng. Cộng lại khoản chi sẽ làm tăng sai nhu cầu. Nếu chỉ có ước tính hiện tại, bỏ qua phần so sánh.
+
+### AI chủ động kiểm tra sự kiện
+
+[Xem nguyên văn chỉ dẫn và định nghĩa công cụ](radar_probes.py). [Bộ xử lý nền](radar_ai.py) chỉ nhận biến động đáng chú ý đã lưu, có đồng ý, hồ sơ đã mở khóa, mốc so sánh và đủ hai hạn mức. Khi thành công có hai lần gọi `agent.plan` với mô hình đang cấu hình, mức suy luận thấp, tối đa 960 token đầu ra mỗi lần, `store=false` và không tự thử lại.
+
+1. Mô hình nhận số liệu tổng hợp, mốc tuần, loại thay đổi và các phép thử hợp lệ. API buộc chọn đúng một hàm không tham số. Python dời khoản mới hai tuần, thử chậm hai tuần đối với tổng thu lớn nhất tính đến đáy hoặc tách riêng phần thiếu trước đệm. Không làm mất tiền ra ngoài kỳ 26 tuần.
+2. Mô hình đọc kết quả, phân loại thời điểm thiếu tiền và chiều tác động so với nhu cầu **hiện tại**, rồi viết câu hỏi xác minh bằng hai ngôn ngữ. Máy chủ kiểm tra hai kết luận, sàng lọc câu hỏi và hiển thị số liệu đã tính với nhãn song ngữ. Văn bản AI không được tự đặt số, phê duyệt hay kích hoạt thêm công cụ.
+
+Với SME1091, `pre_existing` cho thấy tuần âm đầu có trước khoản chi tuần 4. Trong lần thử, `shift_entry` cho kết quả `lower` nhưng cả hai lịch đều âm từ tuần 3. Khi nguồn chỉ thay đổi một khoản thu hoặc chi dự báo đối chiếu được, mô hình nhận tuần và chênh lệch có dấu. Nếu nhiều khoản cùng đổi, không quy cho một khoản cụ thể. Mô hình có thể chọn phép thử khác. Kết quả lỗi, sai hoặc lỗi thời bị loại. RM vẫn xem được số liệu gốc và giữ toàn quyền duyệt tư vấn.
 
 ## Cấu hình có hiệu lực
 

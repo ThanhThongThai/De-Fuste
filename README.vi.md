@@ -128,6 +128,7 @@ Dùng hai phiên trình duyệt riêng cho RM và khách. Để bật chat, dừ
 | `OPENAI_API_KEY` | Trống | Khóa riêng phía máy chủ cho hội thoại trực tuyến |
 | `OPENAI_MODEL` | `gpt-6.2-sol` | Tên mô hình trong [cấu hình](settings.py). Tài khoản phải có quyền sử dụng mô hình được chọn |
 | `VK_CALL_LIMIT` | `6` | Số lượt gọi dùng chung trong kho phiên. Đặt `0` để tắt gọi. Khởi động lại không xóa bộ đếm |
+| `VK_RADAR_AI_LIMIT` | `0` | Hạn mức gọi nền riêng cho từng kho phiên. Cho phép từ 2 đến 100 lượt. Mỗi sự kiện được nhận giữ hai lượt và vẫn chịu hạn mức chung. |
 | `VK_DATA` | `data/working_capital.sqlite` | Đường dẫn tệp dữ liệu BTC cấp, mở ở chế độ chỉ đọc |
 | `VK_PRIVATE` | `.private/` | Chứa tài khoản, cấu hình, lịch sử và nhật ký. Các lệnh trên tách kho phiên ra ngoài Git |
 | `VK_PRACTICE` | Trống | Thư mục `practice_set` phục vụ kiểm thử tùy chọn |
@@ -159,6 +160,14 @@ Dự báo bắt đầu từ tiền khả dụng. Tuần 1 kéo dài từ 03 đ�
 
 Radar ưu tiên thay đổi chưa xem, sau đó đến tuần âm sớm hơn và nhu cầu lớn hơn. Hồ sơ **Chưa phân tích** vẫn có thể có ước tính sơ bộ. Tổng nhu cầu trên danh mục chỉ tính các lượt phân tích đã lưu còn hiệu lực. Khi số liệu thay đổi, Radar cập nhật ước tính và so với mức trước đó nếu có. Sàng lọc không gọi AI hay gửi tin nhắn. [Thử thay đổi số liệu của SME1091](#radar-check).
 
+#### Tùy chọn để AI chủ động kiểm tra biến động
+
+Dùng kho thử riêng, đặt `$env:VK_RADAR_AI_LIMIT="2"` trong PowerShell hoặc `export VK_RADAR_AI_LIMIT=2` trong Bash trước khi khởi động. Cần khóa API, quyền truy cập mô hình và ít nhất hai lượt gọi chung còn lại. Chế độ này mặc định tắt. Hạn mức riêng vẫn có hiệu lực khi hạn mức chung là unlimited. Khi bật, hệ thống có thể gửi các số liệu tài chính tổng hợp đã lược bỏ định danh tới nhà cung cấp AI và phát sinh phí.
+
+Sau khi lưu khoản thu chi hoặc cập nhật nguồn hợp lệ, [bộ xử lý nền](radar_ai.py) kiểm tra mức thay đổi nhu cầu vốn từ **100 triệu đồng** theo cả hai chiều, chuyển giữa mức 0 và có nhu cầu, hoặc thay đổi tuần âm đầu tiên. Ngưỡng thử nghiệm nhằm giảm cảnh báo nhỏ và chi phí, đồng thời vẫn phát hiện thay đổi thời điểm thiếu tiền. Chỉ xử lý hồ sơ được phép có mốc so sánh. Khởi động, xem trang, hoàn tác và xác nhận đã xem không yêu cầu AI phân tích.
+
+AI chọn một [phép thử dòng tiền](radar_probes.py). Python tính trên bản sao. AI đọc kết quả, đánh giá thời điểm và tác động rồi viết câu hỏi xác minh bằng hai ngôn ngữ. Máy chủ đối chiếu kết luận với lịch thu chi, kiểm tra câu hỏi và cung cấp toàn bộ số liệu hiển thị. Thẻ cảnh báo dành riêng cho RM. Nếu AI lỗi, RM vẫn xem được ước tính tại máy. Hai lượt dự trù cho sự kiện được giữ cả khi lỗi hoặc hủy để tránh gọi lại ngoài ý muốn.
+
 ### Điều kiện để so sánh phương án
 
 - **Phạm vi thị trường.** Xét danh mục thị trường. Khi ngân hàng khác dẫn đầu, đối chiếu phương án VPBank phù hợp nhất và điều kiện để VPBank có lợi hơn. Nếu không có phương án VPBank đủ điều kiện, chỉ ra lý do.
@@ -186,7 +195,7 @@ Xem [quy tắc sản phẩm](rules.py), [dòng tiền và báo giá](engine.py),
 
 ### 4.1. Kiểm thử ngoại tuyến
 
-Qua các lượt kiểm tra bản song ngữ trên Windows, **1.254 kiểm thử Python** đã đạt, trong đó có 735 ca đối chiếu theo dữ liệu luyện tập của ban tổ chức. Cả **21 kiểm thử logic giao diện** đều đạt. Các bài thử hội thoại dùng phản hồi AI được kiểm soát. Kết quả này chưa xác nhận hành vi của mô hình trực tuyến.
+Lượt kiểm tra toàn bộ trên Windows đạt **1.282 kiểm thử Python**, gồm 735 ca đối chiếu với bộ luyện tập của ban tổ chức. Sau khi bổ sung chi tiết biến động nguồn, **56 kiểm thử Radar** đạt, gồm một ca mới về dữ liệu không đủ để quy cho một khoản cụ thể. Hai nhóm có ca trùng nhau. Cả **25 kiểm thử giao diện** đều đạt. Các bài kiểm thử tự động dùng phản hồi có kiểm soát. Phiên tách riêng với AI thật đã xác minh cả hai đường cập nhật của SME1091 qua RM và tệp nguồn.
 
 Sau khi tạo môi trường ở mục 1, dừng máy chủ và giữ nguyên terminal đã đặt `VK_DATA`. Dùng Python trong `.venv`. Nếu đã có đủ [thư viện yêu cầu](requirements.txt) trong môi trường riêng, có thể dùng trình thông dịch đó.
 
@@ -333,10 +342,16 @@ Dùng lịch gốc của SME1091 và kho dữ liệu thử riêng (`VK_PRIVATE`)
 1. Đăng nhập `rm`, mở **SME1091** và kiểm tra nhu cầu vốn ban đầu là **4.035.000.000 đồng**. Muốn quan sát từ phiên khác, đăng nhập `rm-vpb` trên trình duyệt riêng và giữ màn hình **Radar vốn** hiển thị.
 2. Chọn **Công cụ hồ sơ → Cập nhật số liệu → Thêm khoản chi**. Chọn tuần **4**, nhập **300** ở trường đơn vị triệu đồng rồi bấm **Lưu dữ liệu**. Giữ nguyên tệp SQLite gốc.
 3. Trước khi phân tích lại, kiểm tra **Radar vốn → Cảnh báo dòng tiền** và **Chờ xem xét**. Nhu cầu dự kiến tăng lên **4.335.000.000 đồng** (+300.000.000 đồng). Tuần âm đầu tiên vẫn là tuần 3, tổng cộng 8 tuần âm.
-4. Chọn **Soạn câu hỏi cho AI** và thử sửa câu hỏi nhưng chưa gửi. Kiểm tra hệ thống chưa tạo câu trả lời của AI hay tin nhắn cho khách.
+4. Chọn **Soạn câu hỏi cho AI** và thử sửa câu hỏi nhưng chưa gửi. Thao tác này không gửi câu hỏi chat hay tin cho khách. Nhận định AI tự động, nếu đã bật, hiển thị riêng trên thẻ cảnh báo.
 5. Trở lại **Công cụ hồ sơ → Cập nhật số liệu** và chọn **Hoàn tác lần cuối**. Kiểm tra nhu cầu trở về **4.035.000.000 đồng**. Để lưu kết quả mới mà không gọi mô hình, chọn **Chỉ tính số liệu** nếu đang bật AI hoặc **Bắt đầu suy luận** khi chạy ngoại tuyến.
 
 [Kiểm thử biến động và phân quyền trên Radar](tests/test_proactive_radar.py)
+
+**Thử thêm với AI trực tuyến.** Bật tùy chọn trên, dừng ở bước 3 và chờ **Nhận định AI** trước khi hoàn tác. Trong lần chạy thực tế, mô hình chọn dời khoản chi 300 triệu từ tuần 4 sang tuần 6, giả định không phí. Nhu cầu dự kiến giảm còn **4.035.000.000 đồng** nhưng tuần 3 vẫn âm và tổng cộng vẫn có 8 tuần âm. Khoản chi mới làm nặng thêm tình trạng thiếu tiền có từ trước. RM cần hỏi khả năng giãn chi và xác minh nguồn bù cho tuần 3. Phép thử giữ nguyên lịch đã lưu và chưa xác định số tiền vay.
+
+**Đối chứng khi nguồn tự thay đổi.** Trên bản sao riêng, giảm thu dự báo tuần 3 đi 250 triệu đồng làm nhu cầu tăng lên 4,285 tỷ đồng. Hệ thống tự phát hiện mà không cần gửi chat hay tải lại trang. Trong lần thử, AI chọn dời tổng thu của tuần thu nhiều nhất tính đến đáy thêm hai tuần. Nhu cầu mô phỏng vẫn là 4,285 tỷ đồng nhưng tuần âm đầu chuyển từ tuần 3 sang tuần 2, tổng số tuần âm tăng từ 8 lên 9. Thời điểm thiếu tiền có thể thay đổi dù số vốn cần chuẩn bị không đổi. Luôn giữ nguyên tệp gốc.
+
+Mô hình có thể chọn phép thử hợp lệ khác. Đối chiếu giả định và kết quả tính thay vì yêu cầu đúng từng câu chữ. [Kiểm thử xử lý nền](tests/test_radar_ai.py) bao gồm thay đổi tệp nguồn, dữ liệu mới thay thế dữ liệu cũ, rút đồng ý và chặn nội dung sai. Mỗi lần kiểm tra thành công có hai lượt gọi trong nhật ký riêng. Tải lại trang hoặc chuyển ngôn ngữ không được tăng số lượt.
 
 <a id="tc03"></a>
 

@@ -22,6 +22,11 @@ function signalPreview(){
 
 function signalEvent(s){
  if(s.kind==='baseline')return ''
+ if(s.kind==='source'&&s.sourceChange){
+   const x=s.sourceChange
+   const label=x.kind==='income'?'Dự báo thu':'Dự báo chi'
+   return `${label} · ${x.delta>0?'+':'−'}${esc(cash(Math.abs(x.delta)))} · Tuần ${esc(x.week)}`
+ }
  if(s.kind==='source')return s.previousNeed==null?'Chưa có mốc đối chiếu':''
  const incoming=(s.entryKind||s.kind)==='income'
  const label=s.kind==='undo'?(incoming?'Hoàn tác khoản thu':'Hoàn tác khoản chi'):
@@ -56,6 +61,64 @@ function signalButton(c,ask){
  return `<button type="button" class="btn${ask?'':' primary'}" data-a="${action}:${esc(c.id)}" data-rev="${esc(c.rev)}">${ic(ask?'MessageCircle':'ArrowRight',16)}${ask?'Soạn câu hỏi cho AI':'Xem hồ sơ'}</button>`
 }
 
+// The model selects the diagnostic and classifies its result. Only the local
+// engine supplies numbers. Switching languages never triggers another request.
+function reviewCopy(s,review,lang){
+ const en=lang==='en',t=review.trial
+ const amount=v=>Number(v).toLocaleString(en?'en-US':'vi-VN')+(en?' VND':' đ')
+ const first=s.first,old=review.previousFirst,week=s.sourceChange?.week??s.week
+ const finding=en?{
+  pre_existing:`Cash was already negative in week ${first}, before the week ${week} entry.`,
+  earlier:old?`The first negative week moved from week ${old} to week ${first}.`:`Cash now turns negative in week ${first}.`,
+  later:`The first negative week moved back from week ${old} to week ${first}.`,
+  buffer_only:'Cash stays non-negative but falls below the buffer.',
+  closed:'The updated balances cover the buffer throughout the forecast.',
+  same_start:`Cash still turns negative in week ${first}.`
+ }:{
+  pre_existing:`Dòng tiền đã âm từ tuần ${first}, trước phát sinh ở tuần ${week}.`,
+  earlier:old?`Tuần âm đầu đến sớm hơn, từ tuần ${old} sang tuần ${first}.`:`Dòng tiền bắt đầu âm ở tuần ${first}.`,
+  later:`Tuần âm đầu lùi từ tuần ${old} sang tuần ${first}.`,
+  buffer_only:'Số dư không âm nhưng vẫn thấp hơn đệm.',
+  closed:'Số dư mới đủ duy trì đệm trong toàn kỳ dự báo.',
+  same_start:`Dòng tiền vẫn bắt đầu âm ở tuần ${first}.`
+ }
+ let assumption
+ if(t.tool==='without_buffer'){
+   assumption=en?'Diagnostic only, excluding the safety buffer':'Thử bỏ đệm để tách phần thiếu tiền thực tế'
+ }else{
+   const item=t.tool==='late_receipt'?(en?'the largest weekly inflow through the trough':'tổng thu của tuần thu nhiều nhất tính đến đáy'):
+     s.entryKind==='income'?(en?'the new inflow':'khoản thu mới'):(en?'the new outflow':'khoản chi mới')
+   assumption=en?`If ${item} (${amount(t.amount)}) moves from week ${t.fromWeek} to week ${t.toWeek} at no cost`:
+     `Nếu dời ${item} (${amount(t.amount)}) từ tuần ${t.fromWeek} sang tuần ${t.toWeek} và không mất phí`
+ }
+ const verb=en?{lower:'falls to',higher:'rises to',unchanged:'stays at'}:{lower:'giảm còn',higher:'tăng lên',unchanged:'giữ ở mức'}
+ const remaining=t.first?(en?`first negative in week ${t.first} · ${t.negative} negative ${t.negative===1?'week':'weeks'}`:`âm từ tuần ${t.first} · ${t.negative} tuần âm`):(en?'no negative weeks':'không có tuần âm')
+ return `<div class="sgCopy" lang="${lang}" translate="no">
+  <div><span class="sgBy">${en?'AI review':'Nhận định AI'}</span><strong>${esc(finding[review.timing])}</strong></div>
+  <div class="sgTrial">${esc(assumption)}, ${en?'the projected need':'nhu cầu dự kiến'} ${esc(verb[review.effect])}
+  <b>${esc(amount(t.need))}</b> · ${esc(remaining)}.</div>
+  <div class="sgQuestion"><b>${en?'Ask the customer':'Hỏi khách hàng'}</b> ${esc(review.questions[lang])}</div>
+ </div>`
+}
+
+function reviewNote(s){
+ const r=s.autoReview
+ if(!r)return ''
+ if(r.status==='ready')return reviewCopy(s,r,'vi')+reviewCopy(s,r,'en')
+ const notice={pending:'AI đang kiểm tra một giả định. Bạn có thể tiếp tục làm việc.',
+   budget:'Đã chạm giới hạn kiểm tra AI. Chỉ hiển thị kết quả tính toán.',
+   unavailable:'Chưa có nhận định AI đủ căn cứ. Chỉ hiển thị kết quả tính toán.'}
+ return '<span class="sgStatus">'+esc(notice[r.status]||notice.unavailable)+'</span>'
+}
+
+function updateReview(c){
+ // A completed background check is not a new case revision. Do not re-render
+ // the page, reset the RM's draft, close a dialog, or move keyboard focus.
+ const node=document.querySelector('[data-sg-note]')
+ if(!node||node.dataset.sgNote!==c.id||node.dataset.rev!==String(c.rev))return
+ node.innerHTML=reviewNote(c.signal)
+}
+
 function signalPanel(c,summary=null){
  const s=c.signal,detail=summary===null,unread=detail?c.alert&&!c.alert.seen:c.alert
  const prior=s.previousNeed!=null&&s.delta!=null
@@ -77,8 +140,9 @@ function signalPanel(c,summary=null){
     ${prior?metric('Mức thay đổi',signalChange(s),s.delta>0?'sgIncrease':''):metric('Mức đệm',cash(s.buffer))}
    </dl>
   </div>
+  <div class="sgNote" role="status" aria-atomic="true" data-sg-note="${esc(c.id)}" data-rev="${esc(c.rev)}">${reviewNote(s)}</div>
   <div class="sgFoot">
-   <div><strong>${signalAdvice(s)}</strong>
+   <div>${s.autoReview?'':'<strong>'+signalAdvice(s)+'</strong>'}
     <small>Dự báo 26 tuần${measured} · Số liệu sơ bộ, chưa phải đề xuất vay.</small>
     ${detail&&s.kind!=='baseline'?'<small>Bản nháp và tư vấn trước thay đổi đã hết hiệu lực.</small>':''}
    </div>

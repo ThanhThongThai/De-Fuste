@@ -12,6 +12,7 @@ from pydantic import BaseModel,Field,ConfigDict
 import reports, statements, rm_brief, desk, capacity, intake_path
 from fastapi.responses import StreamingResponse
 import agent, store, monitor, engine, asyncio, inquiry, journey, interview, business_context
+import radar_ai
 from contextlib import asynccontextmanager
 from engine import ROOT, CASES, ALIASES, scenario, early_plan, M
 
@@ -24,8 +25,12 @@ async def lifecycle(app):
             await asyncio.sleep(5)
             await asyncio.to_thread(monitor.reload_snapshot)
     job=asyncio.create_task(watch())
+    reviews=asyncio.create_task(radar_ai.worker())
     try:yield
-    finally:job.cancel()
+    finally:
+        job.cancel()
+        reviews.cancel()
+        await asyncio.gather(job,reviews,return_exceptions=True)
 app=FastAPI(title='De Fuste',version='7.1.0',lifespan=lifecycle,docs_url=None,redoc_url=None)
 app.add_middleware(TrustedHostMiddleware,allowed_hosts=['127.0.0.1','localhost','testserver'])
 app.mount('/static',StaticFiles(directory=ROOT/'static'),name='static')
@@ -196,7 +201,8 @@ def state(u,i,st):
         # SME can see their own completed cash forecast, never the RM analysis or product list.
         own={k:f[k] for k in ('flow','expense','cash','first','low','minimum','back','negative','buffer','deficit','need')}
         return {**base,**own,'sent':st['sent'],'exchange':inquiry.view(f,st,False)}
-    base.update(signal=monitor.signal(i,st),changes=st.get('changes',[]),hasHistory=bool(st.get('reviews')),
+    base.update(signal=monitor.signal(i,st),radarAI=radar_ai.enabled(),
+                changes=st.get('changes',[]),hasHistory=bool(st.get('reviews')),
                 hasDraft=bool(st.get('draft')),canRestore=bool(f and (st.get('run') or {}).get('key')))
     if not journey.visible(u,i,st):
         alert=st.get('alert')
@@ -315,6 +321,7 @@ def consent(b:Consent,u=Depends(actor)):
         engine.invalidate()
         journey.discard(case=b.id)
         previous=reports.stamp(s.get('intake')) if s.get('intake') else ''
+        if not b.give:radar_ai.discard(s)
         s.update(intake=None,financials=None,limits=None,thread=[],reviews=[],changes=[],alert=None,consent=b.give,grantedBy='[ĐẠI_DIỆN_01]',grantedAt=store.now(),draft=None,run=None,sent=None,request=None)
         scope='Chỉ lời khai' if b.id==store.NEW_INTAKE else 'Dữ liệu SME, sao kê và CIC giả lập · tư vấn vốn lưu động'
         store.save(u,b.id,s,'Đồng ý' if b.give else 'Rút đồng ý',' · '.join(filter(None,[previous,scope])))

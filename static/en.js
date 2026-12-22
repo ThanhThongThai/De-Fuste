@@ -1,6 +1,12 @@
 // Vietnamese source copy → English. Stable field codes and financial inputs are never translated.
 const englishUI = Object.freeze({
   "Cảnh báo dòng tiền": "Cash flow alerts",
+  "Dự báo thu": "Forecast inflow",
+  "Dự báo chi": "Forecast outflow",
+  "AI đang kiểm tra một giả định. Bạn có thể tiếp tục làm việc.": "AI is testing a scenario. You can keep working.",
+  "Đã chạm giới hạn kiểm tra AI. Chỉ hiển thị kết quả tính toán.": "AI review limit reached. Only calculated figures are shown.",
+  "Chưa có nhận định AI đủ căn cứ. Chỉ hiển thị kết quả tính toán.": "No verified AI review is available. Only calculated figures are shown.",
+  "Đang bật kiểm tra AI tự động. Biến động đáng chú ý có thể gửi số liệu đã lược bỏ định danh và phát sinh phí tối đa hai lượt gọi.": "Automatic AI review is on. A material change may send de-identified figures and incur up to two paid calls.",
   "Rủi ro theo phân tích đã lưu": "Risk in saved analyses",
   "Đã sàng lọc": "Screened",
   "Hồ sơ có thay đổi": "New changes",

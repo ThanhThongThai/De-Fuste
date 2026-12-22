@@ -155,6 +155,7 @@ Select the working case and read its current state. Opening a case can show a pr
 | docs | array | No | Documents and their status. |
 | run, draft | object or null | No | Valid analysis and draft advice. |
 | signal | object or null | No | [Preliminary cash flow estimate for the RM](#radar). |
+| radarAI | boolean | No | Eligible RM case only. Automatic checks are configured. Actual availability also depends on remaining budgets. |
 
 * Without consent, the response contains only `id`, `rev`, `consent`, `grantedBy` and `grantedAt`. Financial data remain hidden while intake awaits RM review.
 
@@ -175,6 +176,12 @@ The local screen can return `signal.need` while the row still has `cat="pending"
 | `cat` | Screening category (`urgent`, `soon`, `loss` or `stable`). |
 | `kind`, `entryKind` | Origin (`baseline`, `source`, `expense`, `income` or `undo`) and underlying adjustment (`expense`, `income` or null). |
 | `week`, `amount` | Adjustment week and positive amount in VND. Both are null when there is no individual adjustment. |
+| `sourceChange` | For one aligned weekly source edit only. Includes `kind` (income or expense), `week` and signed `delta` in VND. This is a forecast revision, distinct from `signal.delta`, the change in funding need. |
+| `autoReview` | Optional RM-only result of the server-side worker, described below. |
+
+**Optional event review.** After a qualifying change, read `signal.autoReview.status` on the open case or portfolio row. It can be `pending`, `ready`, `budget` or `unavailable`. Missing means no automatic review for this event. These states do not change the HTTP status of a successful entry. Poll the case or portfolio while pending, since completion does not advance `rev` or the `/api/updates` counters.
+
+Only `ready` includes `previousFirst` (week or null), `timing` (pre_existing, earlier, later, same_start, buffer_only or closed), `effect` (lower, higher or unchanged), `questions.vi`, `questions.en` and `trial`. The trial supplies `tool`, `need` in VND, `first` and `negative`. A two-week shift adds `amount` in VND, `fromWeek` and `toWeek`. Tools are `shift_entry`, `late_receipt` and `without_buffer`. The [opt-in budget and trigger](README.md#radar-check) apply independently of chat. Clients cannot submit these fields or a tool choice.
 
 **Example · SME1091 after a week 4 outflow**
 

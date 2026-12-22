@@ -156,6 +156,7 @@ Use separate browser sessions for the RM and the customer. To enable live chat, 
 | `OPENAI_API_KEY` | Empty | Private server-side key for live chat |
 | `OPENAI_MODEL` | `gpt-6.2-sol` | Model name in [settings.py](settings.py). The account must have access to this model. |
 | `VK_CALL_LIMIT` | `6` | Shared call budget for the session store. Set to `0` to disable calls. Restarting preserves the counter. |
+| `VK_RADAR_AI_LIMIT` | `0` | Opt-in background call budget per private store. Allow 2–100 calls. Each accepted event reserves two slots, subject to the shared limit. |
 | `VK_DATA` | `data/working_capital.sqlite` | Path to the official read-only dataset |
 | `VK_PRIVATE` | `.private/` | Account files, settings, history and audit log. The commands above keep this folder outside Git. |
 | `VK_PRACTICE` | Empty | Path to the optional `practice_set` test directory |
@@ -187,6 +188,14 @@ For **SME0009**, the balance falls to −4,959,512,000. Adding the 345,848,000 b
 
 Radar prioritizes unread changes, then earlier shortfalls and larger needs. A case can show **Not analyzed** and still have a preliminary estimate. Only saved, current analyses count toward the portfolio total. When inputs change, Radar updates the estimate and compares it with the preceding need if available. Screening uses no AI calls and sends no messages. [Try a change in SME1091](#radar-check).
 
+#### Optional AI review of a change
+
+Set `VK_RADAR_AI_LIMIT=2` in the server environment before starting a **separate test store**. An API key, model access and at least two remaining shared calls are needed. For example, use `$env:VK_RADAR_AI_LIMIT="2"` in PowerShell or `export VK_RADAR_AI_LIMIT=2` in Bash. The default is off. A finite budget applies even with an unlimited shared setting. This option sends de-identified financial aggregates to the model provider and may incur fees.
+
+After a committed entry or a validated source refresh, [the worker](radar_ai.py) checks for a change of at least **VND 100 million** in either direction, a switch between zero and positive need, or a change in the first negative week. This pilot threshold limits cost and noise while retaining timing changes. It is not a bank policy. Only eligible cases with comparable prior figures qualify. Initial loading, ordinary reads, undo and acknowledgment do not request a review.
+
+The model selects a [cash-flow test](radar_probes.py). Python recomputes the scenario on a copy. The model then classifies timing and impact and writes a verification question in both languages. The server checks the classifications against the schedule, validates the questions and supplies all displayed figures. The result appears in the RM alert without opening chat or sending advice. If the check fails, the local estimate remains usable. The two slots stay spent after a failure or cancellation to prevent repeat charges.
+
 ### Comparing options
 
 - **All providers.** Compare products across the market. When another bank ranks first, identify the best eligible VPBank alternative and the conditions under which it would be more attractive. Explain any lack of eligible VPBank options.
@@ -214,7 +223,7 @@ See [product rules](rules.py), [forecasts and pricing](engine.py), [combinations
 
 ### 4.1. Offline checks
 
-Across separate Windows runs, **1,254 Python tests** passed, including 735 checks against the official practice set. All **21 interface logic tests** passed. Chat tests used controlled responses in place of the model provider. Live model behavior remains unverified.
+The full Windows run passed **1,282 Python tests**, including 735 checks against the official practice set. After adding source-change details, **56 targeted Radar tests** passed, including one new ambiguity check. These suites overlap. All **25 interface tests** passed. Automated tests use controlled model responses. A separate live check verified automatic reviews on an isolated SME1091 schedule for both an RM entry and a source refresh.
 
 After completing setup, stop the server and keep the terminal where you set `VK_DATA`. Use Python from `.venv` or an existing environment with all [required libraries](requirements.txt).
 
@@ -362,10 +371,16 @@ Use the original SME1091 schedule and a separate test store (`VK_PRIVATE`). Chan
 1. As `rm`, open **SME1091**. Confirm the original funding need of **VND 4,035,000,000**. To watch the change separately, keep **Cash radar** visible in a second browser session signed in as `rm-vpb`.
 2. Choose **Case tools → Update figures → Add outflow**. Select week **4**, enter **300** in millions of VND and choose **Save data**. Leave the original SQLite file untouched.
 3. Before running another analysis, check **Cash radar → Cash flow alerts** and **Review queue**. The projected need rises to **VND 4,335,000,000** (+VND 300,000,000). The first negative week remains week 3, with eight negative weeks in all.
-4. Select **Draft AI question** and edit the text without sending it. Confirm that no AI response or customer message appears.
+4. Select **Draft AI question** and edit the text without sending it. Opening this draft sends no chat request or customer message. An automatic review, if enabled, appears separately on the alert.
 5. Return to **Case tools → Update figures** and choose **Undo last entry**. Confirm that the need returns to **VND 4,035,000,000**. To save a fresh result without a model call, choose **Calculations only** if live AI is enabled or **Start analysis** in offline mode.
 
 [Radar change and access checks](tests/test_proactive_radar.py)
+
+**Live acceptance check, optional.** With the above opt-in, leave both RM sessions open after step 3. Wait for **AI review** before undoing the entry. In the tested run, the model chose to move the VND 300 million payment from week 4 to week 6 without a fee. The trial need fell to **VND 4,035,000,000**, yet week 3 was still negative and eight weeks remained negative. The expense deepened an earlier gap. Check whether the supplier would agree and how the earlier gap would be covered. This trial does not change the recorded schedule or establish a loan amount.
+
+**Source refresh control.** On a separate copy, reducing week 3 forecast receipts by VND 250 million led to a projected need of VND 4.285 billion. The worker detected the change without a chat request or page refresh. In this run the model tested a two-week delay of the largest weekly inflow through the trough. The simulated need stayed at VND 4.285 billion, but the first negative balance moved from week 3 to week 2 and the count rose from eight to nine. The timing of the shortage matters even when its size does not change. Never edit the organizer file.
+
+The model may choose a different eligible test. Check its assumption and recomputed outcome, not exact wording. The [worker tests](tests/test_radar_ai.py) also cover a changed source file, superseded inputs, withdrawn consent and blocked claims. Verify two calls in the private audit history for a successful check. Refreshing the page or switching languages must not add calls.
 
 <a id="tc03"></a>
 

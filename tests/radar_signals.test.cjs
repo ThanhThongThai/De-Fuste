@@ -137,3 +137,61 @@ test('changed revision, wrong case, locked intake or missing consent cannot seed
   await ui.act('signalAsk:SME1091')
   assert.equal(ui.requests.length,0)
 })
+
+test('the automatic review distinguishes a trial from today’s estimate in both languages',()=>{
+  const review={status:'ready',timing:'pre_existing',effect:'lower',previousFirst:3,
+    trial:{tool:'shift_entry',amount:300000000,fromWeek:4,toWeek:6,need:4035000000,first:3,negative:8},
+    questions:{en:'Which dates should we verify?',vi:'Cần xác minh ngày nào?'}}
+  const c=row('SME1091',{autoReview:review}),ui=setup([c])
+  const html=ui.radarChanges()
+  assert.match(html,/before the week 4 entry/)
+  assert.match(html,/week 4 to week 6 at no cost/)
+  assert.match(html,/4,035,000,000 VND/)
+  assert.match(html,/4\.335\.000\.000/)
+  assert.match(html,/8 tuần âm/)
+  assert.match(html,/Cần xác minh ngày nào/)
+  assert.match(html,/role="status"/)
+  assert.equal(ui.requests.length,0)
+  review.questions.en='<script>alert(0)</script>'
+  assert.doesNotMatch(ui.radarChanges(),/<script>/)
+  ui.S.role='sme'
+  assert.equal(ui.alertStrip(c),'')
+  assert.equal(ui.radarChanges(),'')
+})
+
+test('pending, failed or capped checks keep the local figures without an invented review',()=>{
+  for(const status of ['pending','budget','unavailable']){
+    const ui=setup([row('SME1091',{autoReview:{status}})])
+    const html=ui.radarChanges()
+    assert.match(html,/4\.335\.000\.000/)
+    assert.match(html,/sgStatus/)
+    assert.doesNotMatch(html,/sgCopy|sgQuestion/)
+    const notice=html.match(/class="sgStatus">([^<]+)</)[1]
+    assert.match(ui.text(notice),/AI/)
+    assert.doesNotMatch(ui.text(notice),/kiểm tra|hiển thị/)
+  }
+})
+
+test('a late AI result cannot replace another revision, an open draft or a different case',()=>{
+  const c=row('SME1091',{autoReview:{status:'unavailable'}})
+  const ui=setup([c]),node={dataset:{sgNote:c.id,rev:'3'},innerHTML:'old'}
+  ui.ctx.document.querySelector=sel=>sel==='[data-sg-note]'?node:null
+  ui.field.value='my draft'
+  ui.ctx.updateReview(c)
+  assert.equal(node.innerHTML,'old')
+  node.dataset.rev='2'
+  ui.ctx.updateReview({...c,id:'SME0009'})
+  assert.equal(node.innerHTML,'old')
+  ui.ctx.updateReview(c)
+  assert.match(node.innerHTML,/sgStatus/)
+  assert.equal(ui.field.value,'my draft')
+  assert.equal(ui.requests.length,0)
+})
+
+test('a revised source inflow has a signed change and does not become a new posting',()=>{
+  const c=row('SME1091',{kind:'source',week:null,amount:null,entryKind:null,sourceChange:{week:3,kind:'income',delta:-250000000}})
+  const ui=setup([c])
+  const event=ui.text(ui.signalEvent(c.signal))
+  assert.match(event,/Forecast inflow.*−250,000,000 VND.*Week 3/)
+  assert.doesNotMatch(event,/New outflow/)
+})

@@ -130,6 +130,7 @@ Ví dụ 200 (RM mở SME0009, rút gọn):
 | docs | array | Không | Chứng từ và trạng thái. |
 | run, draft | object hoặc null | Không | Lần phân tích còn hiệu lực và bản nháp tư vấn. |
 | signal | object hoặc null | Không | [Ước tính dòng tiền sơ bộ cho RM](#radar). |
+| radarAI | boolean | Không | Chỉ dành cho RM có quyền. Đã bật kiểm tra tự động, còn phụ thuộc vào ngân sách thực tế. |
 
 Khi hồ sơ chưa đồng ý, phản hồi chỉ có `id`, `rev`, `consent`, `grantedBy`, `grantedAt`. Khi phiếu chưa được RM rà soát, dữ liệu tài chính bị ẩn.
 
@@ -150,6 +151,12 @@ Hồ sơ có thể có `signal.need` khi dòng danh mục vẫn ghi `cat="pendin
 | `cat` | Nhóm sàng lọc (`urgent`, `soon`, `loss` hoặc `stable`). |
 | `kind`, `entryKind` | Nguồn thay đổi (`baseline`, `source`, `expense`, `income` hoặc `undo`) và loại điều chỉnh liên quan (`expense`, `income` hoặc null). |
 | `week`, `amount` | Tuần điều chỉnh và số tiền dương tính bằng đồng. Cả hai là null khi không có điều chỉnh riêng lẻ. |
+| `sourceChange` | Khi đối chiếu được một thay đổi tuần duy nhất, trả `kind` (income hoặc expense), `week` và `delta` có dấu theo đồng. Đây là chênh lệch thu hoặc chi dự báo. `signal.delta` là chênh lệch nhu cầu vốn. |
+| `autoReview` | Kết quả kiểm tra nền tùy chọn dành riêng cho RM. |
+
+**Kiểm tra biến động.** Đọc `signal.autoReview.status` từ hồ sơ hoặc danh mục. Các trạng thái gồm `pending` (đang chờ), `ready` (đã kiểm tra), `budget` (hết lượt), `unavailable` (chưa có kết quả đủ căn cứ). Nếu thiếu trường này, sự kiện không có nhận định tự động. Lỗi AI không đổi mã HTTP của giao dịch lưu thành công. Khi đang chờ, đọc lại hồ sơ hoặc danh mục vì hoàn thành nhận định không tăng `rev` hay bộ đếm `/api/updates`.
+
+Chỉ `ready` có `previousFirst` (tuần hoặc null), `timing` (pre_existing, earlier, later, same_start, buffer_only hoặc closed), `effect` (lower, higher hoặc unchanged), `questions.vi`, `questions.en` và `trial`. Phép thử trả về `tool`, `need` theo đồng, `first` và `negative`. Khi dời hai tuần còn có `amount` theo đồng, `fromWeek` và `toWeek`. Công cụ gồm `shift_entry`, `late_receipt` và `without_buffer`. [Hạn mức và điều kiện](README.vi.md#radar-check) độc lập với chat. Giao diện không tự gửi các trường này hay chọn hàm.
 
 **Ví dụ · SME1091 phát sinh khoản chi ở tuần 4**
 

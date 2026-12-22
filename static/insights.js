@@ -23,6 +23,7 @@ function dataPanel(c){
  <div class="vkInputs"><label>Phát sinh<select id="eventType"><option value="expense">Thêm khoản chi</option><option value="income">Thêm khoản thu</option></select></label>
  <label>Tuần áp dụng<select id="eventWeek">${Array.from({length:c.weeks},(_,j)=>`<option value="${j+1}" ${j+1===c.low?'selected':''}>T${j+1} · ${fmtDate(when(j+1))}</option>`).join('')}</select></label>
  <label class="wide">Số tiền · triệu đồng<input id="eventValue" type="number" value="500" min="1" max="100000" step="1" required></label></div>
+ ${c.radarAI?note('Đang bật kiểm tra AI tự động. Biến động đáng chú ý có thể gửi số liệu đã lược bỏ định danh và phát sinh phí tối đa hai lượt gọi.'):''}
  ${note('Lưu dữ liệu để dùng cho lần suy luận tiếp theo. Bản nháp và tư vấn đang hiển thị sẽ hết hiệu lực.','amber')}
  ${history.length?'<h3 class="gapTop">Điều chỉnh gần nhất</h3>'+history.slice(-4).reverse().map(x=>item((x.kind==='expense'?'Chi':'Thu')+' tuần '+x.week,cash(x.amount*1e6))).join(''):''}`,
  (history.length?btn('undoEvent','Hoàn tác lần cuối','RefreshCcw'):'')+btn('applyEvent','Lưu dữ liệu','RefreshCcw','btn primary'))
