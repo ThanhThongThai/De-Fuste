@@ -42,7 +42,7 @@ def signal(i,st,*,context=False):
     if before is not None and event.get('ticket'):
         result['autoReview']=radar_ai.view(st)
     if event.get('need')==now['need']:
-        for field in ('previousFirst','sourceChange','bankChange','productChange'):
+        for field in ('previousFirst','sourceChange','bankChange','productChange','batchCount','editedCount','batchChanges'):
             if field in event:result[field]=event[field]
     return result
 
@@ -62,14 +62,14 @@ def weekly_change(i,previous):
     return found
 
 def invalidate_result(i,st,reason,previous,kind='source',entry=None,*,prior_screen=None,
-                      source_change=None,bank_change=None,product_change=False):
+                      source_change=None,bank_change=None,product_change=False,discard=True,estimate=None):
     """Only screen the new cash path. Never rerun advice, approval or delivery."""
     board=(st.get('run') or {}).get('board') or {}
     st['limits']=None if st.get('thread') else board.get('limits',st.get('limits'))
     st.pop('radarContext',None)
     st.update(thread=[],request=None,run=None,financials=None,draft=None,sent=None,
               alert=dict(reason=reason,when=store.now(),seen=False))
-    current=screen(i,st)
+    current=screen(i,st) if estimate is None else estimate
     if current:
         event=dict(kind=kind,previousNeed=previous,need=current['need'])
         if prior_screen:event['previousFirst']=prior_screen['first']
@@ -80,7 +80,7 @@ def invalidate_result(i,st,reason,previous,kind='source',entry=None,*,prior_scre
         if product_change:event['productChange']=True
         st['alert']['radar']=event
         radar_ai.prepare(i,st,prior_screen,current)
-    journey.discard(case=i)
+    if discard:journey.discard(case=i)
 
 def adjust(u,i,st,kind,week,amount):
     changes=list(st.get('changes',[]))

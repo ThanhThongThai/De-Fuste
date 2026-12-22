@@ -613,6 +613,156 @@
         }
       }
     },
+    "/api/radar/batch": {
+      "get": {
+        "summary": "Batch Ledger",
+        "operationId": "batch_ledger_api_radar_batch_get",
+        "parameters": [
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "all",
+                "demo"
+              ],
+              "type": "string",
+              "default": "all",
+              "title": "Group"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/radar/batch/preview": {
+      "post": {
+        "summary": "Batch Preview",
+        "operationId": "batch_preview_api_radar_batch_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Batch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/radar/batch/apply": {
+      "post": {
+        "summary": "Batch Apply",
+        "operationId": "batch_apply_api_radar_batch_apply_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Confirmation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/radar/batch/undo": {
+      "post": {
+        "summary": "Batch Undo",
+        "operationId": "batch_undo_api_radar_batch_undo_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Confirmation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/adjust": {
       "post": {
         "summary": "Adjust",
@@ -1152,6 +1302,25 @@
         ],
         "title": "AnalysisRequest"
       },
+      "Batch": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/Row"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Rows"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "rows"
+        ],
+        "title": "Batch"
+      },
       "CapacityRequest": {
         "properties": {
           "id": {
@@ -1225,6 +1394,21 @@
           "question"
         ],
         "title": "Chat"
+      },
+      "Confirmation": {
+        "properties": {
+          "ticket": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Ticket"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ticket"
+        ],
+        "title": "Confirmation"
       },
       "Consent": {
         "properties": {
@@ -1572,13 +1756,13 @@
               }
             ]
           },
-            "reason": {
-              "type": "string",
-              "maxLength": 240,
-              "title": "Reason",
-              "default": ""
-            },
-            "receipt": {
+          "reason": {
+            "type": "string",
+            "maxLength": 240,
+            "title": "Reason",
+            "default": ""
+          },
+          "receipt": {
             "type": "string",
             "maxLength": 6000,
             "title": "Receipt",
@@ -1937,6 +2121,63 @@
           "rev"
         ],
         "title": "Review"
+      },
+      "Row": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^SME[0-9]{4}$",
+            "title": "Id"
+          },
+          "rev": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Rev"
+          },
+          "index": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 99.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "income",
+              "expense"
+            ],
+            "title": "Kind"
+          },
+          "week": {
+            "type": "integer",
+            "maximum": 26.0,
+            "minimum": 1.0,
+            "title": "Week"
+          },
+          "amount": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Amount"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "rev",
+          "kind",
+          "week",
+          "amount"
+        ],
+        "title": "Row"
       },
       "Select": {
         "properties": {

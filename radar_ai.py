@@ -36,15 +36,20 @@ def enabled():
         return False
 
 
+def trigger(previous,current):
+    if bool(previous['need'])!=bool(current['need']):return 'crossing'
+    if previous['first']!=current['first']:return 'onset'
+    if abs(current['need']-previous['need'])>=100*engine.M:return 'amount'
+    return None
+
+
 def prepare(i,st,previous,current):
     """Only fresh material changes with a known comparison can incur cost."""
     event=st['alert']['radar']
-    if (not previous or event['kind']=='undo' or not enabled()
+    if (not previous or event['kind'] in ('undo','batch_undo') or not enabled()
             or not st['consent'] or interview.locked(i,st)):
         return
-    old,new=previous['need'],current['need']
-    if abs(new-old)<100*engine.M and bool(old)==bool(new) and previous['first']==current['first']:
-        return
+    if not trigger(previous,current):return
     event['previousFirst']=previous['first']
     event['ticket']=store.digest(store.dump([i,st['rev'],event]))
 

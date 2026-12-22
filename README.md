@@ -156,6 +156,7 @@ Use separate browser sessions for the RM and the customer. To enable live chat, 
 | `OPENAI_API_KEY` | Empty | Private server-side key for live chat |
 | `OPENAI_MODEL` | `gpt-6.2-sol` | Model name in [settings.py](settings.py). The account must have access to this model. |
 | `VK_CALL_LIMIT` | `6` | Shared call budget for the session store. Set to `0` to disable calls. Restarting preserves the counter. |
+| `VK_RADAR_BATCH` | `0` | Set the process environment variable to `1` only for a separate local SQLite test store. Enables the multi-SME editor for RMs in scope. |
 | `VK_RADAR_AI_LIMIT` | `0` | Opt-in background call budget per private store. Allow 2–100 calls. Each accepted event reserves two slots, subject to the shared limit. |
 | `VK_DATA` | `data/working_capital.sqlite` | Path to the official read-only dataset |
 | `VK_PRIVATE` | `.private/` | Account files, settings, history and audit log. The commands above keep this folder outside Git. |
@@ -181,6 +182,23 @@ The forecast starts with usable cash. Week 1 runs from 3 to 9 December 2026. The
 | Estimated financing cost | Amount × (annual interest rate × days used / 365 + one-time fee rate), rounded to the nearest dong. A combined option also includes any early payment discount. |
 
 For **SME0009**, the balance falls to −4,959,512,000. Adding the 345,848,000 buffer to the shortfall gives 5,305,360,000. Rounding up gives a **funding need of VND 5,306,000,000**. The RM must compare options and verify a repayment source before considering a loan recommendation.
+
+### Test changes across SMEs (optional local tool)
+
+Use a fresh private test store and a separate copy of the casebook. Enable `VK_RADAR_BATCH=1` in the server process. The editor works without AI. To observe live checks, enable automatic review with at least four available calls in both budgets. Model use may incur fees.
+
+1. Sign in as `rm`, choose **Cash radar → Test multiple SMEs** and use the full portfolio. **Fill example** only populates editable inputs. You can also enter an SME ID, add an inflow or outflow or choose a previously entered adjustment to edit. Each row uses a week from 1 to 26 and an integer amount in millions of VND.
+2. Select **Preview**. No model call or ledger write occurs. Check the changes below against an unmodified schedule. Multiple rows for one SME produce one net comparison and at most one background review. The displayed call count is an estimate, subject to remaining budgets.
+3. Choose **Save and monitor** to apply the entire batch. Each changed SME receives a Radar update. Open a case to ask about its inputs and independent simulations. The tool expires existing analysis, drafts and advice for changed cases, as for an individual adjustment. It never rewrites the original data file.
+4. To reverse the adjustments, use **Undo this batch** within 15 minutes, before any of its case revisions change. The button is also under **Last batch** in this page session. Only test entries are restored. Old advice and consumed calls are not reinstated. No further AI review is requested for undo.
+
+| Editable example in full scope | Expected result from the original schedule |
+| --- | --- |
+| SME0007 · week 7 · VND 500m outflow | VND 3.349bn → 3.849bn. Eligible for automatic review. |
+| SME1091 · week 4 · VND 300m outflow | VND 4.035bn → 4.335bn. Eligible for automatic review. Editing that entry to VND 320m later raises the need by VND 20m. |
+| SME0458 · week 7 · VND 500m outflow | Need stays at VND 2.476bn. The lowest balance was in week 2. The local alert explains why there was no AI call. |
+
+Available examples follow role, consent, intake and portfolio filters. The sample-only group uses a smaller outflow in SME0009 for the unchanged case if SME0458 is outside the group. [Automated checks](tests/test_radar_batch.py) cover scoped access, edits, preview, atomicity, expiry of stale revisions and undo.
 
 ### Cash radar for RMs
 

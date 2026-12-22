@@ -12,6 +12,8 @@ Prefer moving the new entry when its timing could affect the trough. For a drop 
 expected receipts test sensitivity to further payment delays, if available.
 Where projected cash never recovers, avoid treating a short deferral as a solution.
 Consider bringing collections forward if it could shorten the negative period.
+A batch lists at most three of the largest signed weekly changes in VND.
+Assess the combined result and never attribute it to one payment.
 Use only the supplied schedule. A sourceChange is a forecast revision, not a transaction.
 A funding need includes a buffer and is never an approved or recommended loan."""
 
@@ -84,6 +86,10 @@ def context(f, change):
     # The provider sees normalized aggregates only. The 26 rows stay local.
     fields = ('first','negative','low','need','buffer','deficit')
     event={k:change.get(k) for k in ('kind','week','amount')}
+    if change['kind']=='batch':
+        deltas=change.get('batchChanges',[])
+        event.update(count=change['batchCount'],edits=change['editedCount'],
+                     changedTotals=len(deltas),largestChanges=sorted(deltas,key=lambda x:-abs(x['delta']))[:3])
     if change.get('sourceChange'):
         event['sourceChange']={k:change['sourceChange'][k] for k in ('kind','week','delta')}
         event['week']=event['sourceChange']['week']

@@ -49,6 +49,16 @@ def evidence(signal,value,*,detail=False):
     event=[]
     changed=signal.get('sourceChange')
     bank=signal.get('bankChange') or {}
+    if signal.get('kind') in ('batch','batch_undo'):
+        n=signal['batchCount']
+        label=wording('Hoàn tác đợt','Reverted batch') if signal['kind']=='batch_undo' else wording('Cập nhật theo đợt','Updated together')
+        event.append(label+' · '+str(n)+wording(' khoản',' entries'))
+        deltas=signal.get('batchChanges',[])
+        if deltas:
+            for x in sorted(deltas,key=lambda x:-abs(x['delta']))[:3]:
+                title=wording('Thu','Inflow') if x['kind']=='income' else wording('Chi','Outflow')
+                event.append(title+' '+week(x['week'])+' '+('+' if x['delta']>0 else '')+amount(x['delta']))
+            if len(deltas)>3:event.append(wording('chỉ hiện biến động lớn nhất','largest changes shown'))
     if changed:
         name=(wording('Dự báo thu','Forecast inflow') if changed['kind']=='income'
               else wording('Dự báo chi','Forecast outflow'))

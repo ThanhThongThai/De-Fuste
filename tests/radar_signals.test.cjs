@@ -336,3 +336,17 @@ test('no recovery is invented on repeated, last-week or buffer-only paths',()=>{
   assert.match(output,/dips below the buffer/)
   assert.doesNotMatch(output,/week null|tuần null|undefined/)
 })
+
+test('only the opted-in RM sees the batch action and edits show the largest signed difference',()=>{
+ const ui=setup([row()])
+ assert.doesNotMatch(ui.radarOverview(),/signalBatch/)
+ ui.S.batchEnabled=true
+ assert.match(ui.radarOverview(),/signalBatch/)
+ const s={kind:'batch',batchCount:2,editedCount:1,batchChanges:[
+    {week:3,kind:'income',delta:20000000},{week:6,kind:'expense',delta:-280000000}]}
+ assert.match(ui.signalEvent(s),/2 entries · Outflow W6 −280/)
+ assert.doesNotMatch(ui.signalEvent(s),/new outflow/)
+ assert.match(ui.signalEvent({...s,kind:'batch_undo'}),/Reverted batch/)
+ ui.S.role='sme'
+ assert.doesNotMatch(ui.radarOverview(),/signalBatch/)
+})

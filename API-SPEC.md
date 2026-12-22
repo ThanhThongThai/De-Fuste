@@ -633,6 +633,10 @@ The RM decides whether to approve the text. Only the approving RM can send that 
 | POST | `/api/analysis/restore` | RM | `id, rev` | Reopened saved analysis |
 | POST | `/api/analysis/cancel` | RM | `id, rev` | Analysis stopped |
 | POST | `/api/early` | RM | `id, rev, early` | Cost and impact of early collection |
+| GET | `/api/radar/batch` | RM | `group=all` or `demo` → eligible IDs, names, case revisions and saved test entries in scope. |
+| POST | `/api/radar/batch/preview` | RM | `rows` → `ticket` and one comparison per SME, no financial write or model call. |
+| POST | `/api/radar/batch/apply` | RM | `ticket` from preview → `revisions` and `undo` ticket. |
+| POST | `/api/radar/batch/undo` | RM | `ticket` from apply → `revisions` with `undo=null`. Restores entries only. |
 | POST | `/api/adjust` | RM | `id, rev, kind` (`income`, `expense`, `undo`). For income and expenses, supply `week` 1–26 and `amount` 1–100,000 in millions of VND. | Updated case with a [fresh estimate](#radar) |
 | POST | `/api/ack` | RM | `id, rev` | Change alert acknowledged |
 | POST | `/api/exchange` | Both | `id, rev, action` (`ask`, `reply`, `attach`, `accept`, `return`, `cancel`), `topic` (`source`, `early`, `defer`, `owner`, `cut`), optional `reply` | Request and receive customer confirmation of assumptions |
@@ -669,3 +673,11 @@ The RM decides whether to approve the text. Only the approving RM can send that 
 | 429 | Login, statement reader or analysis request limit reached. |
 | 500 | Unexpected server error. |
 | 503 | Source data changing or AI service unavailable, over budget or unconfigured. |
+
+### Optional local test ledger
+
+Requires an RM and process flag `VK_RADAR_BATCH=1` on SQLite. RM metadata includes `batchEnabled=true` only when available. The preview accepts 1–30 rows. Supply `id`, `rev`, `kind` (income or expense), integer `week` (1–26) and integer `amount` (1–100000 million VND). An optional zero-based `index` replaces an existing adjustment. Omit it or use null to append. This editor cannot change a source transaction. Up to 100 saved adjustments per case.
+
+Each preview result includes `id`, `count`, `edits`, `before` and `after` (need in VND, first, negative and low), `reason` (amount, onset, crossing or null) and estimated `status` (eligible, unchanged, budget or disabled). Tickets are session-bound, single-use, stored in process for up to 15 minutes and invalid after restart. The server rechecks scope, consent, intake and each revision before committing any case. Stale or invalid confirmation or revision returns 409, unavailable or revoked access 403, out-of-scope case 404 and invalid entries 422. Batch publication does not switch the active case.
+
+A single addition retains the individual cash event. Edits and multiple rows for one SME carry `kind=batch`, `batchCount`, `editedCount` and `batchChanges` (week, kind, signed delta in VND). Undo carries `kind=batch_undo`. Never treat an edit as a second payment. Check actual `autoReview` status from the portfolio after commit.

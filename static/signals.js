@@ -47,6 +47,7 @@ function radarOverview(){
   <div class="sgScope"><span>${ic('Radar',17)} Sàng lọc tự động · 26 tuần</span>
    <b>Đã sàng lọc · ${nfm(screened)} / ${nfm(activeCases().length)}</b>
    ${btn('signalGuide','Cách Radar hoạt động','CircleHelp','lnk')}
+   ${S.batchEnabled&&!isCustomer()?btn('signalBatch','Thử nhiều doanh nghiệp','Plus','btn primary'):''}
   </div>
   <div class="sgStages">${Object.entries(radarStages).map(([key,title])=>
    `<button type="button" data-a="signalStage:${key}" aria-pressed="${S.stage===key}" aria-controls="tableBody">
@@ -76,6 +77,17 @@ function signalPreview(){
 
 function signalEvent(s){
  if(s.kind==='baseline')return ''
+ if(s.kind==='batch'||s.kind==='batch_undo'){
+   const undone=s.kind==='batch_undo',en=language.code==='en'
+   const label=en?(undone?'Reverted batch':'Batch update'):(undone?'Hoàn tác đợt':'Cập nhật theo đợt')
+   const count=label+' · '+esc(s.batchCount)+(en?(s.batchCount===1?' entry':' entries'):' khoản')
+   const changes=s.batchChanges||[]
+   if(!changes.length)return count
+   const x=changes.reduce((a,b)=>Math.abs(a.delta)>=Math.abs(b.delta)?a:b)
+   const type=x.kind==='income'?(en?'Inflow':'Thu'):(en?'Outflow':'Chi')
+   return count+' · '+type+(en?' W':' T')+esc(x.week)+' '+(x.delta>0?'+':'−')+esc(cash(Math.abs(x.delta)))+
+    (changes.length>1?(en?' (largest change)':' (biến động lớn nhất)'):'')
+ }
  if(s.kind==='source'){
    const x=s.sourceChange,bank=s.bankChange,parts=[]
    if(x){
@@ -108,6 +120,12 @@ function signalChange(s){
 }
 
 function signalAdvice(s){
+ if(s.batchCount&&!s.autoReview){
+  if(s.kind==='batch_undo')return 'Đã hoàn tác số liệu. Không chạy lại AI.'
+  if(Math.abs(s.delta)<100000000&&Boolean(s.previousNeed)===Boolean(s.need)&&s.first===s.previousFirst)
+    return 'Chưa gọi AI vì mức thay đổi dưới 100 triệu đồng, tuần âm đầu và trạng thái thiếu vốn giữ nguyên.'
+  return 'Chưa có kiểm tra AI cho đợt này.'
+ }
  if(s.bankChange)return 'Đối chiếu giao dịch và số dư với dự báo trước khi điều chỉnh để tránh tính trùng.'
  if(s.productChange)return 'Kiểm tra lại điều kiện và chi phí sản phẩm trước khi tư vấn.'
  if(!s.need)return 'Đối chiếu lại lịch thu chi trước khi kết luận.'
@@ -421,6 +439,7 @@ function signalList(page){
 async function signalAction(action,id,el){
  if(isCustomer())return
  if(action==='signalTopic'||action==='signalReplace')return signalTopic(id,el,action==='signalReplace')
+ if(action==='signalBatch'&&S.batchEnabled&&S.page==='home')return openRadarBatch()
  if(action==='signalGuide')return radarGuide()
  if(action==='signalStage'&&S.page==='home'&&Object.hasOwn(radarStages,id)){
    Object.assign(S,{stage:S.stage===id?null:id,bucket:'all',cat:'all',pg:1,q:'',sort:0})

@@ -24,6 +24,8 @@ For a targeted deferral, the server checks the named flow, amount, source week, 
 
 ### Automatic event review
 
+A grouped test update uses the same two-call budget per qualifying case, regardless of how many rows changed. Only the updated case is passed to each review. For multiple entries or a revision, the model receives the count of changes and up to three largest signed weekly differences in VND, without identifying information. A grouped edit cannot be moved as one payment. The model must assess its combined effect. Preview and batch undo never call the model.
+
 The exact [planner, tool definitions and interpretation prompt](radar_probes.py) are separate from the chat prompts. [The worker](radar_ai.py) requires a committed material change, consent, an unlocked case, a comparison and both budgets. It never submits customer communication. One successful review uses two calls through `agent.plan` with the configured model, low reasoning effort, up to 960 output tokens per call, `store=false` and no SDK retries.
 
 1. **Select a primary test.** The planner receives VND aggregates, week indices, prior need and onset, signed change where attributable, first recovery, recurrence, closing balance and largest weekly net outflow up to the low point. The complete weekly ledger, case ID, customer names and documents stay local. One function call with no arguments selects the primary test. This is a diagnostic choice, never permission to transact.

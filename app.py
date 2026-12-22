@@ -12,7 +12,7 @@ from pydantic import BaseModel,Field,ConfigDict
 import reports, statements, rm_brief, desk, capacity, intake_path
 from fastapi.responses import StreamingResponse
 import agent, store, monitor, engine, asyncio, inquiry, journey, interview, business_context
-import radar_ai, radar_inbox
+import radar_ai, radar_inbox, radar_batch
 from contextlib import asynccontextmanager
 from engine import ROOT, CASES, ALIASES, scenario, early_plan, M
 
@@ -164,7 +164,8 @@ def metadata(u):
     usage=store.usage()
     if u['role']!='rm':
         usage={'configured':usage['configured'],'available':usage['configured'] and (usage['limit'] is None or usage['calls']<usage['limit'])}
-    return {k:u[k] for k in ('login','role','active')}|{'usage':usage,'chatScope':store.digest('chat-window:'+u['token'])[:24]}
+    extra={'batchEnabled':True} if u['role']=='rm' and radar_batch.enabled() else {}
+    return extra|{k:u[k] for k in ('login','role','active')}|{'usage':usage,'chatScope':store.digest('chat-window:'+u['token'])[:24]}
 def state(u,i,st):
     common=dict(id=i,rev=st['rev'],consent=st['consent'],grantedBy=st['grantedBy'],grantedAt=st['grantedAt'])
     if i==store.NEW_INTAKE or (st['consent'] and i in ALIASES):
@@ -531,6 +532,29 @@ def calculate_early(b:Draft,u=Depends(rm)):
         store.ensure(u,b.id,b.rev)
         if not b.early:raise HTTPException(422,'Cần thông số thu sớm.')
         return early(b.id,b.early)
+@app.get('/api/radar/batch')
+def batch_ledger(group:Group='all',u=Depends(rm)):
+    radar_batch.require(u)
+    with store.LOCK:
+        return [dict(id=i,rev=s['rev'],name=engine.profile(i)['name'],entries=s.get('changes',[]))
+                for i,s in visible_states(u,group) if not interview.locked(i,s)]
+
+
+@app.post('/api/radar/batch/preview')
+def batch_preview(b:radar_batch.Batch,u=Depends(rm)):
+    return radar_batch.preview(u,b.rows)
+
+
+@app.post('/api/radar/batch/apply')
+def batch_apply(b:radar_batch.Confirmation,u=Depends(rm)):
+    return radar_batch.publish(u,b.ticket,'apply')
+
+
+@app.post('/api/radar/batch/undo')
+def batch_undo(b:radar_batch.Confirmation,u=Depends(rm)):
+    return radar_batch.publish(u,b.ticket,'undo')
+
+
 @app.post('/api/adjust')
 def adjust(b:Adjustment,u=Depends(rm)):
     with store.LOCK:
