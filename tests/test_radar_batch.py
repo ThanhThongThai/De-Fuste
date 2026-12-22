@@ -39,14 +39,18 @@ def test_opt_in_required(live,monkeypatch):
     assert not rm.get('/api/me').json().get('batchEnabled')
 
 
-def test_preview_keeps_active_case_and_calls_free_and_commit_is_scoped(users):
+def test_preview_keeps_active_case_and_calls_free_and_commit_is_scoped(users,sandbox):
     rm,other,sme,calls=users
     assert rm.get('/api/me').json()['batchEnabled']
     assert sme.get(PATH).status_code==403
     assert post(sme,'preview',rows=[row()]).status_code==403
     assert B not in {x['id'] for x in other.get(PATH).json()}
     assert post(other,'preview',rows=[row(),row(B)]).status_code==404
-    assert post(rm,'preview',rows=[row('SME1339')]).status_code==409
+    assert post(rm,'preview',rows=[row('SME1339')]).is_success
+    from test_live_conversation import production
+    from test_review import act
+    assert act(production(sandbox('sme1339')),'v6/interview',action='start',checked=True,live=True).is_success
+    assert post(rm,'preview',rows=[row('SME1339',rev=store.get('SME1339')['rev'])]).status_code==409
     prior=[store.get(i) for i in (A,B,C)]
     rows=[row(),row(B,7,500),row(C,7,500)]
     res=post(rm,'preview',rows=rows).json()

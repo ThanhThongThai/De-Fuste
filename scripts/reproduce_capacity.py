@@ -5,12 +5,13 @@ os.environ.update(VK_PRIVATE=private.name,OPENAI_API_KEY='',VK_CALL_LIMIT='0')
 from finance import capacity as cap
 from database import store
 from finance import engine as e
+from intake import readiness
 seen=Counter();bad=[];houses=Counter()
 for i in e.CASES:
  try:
     st=store.default_record(i)
     # Synthetic offline validation only, never persisted.
-    if i=='SME1339':st['intake']={'status':'reviewed'}
+    if readiness.needs_intake(i):st['intake']={'status':'reviewed'}
     a=cap.build(i,st)
     assert not a['locked']
     for p in a['plans']:

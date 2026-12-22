@@ -22,7 +22,7 @@ def execute(r,until=5,live=False,limits=None):
         results.append(x)
     return results
 
-@pytest.mark.parametrize('i',['SME0009','SME1091','SME0007','SME1333','SME0024'])
+@pytest.mark.parametrize('i',['SME0009','SME1091','SME0007','SME1333','SME0024','SME1339'])
 def test_real_steps_match_single_run(sandbox,i,monkeypatch):
     r=sandbox('rm')
     start=r.post('/api/open',json={'id':i}).json()
@@ -43,13 +43,13 @@ def test_real_steps_match_single_run(sandbox,i,monkeypatch):
 
 
 def test_readme_household_from_chat_to_reviewed_forecast(sandbox, monkeypatch):
-    """The fourth demo needs consent, submission and RM review before step 1."""
+    """Once this owner starts a declaration, step 1 requires submission and RM review."""
     from test_agent6 import chat, packet
     from test_live_conversation import production, provider
 
     rm, customer = map(production, pair(sandbox, 'SME1339'))
-    assert advance(rm, 1, live=False).status_code == 409
     assert act(customer, 'v6/interview', action='start', live=True, checked=True).is_success
+    assert advance(rm, 1, live=False).status_code == 409
     packets = [
         packet('Khoản thiếu trước hạn là [gap].', ['need', 'bill', 'due', 'cash']),
         packet('Khoản thu dự kiến sau hạn trả tiền hàng.', ['incoming', 'payday']),

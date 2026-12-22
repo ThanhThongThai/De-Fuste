@@ -491,7 +491,7 @@ async function signalAction(action,id,el){
  loading=true
  try{
    const c=await openCase(id,ask?'chat':'lab')
-   if(!ask||c!==S.c||isCustomer()||S.page!=='chat'||!c.consent)return
+   if(!ask||c!==S.c||isCustomer()||S.page!=='chat'||!c.consent||c.intake?.locked||c.profileCheck?.locked)return
    // Opening rechecks scope, consent and revision. Do not insert stale or cross-case context.
    const field=$('#question')
    if(c.id!==id||String(c.rev)!==el.dataset.rev||!c.signal||!field)

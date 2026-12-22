@@ -25,7 +25,7 @@
 13. Quy ước
 14. Mã trạng thái
 
-Đặc tả máy đọc được của cả 33 endpoint nằm trong `openapi.json` của repo. Ví dụ trong tài liệu này lấy từ phản hồi thật của MVP trên dữ liệu giả lập, đã rút gọn các mảng dài.
+Đặc tả của 37 đường dẫn gồm trang chủ và 36 API nằm trong `openapi.json` của repo. Ví dụ trong tài liệu này lấy từ phản hồi thật của MVP trên dữ liệu giả lập, đã rút gọn các mảng dài.
 
 ## Các phương thức
 
@@ -445,7 +445,11 @@ Nút **Soạn câu hỏi cho AI** mở câu hỏi có thể chỉnh sửa. Chỉ
 | 409 | `rev` cũ hoặc phiếu chưa được rà soát. |
 | 422 | Thiếu `live` hoặc câu hỏi sai định dạng. |
 
-Cả RM và khách có thể gọi `POST /api/v6/chat` với `id`, `rev`, `question`, `live=true`. Phản hồi JSON trả một lần. Khách chỉ đọc số liệu của mình. RM truy vấn hồ sơ trong phạm vi được cấp. Giao diện RM dùng `/api/desk` để nhận từng sự kiện.
+Cả RM và khách có thể gọi `POST /api/v6/chat` với `id`, `rev`, `question`, `live=true`. Phản hồi JSON trả một lần. Khách chỉ đọc số liệu của mình. RM truy vấn hồ sơ trong phạm vi được cấp. Chat tài chính của RM dùng `/api/desk` để nhận từng sự kiện.
+
+**Kiểm tra trước dự báo**. Với quyền RM và hồ sơ đã liên kết, có đồng ý, `GET /api/current` có `profileCheck` gồm loại chứng từ thiếu, trạng thái phiếu và bước được phép. Khi dự báo bị khóa, RM gửi `POST /api/v6/chat` với `id, rev, question, live=true, profileOnly=true`. Kết quả gồm `rev` và `checks` (một hoặc hai mã). Khách không được gọi chế độ này (403). Dữ liệu cũ trả 409, yêu cầu sai trả 422, AI không khả dụng hoặc kết quả không đạt trả 503. `POST /api/documents` cho phép yêu cầu, nhận và đối chiếu mẫu theo vai trò trước khi dự báo. Không thay thế việc gửi và rà soát phiếu.
+
+Chỉ RM toàn quyền nhận `newCustomer` gồm `id` và `phase` trong `/api/me`, kết quả đăng nhập và `/api/updates?notify=true`. Phiếu chưa liên kết tách khỏi tập doanh nghiệp và CSV.
 
 ### 10. Tạo bản nháp tư vấn
 

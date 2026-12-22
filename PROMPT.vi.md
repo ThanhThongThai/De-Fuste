@@ -63,3 +63,9 @@ Các ví dụ sau là tiêu chí kiểm tra, không được chèn vào hội th
 ## Rào chắn
 
 Ứng dụng lọc dữ liệu trước khi gọi mô hình, kiểm tra công cụ được phép, nguồn của số liệu, phạm vi sản phẩm và phiên bản hồ sơ. Khi có mâu thuẫn, yêu cầu xác minh. Không tự tạo ngày, chứng từ hay hạn mức. Kiểm tra [ca thời hạn và dự toán](tests/test_sme_timing_budget.py), [phục hồi](tests/test_rm_recovery.py), [phân quyền và duyệt](tests/test_api.py) và [bản tổng hợp](tests/test_rm_brief.py).
+
+## Kiểm tra chứng từ trước dự báo
+
+Chat RM dùng [cùng luồng](chat/desk.py) cho cả bốn hồ sơ gốc. AI có thể chọn công cụ `evidence`, đọc danh mục và hỏi về chứng từ thiếu. Phần diễn giải phải dẫn mã chứng từ, phân biệt giấy tờ đang có với thu nhập đã kiểm chứng. Chế độ giới hạn bên dưới chỉ áp dụng khi chờ rà soát phiếu bắt buộc.
+
+[Trợ lý hồ sơ](chat/profile_assistant.py) chứa chỉ dẫn đầy đủ. [Kiểm tra hồ sơ](intake/readiness.py) xác định các bước hợp lệ tại máy. Khi hồ sơ đã liên kết đang chờ rà soát, chat RM gửi câu hỏi đã lọc, trạng thái phiếu, tên trường đã khai, mã chứng từ tài chính thiếu và danh sách bước được phép. Một lần gọi dùng mô hình đã cấu hình, suy luận thấp, tối đa 960 token đầu ra, `store=false`. Với câu “Cần bổ sung giấy tờ nào?”, AI có thể chọn `documents` và `cash_evidence`. Máy chủ kiểm tra mã, hồ sơ, đồng ý chia sẻ và phiên bản trước khi trả kết quả. Giao diện hiển thị tên giấy tờ và giải thích theo ngôn ngữ. Mở hồ sơ không gọi AI. Khi AI lỗi, danh sách vẫn dùng được. SME0000 chỉ tiếp nhận lời khai.

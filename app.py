@@ -21,7 +21,7 @@ from finance import engine
 import asyncio
 from chat import inquiry
 from agents import journey
-from intake import interview, business_context
+from intake import interview, business_context, readiness
 from radar import radar_ai, radar_inbox, radar_batch
 from contextlib import asynccontextmanager
 from finance.engine import ROOT, CASES, ALIASES, scenario, early_plan, M
@@ -105,6 +105,8 @@ class Chat(Review):
 class Desk(Chat):
     deep:bool=False
     reset:bool=False
+class PortalChat(Chat):
+    profileOnly:bool=Field(default=False,strict=True)
 class CapacityRequest(Version):
     terms:capacity.Terms|None=None
     save:bool=Field(default=False,strict=True)
@@ -160,7 +162,7 @@ class Decision(Version):
 def actor(request:Request):
     u=store.session(request.cookies.get('vk',''))
     if request.url.path not in ('/api/logout','/api/consent'):monitor.require_current()
-    if request.url.path in {'/api/analysis/step','/api/chat','/api/exchange','/api/scenario','/api/early','/api/forward','/api/draft','/api/decision','/api/adjust','/api/review','/api/documents','/api/ack'}:
+    if request.url.path in {'/api/analysis/step','/api/chat','/api/exchange','/api/scenario','/api/early','/api/forward','/api/draft','/api/decision','/api/adjust','/api/review','/api/ack'}:
         st=store.get(u['active'])
         if u['active']==store.NEW_INTAKE:
             raise HTTPException(409,'Phiếu mới chưa liên kết với hồ sơ tài chính. Chỉ hỗ trợ phỏng vấn và rà soát.')
@@ -170,12 +172,20 @@ def actor(request:Request):
 def rm(u=Depends(actor)):
     if u['role']!='rm':raise HTTPException(403,'Chức năng chỉ dành cho RM.')
     return u
+def intake_directory(u):
+    """Separate directory slot. Never join an unlinked declaration to portfolio totals."""
+    if u['role']!='rm' or u['scope']!='all':
+        return {}
+    st=store.get(store.NEW_INTAKE)
+    phase=(st.get('intake') or {}).get('status','idle') if st['consent'] else 'idle'
+    return {'newCustomer':{'id':store.NEW_INTAKE,'phase':phase}}
+
 def metadata(u):
     usage=store.usage()
     if u['role']!='rm':
         usage={'configured':usage['configured'],'available':usage['configured'] and (usage['limit'] is None or usage['calls']<usage['limit'])}
     extra={'batchEnabled':True} if u['role']=='rm' and radar_batch.enabled() else {}
-    return extra|{k:u[k] for k in ('login','role','active')}|{'usage':usage,'chatScope':store.digest('chat-window:'+u['token'])[:24]}
+    return intake_directory(u)|extra|{k:u[k] for k in ('login','role','active')}|{'usage':usage,'chatScope':store.digest('chat-window:'+u['token'])[:24]}
 def state(u,i,st):
     common=dict(id=i,rev=st['rev'],consent=st['consent'],grantedBy=st['grantedBy'],grantedAt=st['grantedAt'])
     if i==store.NEW_INTAKE or (st['consent'] and i in ALIASES):
@@ -201,8 +211,12 @@ def state(u,i,st):
     if i==store.NEW_INTAKE:
         return dict(**common,name='Khách mới',unlinked=True)
     if not st['consent']:return common
+    if u['role']=='rm':
+        common['profileCheck']=readiness.inspect(i,st)
     if interview.locked(i,st):
-        return dict(**common,name=ALIASES[i],house=True,scope='chi_vpbank')
+        p=engine.profile(i)
+        return {**common,'name':p['name'],'industry':p['industry'],'house':p['house'],'scope':p['scope'],
+            'docs':store.documents(i,st),'intake':common.get('intake') or {'locked':True,'status':'idle'}}
     rm_view=u['role']=='rm'
     base={**engine.profile(i),**common,'docs':store.documents(i,st),'request':st['request']}
     f=st.get('financials')
@@ -278,7 +292,8 @@ def portfolio(u,group='all'):
     for i,s in visible_states(u,group):
         phase=(s.get('intake') or {}).get('status','idle')
         if interview.locked(i,s):
-            result.append(dict(id=i,name=ALIASES[i],industry='Phỏng vấn',cat='intake',house=True,scope='chi_vpbank',
+            p=engine.profile(i)
+            result.append(dict(id=i,name=p['name'],industry=p['industry'],cat='intake',house=p['house'],scope=p['scope'],portal=i in ALIASES,
                 need=None,first=None,negative=None,cash=[],rev=s['rev'],alert=False,responded=False,phase=phase,
                 waiting=phase in ('active','submitted','ready')))
             continue
@@ -301,7 +316,7 @@ def updates(u=Depends(rm),group:Group='all',notify:bool=False):
         for i,s in visible_states(u,group):
             versions[i]=s['rev']
             if notify and radar_inbox.unread(u,s) and not interview.locked(i,s):unread.append(i)
-    return dict(versions=versions,unread=unread) if notify else versions
+        return dict(versions=versions,unread=unread,**intake_directory(u)) if notify else versions
 
 @app.get('/api/export.csv')
 def export(u=Depends(rm),group:Group='all'):
@@ -424,7 +439,8 @@ def conduct(b,u,*,legacy):
         if b.id==store.NEW_INTAKE and b.action in ('stop','reset'):
             s.update(consent=False,grantedBy='',grantedAt='')
         if b.action in ('start','reset'):
-            if b.id==interview.THIN:
+            if readiness.needs_intake(b.id) and b.id!=store.NEW_INTAKE:
+                s['intakeHold']=True
                 radar_ai.discard(s)
                 s.pop('radarContext',None)
                 s.update(run=None,financials=None,limits=None,thread=[],request=None,alert=None,reviews=[])
@@ -507,12 +523,14 @@ def interview_report(b:InterviewReport,u=Depends(rm)):
 def documents(b:Document,u=Depends(actor)):
     with store.LOCK:
         s=store.ensure(u,b.id,b.rev)
+        if b.id==store.NEW_INTAKE or (interview.locked(b.id,s) and b.id not in ALIASES):
+            raise HTTPException(409,'Hồ sơ này chưa có tài khoản cổng SME trong bản thử nghiệm.')
         d=next((x for x in store.documents(b.id,s) if x['code']==b.code),None)
         if not d:raise HTTPException(404,'Không tìm thấy loại giấy tờ.')
         role,old,new={'request':('rm',('thieu',),'requested'),'submit':('sme',('thieu','requested'),'received'),'verify':('rm',('received',),'checked')}[b.action]
         if role!=u['role'] or d['state'] not in old:raise HTTPException(403,'Không thể chuyển trạng thái.')
         s['docs'][b.code]=new
-        s.update(draft=None,sent=None,run=None)
+        s.update(draft=None,sent=None,run=None,financials=None)
         journey.discard(case=b.id)
         store.save(u,b.id,s,'Chứng từ mẫu',b.code+' · '+new)
         return state(u,b.id,s)
@@ -655,8 +673,11 @@ def rm_desk(b:Desk,u=Depends(rm)):
     return StreamingResponse(desk.stream(u,b,setup,state),media_type='application/x-ndjson',headers={'X-Accel-Buffering':'no','Cache-Control':'no-store'})
 
 @app.post('/api/v6/chat')
-def chat_v6(b:Chat,u=Depends(actor)):
-    return chat(b,u,legacy=False)
+def chat_v6(b:PortalChat,u=Depends(actor)):
+    if b.profileOnly:
+        from chat import profile_assistant
+        return profile_assistant.ask(u,b)
+    return chat(Chat(**b.model_dump(exclude={'profileOnly'})),u,legacy=False)
 
 def chat(b,u,*,legacy):
     with store.LOCK:

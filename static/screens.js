@@ -1,6 +1,25 @@
 
-function groupSwitch(){
- return `<div role="group" class="caseScope" aria-label="Phạm vi danh mục">${[['demo','Hồ sơ tiêu biểu','ListChecks'],['all','Toàn bộ danh mục','Users']].map(([id,label,icon])=>`<button data-a="group:${id}" aria-pressed="${S.group===id}">${ic(icon,15)}${label}</button>`).join('')}</div>`
+function groupSwitch(directory=false){
+ const options=[['demo','Hồ sơ tiêu biểu','ListChecks'],['all','Toàn bộ danh mục','Users']]
+ if(directory&&S.newCustomer)options.push(['new','Khách mới','ClipboardList'])
+ const current=directory&&S.newList?'new':S.group
+ return `<div role="group" class="caseScope" aria-label="Phạm vi danh mục">${options.map(([id,label,icon])=>`<button data-a="group:${id}" aria-pressed="${current===id}">${ic(icon,15)}${label}</button>`).join('')}</div>`
+}
+function matchesNew(q){
+ const key=norm(q.trim())
+ return S.newCustomer&&norm(S.newCustomer.id+' Khách mới New customer').includes(key)
+}
+function intakeRow(){
+ const n=S.newCustomer
+ return `<button class="pfNew" data-a="open:${esc(n.id)}">${ic('ClipboardList',22)}
+ <span><b>Khách mới</b><small>${esc(n.id)} · <span>Phiếu chưa liên kết</span></small></span>
+ <span class="ivFlag">${n.phase==='idle'?'Chờ khách đồng ý chia sẻ':ivStatus[n.phase]}</span>
+ <strong>Mở phiếu</strong>${ic('ChevronRight',17)}</button>`
+}
+function intakeList(){
+ return `<div class="between pagehead scopeHead"><h1>Danh mục SME</h1><div class="row actions">${groupSwitch(true)}</div></div>
+ <section class="card pad"><h2>Khách mới</h2><p>Chỉ tiếp nhận lời khai. Chưa có dữ liệu gốc để dự báo dòng tiền.</p>
+ ${intakeRow()}</section>`
 }
 function hero(){
  const completed=activeCases().filter(x=>x.need!=null)
@@ -9,7 +28,7 @@ function hero(){
  ${btn('picker','Chọn hồ sơ','Users','lnk','ArrowRight')}</section>`
  return `<div class="overview"><section class="card hero">${radar()}<div class="heroTitle"><span>Nhu cầu vốn từ các lượt đã lưu</span>${square('totals','Info','Cách tính nhu cầu vốn')}</div><div class="big number">${nfm(completed.reduce((s,c)=>s+c.need,0)/1e9)} <span>tỷ đồng</span></div>
  <div class="herosub">${nfm(completed.length)} / ${nfm(activeCases().length)} hồ sơ đã phân tích <span>·</span> 26 tuần, gồm đệm</div>
- <button class="heroBtn" data-a="${byCount('urgent')?'cat:urgent':activeCases().some(x=>x.cat==='intake')?'open:SME1339':'queue'}" >${ic('BellRing',16)}${byCount('urgent')?byCount('urgent')+' doanh nghiệp cần chú ý ngay':activeCases().some(x=>x.cat==='intake')?'Mở phỏng vấn hộ kinh doanh':'Hồ sơ chờ xử lý'}${ic('ArrowRight',16)}</button></section>${ring()}</div>`
+ <button class="heroBtn" data-a="${byCount('urgent')?'cat:urgent':activeCases().some(x=>x.cat==='intake'&&x.portal)?'open:'+activeCases().find(x=>x.cat==='intake'&&x.portal).id:'queue'}" >${ic('BellRing',16)}${byCount('urgent')?byCount('urgent')+' doanh nghiệp cần chú ý ngay':activeCases().some(x=>x.cat==='intake'&&x.portal)?'Kiểm tra hồ sơ':'Hồ sơ chờ xử lý'}${ic('ArrowRight',16)}</button></section>${ring()}</div>`
 }
 const screeningTable=()=>S.page==='home'&&['review','watch'].includes(S.stage)
 function filtered(){
@@ -25,7 +44,7 @@ function filtered(){
  return arr
 }
 function caseStatus(c){
- if(c.cat==='intake')return `<span class="ivFlag">${ivStatus[c.phase]}</span>`
+ if(c.cat==='intake')return `<span class="ivFlag">${c.portal?ivStatus[c.phase]:'Cần bổ sung'}</span>`
  if(c.cat!=='pending')return dots(c.cat)
  const stage=radarStage(c)
  const label=stage==='review'&&!c.alert&&c.signal.kind!=='baseline'?'Đã xem · Chờ phân tích':
@@ -34,7 +53,7 @@ function caseStatus(c){
 }
 function caseShortcut(c){
  if(screeningTable())return esc(c.signal.negative)+' / 26'
- if(c.cat==='intake')return '<span class="ivJump">Mở phỏng vấn '+ic('ArrowRight',15)+'</span>'
+ if(c.cat==='intake')return '<span class="ivJump">Kiểm tra hồ sơ '+ic('ArrowRight',15)+'</span>'
  if(c.cat!=='pending')return spark(c)
  if(!c.signal)return '<span class="ivJump">Mở chat '+ic('ArrowRight',15)+'</span>'
  return btn('signalReview:'+c.id,'Xem sàng lọc','Radar','lnk sgOpen')
@@ -51,6 +70,7 @@ function portfolioRow(c){
   <td class="sparkcol">${caseShortcut(c)}</td><td>${ic('ChevronRight',18)}</td></tr>`
 }
 function tableContents(){
+ if(S.page==='list'&&S.group==='all'&&S.cat==='all'&&S.q.trim()&&matchesNew(S.q)&&!filtered().length)return intakeRow()
  const arr=filtered(),total=arr.length,per=10,pgs=Math.ceil(total/per)
  const offset=per*(S.pg-1), chunk=arr.slice(offset,offset+per)
  return `<table class="portfolio"><thead><tr><th>Doanh nghiệp</th><th class="riskColumn">${screeningTable()?'Tín hiệu sơ bộ':'Trạng thái / Rủi ro'}</th><th class="timecol">Tuần âm đầu</th><th class="amount"><button data-a="sort">${screeningTable()?'Nhu cầu sơ bộ':'Nhu cầu đã lưu'} ${ic(S.sort===0?'ArrowUpDown':S.sort>0?'ArrowDown':'ArrowUp',14)}</button></th><th class="sparkcol">${screeningTable()?'Số tuần âm':'Dòng tiền 26 tuần'}</th><th></th></tr></thead>
@@ -59,10 +79,11 @@ function tableContents(){
  <div class="between pager"><span>${total?`${offset+1}–${offset+chunk.length} trong ${total} doanh nghiệp`:'0 kết quả'}</span><div class="row">${pgs>1?`<button class="sq" aria-label="Trang trước" data-a="pg:${S.pg-1}" ${S.pg===1?'disabled':''}>${ic('ChevronLeft',15)}</button>${pageNums(pgs)}<button class="sq" aria-label="Trang sau" data-a="pg:${S.pg+1}" ${S.pg===pgs?'disabled':''}>${ic('ChevronRight',15)}</button>`:''}</div></div>`
 }
 function home(){
+ if(S.page==='list'&&S.newList&&S.newCustomer)return intakeList()
  const isHome=S.page==='home', queue=S.page==='queue'
  const subtitle=queue?'Chọn hồ sơ cần xử lý trong nhóm đang xem.':S.group==='demo'?(cases.length===4?'Chọn doanh nghiệp để phân tích dòng tiền và phương án vốn.':cases.length+' hồ sơ demo trong phạm vi được phép.'):(isHome?'Theo dõi dòng tiền và ưu tiên doanh nghiệp cần hỗ trợ.':nfm(cases.length)+' doanh nghiệp trong phạm vi được phép.')
  const stage=isHome&&S.stage
- return `<div class="between pagehead scopeHead"><div><h1>${isHome?'Radar vốn lưu động':names[S.page]}</h1>${isHome?'':'<p>'+subtitle+'</p>'}</div><div class="row actions">${groupSwitch()}${btn('export','Xuất báo cáo','Download','btn primary')}</div></div>
+ return `<div class="between pagehead scopeHead"><div><h1>${isHome?'Radar vốn lưu động':names[S.page]}</h1>${isHome?'':'<p>'+subtitle+'</p>'}</div><div class="row actions">${groupSwitch(S.page==='list')}${btn('export','Xuất báo cáo','Download','btn primary')}</div></div>
  ${isHome?radarOverview():''}${stage?'':radarChanges()}${isHome&&(!stage||stage==='saved')?hero():''}
  <section class="card tbl"><div class="between tableTools"><div class="row"><h2>${stage?radarStages[stage]:queue?'Hồ sơ cần xử lý':S.group==='demo'?'Tình huống phân tích':'Danh mục doanh nghiệp'}</h2><span class="badge" id="count" role="status">${filtered().length}</span>${stage?square('signalStage:'+stage,'X','Xóa lọc'):`<span class="aliasLabel">${ic("EyeOff",13)} Tên minh họa</span>`}</div><div class="row toolBtns"><label class="search">${ic('Search',17)}<input type="search" id="search" placeholder="Tìm tên, mã SME..." aria-label="Tìm doanh nghiệp"></label>
  ${btn('filter',S.cat==='all'?'Bộ lọc':cats[S.cat][0],'SlidersHorizontal','btn '+(S.cat==='all'?'':'selected'))}${S.cat==='all'?'':square('cat:all','X','Xóa lọc')}</div></div>

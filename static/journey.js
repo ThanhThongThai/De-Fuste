@@ -206,12 +206,13 @@ function labProgress(j){
  }).join('')}</ol></section>`
 }
 function labPage(c){
+ if(c.profileCheck?.locked)return profileLab(c)
  const j=S.journey?.id===c.id&&S.journey.rev===c.rev?S.journey:null
  if(j?.rows.length===5&&j.view===4&&c.run)return rmReport(c)
  if(!j){
    const err=S.labError?.id===c.id?S.labError:null
    const warning=err?`<div class="dfProblem" role="alert">${ic('CircleAlert',20)}<div><b>Chưa hoàn tất bước ${err.step} / 5</b><p>${esc(err.message)} ${err.billed?'Yêu cầu đã gửi có thể phát sinh phí. ':''}Hãy kiểm tra hồ sơ trước khi chạy lại.</p></div>${btn('refresh','Tải lại','RefreshCcw','btn')}</div>`:''
-   return warning+intakeBridge(c)+alertStrip(c)+`<div class="jHome">${labStart(c)}</div>`
+   return warning+intakeBridge(c)+alertStrip(c)+profileNotice(c)+`<div class="jHome">${labStart(c)}</div>`
  }
  if(j.busy)return labProgress(j)
  const n=j.rows.length,finished=n===5,view=j.view

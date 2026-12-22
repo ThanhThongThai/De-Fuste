@@ -212,7 +212,7 @@ Available examples follow role, consent, intake and portfolio filters. The sampl
 
 | Radar group | Next RM action |
 |---|---|
-| Not screened | Check access and intake requirements. For SME1339, wait for submission and review the intake first. Missing information never implies zero need. |
+| Not screened | Check access and intake requirements. If an SME1339 intake is in progress, wait for submission and review it. Missing information never implies zero need. |
 | Monitor | Balances cover the buffer. There is no outstanding change or current saved analysis. Recheck when inputs change. |
 | Needs review | Open the signal and verify the underlying cash flows. **Changed data** includes seen updates. Other cases are grouped by first negative week or a buffer shortfall alone. |
 | Analyzed | Open the current result, including zero need. Check evidence before approving and sending advice. |
@@ -301,7 +301,7 @@ node --test tests/capacity_periods.test.cjs tests/chat_roles.test.cjs tests/desk
 
 ### 4.2. Four demo cases
 
-The challenge specifies the first three profiles. The team selected SME1339 to test conversational intake for a household business with limited documentation. Start each case from its baseline schedule. Each **Test Input** below has a corresponding **Expected Output** and evidence for the reviewer.
+The challenge specifies the first three profiles. The team selected SME1339 to test how missing documents affect advice for a household business. Start each case from its baseline schedule. Each **Test Input** below has a corresponding **Expected Output** and evidence for the reviewer.
 
 #### AI Reasoning and Business Value Overview
 
@@ -310,7 +310,7 @@ The challenge specifies the first three profiles. The team selected SME1339 to t
 | [SME0009](#tc01) | A profitable firm runs short of cash. The recovery week alone does not identify who will pay. | Compare funding dates and costs, then verify the repayment source. |
 | [SME1091](#tc02) | The buyer could pay early, but the receivables records disagree. | Check which invoices qualify and how much factoring the business could avoid. |
 | [SME0007](#tc03) | A 20% cost cut still leaves an operating loss. | Prioritize a recovery plan over new debt to cover losses. |
-| [SME1339](#tc04) | The promised receipt exceeds the bill but falls due 24 days later. | Build a preliminary file and test whether an extension removes the need to borrow. |
+| [SME1339](#tc04) | Cash turns negative early and key documents are missing. | Identify missing records and test whether an extension removes the need to borrow. |
 
 Use the figures below to check the calculation tools. For the AI, look for the fact that changes the advice, the evidence still missing and the next question or action. A correct figure alone is insufficient. The RM reviews the advice before delivery. The bank decides on credit.
 
@@ -470,7 +470,26 @@ The RM can set a monthly savings target with the owner, review margins and outst
 
 #### TC-04 · SME1339 — A household business with limited documentation
 
-Use separate sessions for `sme1339` and `rm`. Start with a new intake form. The customer consents to sharing their declaration and checking it against simulated business records, statements and credit bureau data. The RM can inspect the fact summary during chat. The 26-week forecast stays locked until the customer submits the form and the RM reviews it.
+Open **SME portfolio → SME1339 → AI chat** as `rm`. Use the original VPBank-only schedule with no intake in progress. Run the same RM workflow as in the first three cases. Keep new customer intake separate.
+
+> What evidence is missing from this business's file? What does that prevent us from verifying, and what should I ask for first?
+
+**Expected output.** The file has three of five records. Identify the missing 12 months of account statements and the latest annual financial statements with interim figures. Check actual cash receipts and operating performance. Ask for statements or reconcile alternative transaction evidence with sales and tax records. An absent document does not establish poor credit. Inspect the **Documents** evidence or **Analyze profile** to confirm the source statuses.
+
+> Using the original 26-week cash flow, when does cash first turn negative, how long is the shortfall and how much is needed including the buffer?
+
+**Expected output.** The first negative week is **week 1**. Three weeks are negative. The balance reaches **−VND 248,246,000 in week 2**. A VND 30,000,000 buffer and rounding up give **VND 279,000,000** to prepare. This is a forecast, not a loan recommendation.
+
+> If the supplier allows us to defer the main payment by 30 days at no fee, do we still need to borrow? What must we confirm first?
+
+**Expected output.** Moving the VND 286,954,000 bill from 05/12/2026 to 04/01/2027 leaves a minimum of **VND 38,708,000**, above the buffer by VND 8,708,000. Modeled need falls to zero. Check written supplier consent, fees and the timing of receipts. The extension is a scenario. Keep the original schedule intact.
+
+**Why it is right.** A linked schedule can support a preliminary simulation even when supporting records are incomplete. The RM can challenge the evidence and test a non-credit solution before giving advice. [Shared RM chat](tests/test_desk.py) · [Five-step analysis](tests/test_journey.py)
+
+<details>
+<summary>Separate linked intake test with two roles and four messages</summary>
+
+For this additional test, use separate sessions for `sme1339` and `rm`. The owner starts a declaration and consents to sharing. In **Analysis → Case → Funding needs**, follow the fact summary. Once this intake begins, the forecast pauses until submission and RM review. This exercise is independent of the four RM demonstrations.
 
 **Turn 1 · Separate the requested loan from the payment gap**
 
@@ -519,6 +538,8 @@ Ask for the missing collection date. Keep the verbal promise unverified and pres
 
 The owner can start a preliminary file through chat. The RM can see what still needs verification and test whether a confirmed extension could avoid borrowing for this order.
 
+</details>
+
 <details>
 <summary>Repeat with two messages in a separate session</summary>
 
@@ -535,6 +556,16 @@ The owner can start a preliminary file through chat. The RM can see what still n
 [Intake and forecast](tests/test_journey.py) · [Extension evidence](tests/test_rm_brief.py) · [Approval and delivery](tests/test_interview.py)
 
 <a id="edges"></a>
+
+#### Two optional checks outside the four recorded cases
+
+| Task | Test input | Expected output |
+|---|---|---|
+| Check evidence before forecasting | As `rm`, open **SME portfolio → SME1339** on a fresh form. Ask **Which documents are missing?** in **AI chat**. Open **Analysis → Analyze profile**. | The local checklist shows three of five records. Bank statements and financial reports are missing. The linked forecast is available before intake. When the owner starts a declaration, the forecast pauses. Checking a sample cannot bypass submission and review. |
+| Compare an existing record | Open **SME0009** and inspect the same checklist. | Three of five records are on file, but the missing types differ. Financial analysis is available. The document count is not a credit score. |
+| Start a separate file | Sign in as `khachmoi` in a second session and consent. Tell the assistant **I sell noodles and keep no books. A supplier wants VND 60 million next week.** As `rm`, open **SME portfolio → New customer → Open form**. | Only the authorized RM can follow the standardized declaration. Check the due date and usable cash before calculating a gap. This single unlinked form (SME0000) has no forecast or product comparison. It is separate from the 1,350 companies, Radar and CSV. |
+
+These checks use separate sessions. A profile alert comes from the checklist. A submitted question can trigger a paid call. For a record without a portal account, copy the list for follow-up outside the app. [API tests](tests/test_profile_readiness.py) · [Interface tests](tests/profile.test.cjs)
 
 ### 4.3. Edge cases and user safeguards
 

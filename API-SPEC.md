@@ -26,7 +26,7 @@
 13. [Conventions](#conventions)
 14. [Status codes](#codes)
 
-[openapi.json](openapi.json) lists all 33 application endpoints. Examples use MVP responses from synthetic cases. Long arrays are shortened. Descriptive strings are translated for readability. The [original examples](API-SPEC.vi.md) retain the source wording. Case names, identifiers, enums and machine-readable values stay unchanged.
+[openapi.json](openapi.json) lists 37 paths including the web root and 36 API paths. Examples use MVP responses from synthetic cases. Long arrays are shortened. Descriptive strings are translated for readability. The [original examples](API-SPEC.vi.md) retain the source wording. Case names, identifiers, enums and machine-readable values stay unchanged.
 
 Use `Accept-Language: en` or `Accept-Language: vi` to select the language of new chat replies. Vietnamese is the default. Existing messages, approved advice and evidence snapshots stay in their original form. Some stored labels and error strings may remain in Vietnamese.
 
@@ -544,7 +544,11 @@ Function 2. The RM asks a question about the open case. The agent selects a tool
 | 422 | Missing `live` or invalid question. |
 | 503 | AI service unavailable before streaming starts. |
 
-Both roles can call `POST /api/v6/chat` with `id`, `rev`, `question` and `live=true` for a single JSON response. Customers may read their own figures. RMs can query authorized cases. The RM interface uses `/api/desk` for streamed events. Check that the final event has `kind=result` before treating the turn as successful.
+Both roles can call `POST /api/v6/chat` with `id`, `rev`, `question` and `live=true` for a single JSON response. Customers may read their own figures. RMs can query authorized cases. For financial questions the RM interface uses `/api/desk` for streamed events. Check that the final event has `kind=result` before treating the turn as successful.
+
+**Before forecasting**. For a consenting linked case, an authorized RM receives `profileCheck` from `GET /api/current`, including missing evidence, intake phase and available checks. While forecasting is locked, the RM sends `POST /api/v6/chat` with `id, rev, question, live=true, profileOnly=true`. The response contains `rev` and `checks` (one or two allowed codes). Customer access returns 403, stale state 409, invalid input 422 and unavailable or invalid AI output 503. Role-specific requests, submissions and checks of sample documents via `POST /api/documents` do not replace submission and RM review of the form.
+
+Only an unrestricted RM receives `newCustomer` with `id` and `phase` at login, in `/api/me` and in `/api/updates?notify=true`. The unlinked form stays outside portfolio rows and CSV.
 
 <a id="draft"></a>
 

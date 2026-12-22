@@ -38,12 +38,17 @@ function picker(){
  show('Chọn hồ sơ',`${groupSwitch()}<label class="search">${ic('Search',17)}<input id="pickSearch" type="search" placeholder="Mã SME hoặc tên minh họa" aria-label="Tìm hồ sơ"></label><div id="picks">${picks('')}</div>`)
 }
 async function changeGroup(group){
- if(!['demo','all'].includes(group)||group===S.group)return
  const modal=!!$('#pickSearch')
+ if(group==='new'&&!modal&&S.page==='list'&&S.newCustomer){
+   Object.assign(S,{newList:true,q:'',cat:'all',pg:1})
+   render()
+   return $('[data-a="group:new"]')?.focus()
+ }
+ if(!['demo','all'].includes(group)||(group===S.group&&!S.newList))return
  loading=true
  try{
    const next=await api(groupPath('portfolio',group))
-   Object.assign(S,{group,pg:1,q:'',cat:'all',stage:null,sort:0})
+   Object.assign(S,{group,newList:false,pg:1,q:'',cat:'all',stage:null,sort:0})
    cases=next
    if(modal)picker()
    else render()
@@ -68,7 +73,7 @@ function rememberQuestion(field=$('#question')){
 function restoreQuestion(c){
  const d=S.rmDrafts?.get(c.id)
  if(!d||isCustomer())return
- if(!c.consent||c.unlinked||c.intake?.locked||d.grant!==c.grantedAt||(d.generated&&d.rev!==c.rev)){
+ if(!c.consent||c.unlinked||d.grant!==c.grantedAt||(d.generated&&(c.intake?.locked||d.rev!==c.rev))){
    S.rmDrafts.delete(c.id);return
  }
  const field=S.page==='chat'&&$('#question')
@@ -102,14 +107,19 @@ function render(){
  loadTranscript()
  if(!c.run||S.report?.key!==c.run.key)S.report=null
  if(c.pendingAnalysis&&!isCustomer()&&['detail','plans','ai'].includes(S.page))S.page='lab'
- if(c.intake?.locked&&(isCustomer()||!['home','list','queue'].includes(S.page)))S.page='intake'
+ if(c.intake?.locked&&(isCustomer()||!['home','list','queue','profile','chat','lab','intake'].includes(S.page)))
+   S.page=!isCustomer()&&c.profileCheck?'profile':'intake'
+ if(c.unlinked&&!['home','list','queue'].includes(S.page))S.page='intake'
+ if(S.page==='profile'&&!c.profileCheck)S.page=c.unlinked?'intake':'lab'
  if(S.page==='intake'&&!c.intake&&c.consent)S.page=isCustomer()?'detail':'lab'
  if(!isCustomer()&&['home','list','queue'].includes(S.page)){
     if(S.pg>Math.ceil(filtered().length/10))S.pg=1
     html=home()
- }else if(c.unlinked)html=interviewPage(c)
+ }else if(S.page==='profile')html=profilePage(c)
+ else if(c.unlinked)html=interviewPage(c)
  else if(!c.consent)html=`<div class="card pad locked">${ic('LockKeyhole',32)}<h2>Đã dừng phân tích</h2><p>${c.id} · Cần sự đồng ý của doanh nghiệp.</p>${btn('security','Quyền dữ liệu','ShieldCheck','btn primary')}</div>`
  else html=({intake:interviewPage,lab:labPage,detail:isCustomer()?clientDetail:detail,plans,docs,ai:rmReport,chat,exchange:exchangeView})[S.page](c)
+ if(isCustomer()&&c.consent&&c.docs&&S.page!=='docs')html=profileRequests(c)+html
  $('#app').innerHTML=isCustomer()?portal(c,html):shell(c,html)
  restoreQuestion(c)
  document.title=names[S.page]+' · De Fuste'
@@ -130,7 +140,7 @@ async function go(p){
  closePanel()
  document.body.classList.remove('menuopen')
  if(['home','list','queue'].includes(p)){
-   cases=await api(groupPath('portfolio'));Object.assign(S,{pg:1,q:'',cat:'all',stage:null,sort:0})
+   cases=await api(groupPath('portfolio'));Object.assign(S,{newList:false,pg:1,q:'',cat:'all',stage:null,sort:0})
  }
  if(p==='chat'&&S.page!=='chat')S.chatFrom=S.page
  S.page=p;S.sim=null;S.scenario='base';render();scrollTo(0,0)
@@ -139,14 +149,14 @@ async function openCase(id,rmPage=null){
  const data=await api('open',{id})
  S.report=null;S.journey=null;S.labError=null;S.chatFrom=null;S.turns=[];S.c=data;S.early={amount:2000,discount:100,upfront:false}
  const intake=data.intake,requested=!isCustomer()&&data.signal&&rmPage
- const interview=intake?.locked||(isCustomer()&&intake&&intake.status!=='reviewed')||
-   (!requested&&['active','submitted','ready'].includes(intake?.status))
+ const interview=data.unlinked||(isCustomer()&&intake&&intake.status!=='reviewed')||
+   (!requested&&S.page==='queue'&&['active','submitted','ready'].includes(intake?.status))
  await go(interview?'intake':isCustomer()?'detail':requested||'chat')
  return data
 }
 function updateTable(){
  $('#tableBody').innerHTML=tableContents()
- $('#count').textContent=filtered().length
+ $('#count').textContent=filtered().length||($('#tableBody .pfNew')?1:0)
 }
 function modePanel(){
  const available=canUseGPT(S.usage)
@@ -247,6 +257,7 @@ async function act(el){
  if(a==='labFast')return labFast()
  if(loading&&a!=='security'&&a!=='consent')return toast('Đang xử lý. Vui lòng chờ một chút.')
  if(a.startsWith('signal')&&!isCustomer())return signalAction(a,k,el)
+ if(a.startsWith('pf')&&!isCustomer())return profileAction(a,k,c,el)
  if(a.startsWith('msg'))return messageAction(a)
  if(a.startsWith('cp')&&!isCustomer())return cpAction(a,k,el)
  if(a.startsWith('desk')&&!isCustomer())return deskAction(a,k,el)
@@ -355,7 +366,8 @@ async function act(el){
  case 'forward':await mutate('forward',{});return toast('Đã chuyển tóm tắt cho RM.')
  }
 }
-const picks=q=>cases.filter(x=>norm(x.id+' '+x.name).includes(norm(q))).slice(0,40).map(x=>pickrow('switch:'+x.id,logo(x),esc(x.name),x.id,x.id===S.c.id)).join('')
+const picks=q=>(matchesNew(q)?pickrow('switch:'+S.newCustomer.id,ic('ClipboardList',18),'Khách mới',S.newCustomer.id,S.newCustomer.id===S.c.id):'')+
+ cases.filter(x=>norm(x.id+' '+x.name).includes(norm(q))).slice(0,40).map(x=>pickrow('switch:'+x.id,logo(x),esc(x.name),x.id,x.id===S.c.id)).join('')
 document.addEventListener('submit',async e=>{
  e.preventDefault()
  if(e.target.id==='ivForm')return intakeAction('ivAnswer',null,S.c).catch(err=>toast(err.message))
@@ -494,6 +506,10 @@ async function checkState(){
   const updates=await api(groupPath('updates')+'&notify=true')
   if(stale())return
   const versions=updates.versions||updates,unread=updates.unread&&new Set(updates.unread)
+  if(updates.newCustomer&&updates.newCustomer.phase!==S.newCustomer?.phase){
+    S.newCustomer=updates.newCustomer
+    if(S.page==='list'&&(S.newList||S.q))syncPortfolioView()
+  }
   const changed=cases.length!==Object.keys(versions).length||
     cases.some(x=>x.rev!==versions[x.id]||unread&&!!x.alert!==unread.has(x.id))
   // Pending AI results can complete without a financial version change.

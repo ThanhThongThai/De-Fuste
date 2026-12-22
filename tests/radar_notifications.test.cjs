@@ -4,7 +4,7 @@ const vm=require('node:vm')
 const path=require('node:path')
 const fs=require('node:fs')
 const source=name=>fs.readFileSync(path.join(__dirname,'../static',name+'.js'),'utf8')
-const scripts=['en','language','icons','components','screens','views','insights','chat-state','desk','signals'].map(source)
+const scripts=['en','language','icons','components','screens','views','insights','chat-state','desk','signals','profile'].map(source)
 scripts.push(source('app').split('setInterval(checkState,')[0])
 
 const base=id=>({id,name:'Test '+id,rev:1,consent:true,grantedAt:'g1',pendingAnalysis:true,

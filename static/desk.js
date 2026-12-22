@@ -3,18 +3,19 @@ const deskLabels={capacity:'Khả năng trả nợ',profile:'Thông tin',cash:'D
 const deskTools={capacity:'Khả năng trả nợ',profile:'Đọc hồ sơ',assess:'Đánh giá hồ sơ',forecast:'Dự báo 26 tuần',compare:'Đối chiếu sản phẩm',receivables:'Kiểm tra công nợ',early:'Tính chiết khấu',delay:'Thử chậm thu',partial:'Thử thiếu thu',owner:'Thử vốn tự có',defer:'Thử giãn chi',risk:'Thử sức chịu đựng',recovery:'Tính điểm hòa vốn',evidence:'Hồ sơ & chứng từ',interview:'Đối chiếu phỏng vấn',ask_customer:'Chuẩn bị trao đổi',clarify:'Trao đổi'}
 function deskOpener(c){
  return `<section class="dkEmpty"><div class="dkEmblem" aria-hidden="true"><svg viewBox="0 0 156 88" fill="none"><path d="M5 64h146M5 44h146M5 24h146" stroke="#d3e6dc" stroke-dasharray="3 5"/><g fill="#b1e8d0"><rect x="20" y="50" width="11" height="24" rx="4"/><rect x="37" y="34" width="11" height="40" rx="4"/><rect x="108" y="21" width="11" height="53" rx="4"/><rect x="125" y="9" width="11" height="65" rx="4"/></g><path d="M9 55l30-31 37 30 43-44" stroke="#16826a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="51" y="19" width="55" height="55" rx="17" fill="#006851" stroke="#f4faf7" stroke-width="4"/><path d="M77 30c0 11 4 16 15 16-11 0-15 5-15 16 0-11-5-16-16-16 11 0 16-5 16-16Z" fill="#d4ff8f"/><path d="M91 31v7m-3.5-3.5h7" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></div>
- <h1>Bạn đang cân nhắc điều gì?</h1><p>${esc(c.name)} · ${esc(c.industry||'')}<br>Hỏi về khoản thiếu, ngày tiền về hoặc thử thay đổi một giả định.</p>
+ <h1>Bạn đang cân nhắc điều gì?</h1><p>${esc(c.name)} · ${esc(c.industry||'')}<br>${c.profileCheck?.locked?'Hỏi về chứng từ thiếu hoặc bước xác minh tiếp theo.':'Hỏi về khoản thiếu, ngày tiền về hoặc thử thay đổi một giả định.'}</p>
+ ${profileNotice(c)}${c.profileCheck?.locked?profileHints(c):''}
  ${c.canRestore?btn('labRestore','Mở phần phân tích đã lưu','History','dkText'):''}</section>`
 }
 function deskView(c){
  const x=S.turns.at(-1),context=signalConversation(c,!!x)
- return `<div class="desk"><header class="dkHead"><button class="dkWho" data-a="picker">${logo(c,true)}<span><b>${esc(c.name)}</b><small>${c.id} · ${esc(c.industry||'')} · ${c.scope==='chi_vpbank'?'Chỉ VPBank':'Thị trường'}</small></span>${ic('ChevronsUpDown',15)}</button><div class="row"><button data-a="cpOpen" title="Khả năng trả nợ" aria-label="Khả năng trả nợ" class="btn cpOpen">${ic('Calculator',17)}Khả năng trả nợ</button>${c.run?btn('ai','Báo cáo','FileText','btn dkReport'):''}${x||S.archived?.length?square('deskReset','ListRestart','Cuộc trò chuyện mới'):''}${square('workTools','Ellipsis','Công cụ hồ sơ')}</div></header>
+ return `<div class="desk"><header class="dkHead"><button class="dkWho" data-a="picker">${logo(c,true)}<span><b>${esc(c.name)}</b><small>${c.id} · ${esc(c.industry||'')} · ${c.scope==='chi_vpbank'?'Chỉ VPBank':'Thị trường'}</small></span>${ic('ChevronsUpDown',15)}</button><div class="row">${x||S.archived?.length?square('deskReset','ListRestart','Cuộc trò chuyện mới'):''}${c.profileCheck?.locked?square('history','History','Nhật ký'):`<button data-a="cpOpen"  title="Khả năng trả nợ" aria-label="Khả năng trả nợ" class="btn cpOpen">${ic('Calculator',17)}Khả năng trả nợ</button>${c.run?btn('ai','Báo cáo','FileText','btn dkReport'):''}${square('workTools','Ellipsis','Công cụ hồ sơ')}`}</div></header>
  <div class="deskFeed" role="log" aria-label="Hội thoại riêng với trợ lý RM"><div class="dkInner">${x?'':context}${archivedChat()}${x||S.archived?.length||context?S.turns.map((t,j)=>deskTurn(t,j,c)).join(''):deskOpener(c)}</div></div>
  <div class="dkDock"><div class="dkWidth">
  ${x?context:''}
  <div class="dkInput"><textarea rows="2" maxlength="450" id="question" aria-label="Hỏi trợ lý RM" placeholder="${x?'Hỏi tiếp hoặc thay đổi một giả định…':'Nhập câu hỏi của bạn về hồ sơ này…'}"></textarea>
  <div class="dkBar"><button data-a="config" class="dkMode">${ic('Sparkles',15)}${S.live?'Trợ lý AI':'Trợ lý tạm thời không khả dụng'}</button>
- <div class="row">${square('docs','FolderOpen','Xem chứng từ')+square('sendChat','ArrowUp','Gửi câu hỏi','dkSend')}</div></div></div>
+ <div class="row">${square(c.profileCheck?.locked?'profile':'docs','FolderOpen','Xem chứng từ')+square('sendChat','ArrowUp','Gửi câu hỏi','dkSend')}</div></div></div>
  <div class="dkLegal">${ic('LockKeyhole',12)} Chỉ RM xem được · Có thể phát sinh phí · Kiểm tra căn cứ trước khi tư vấn</div>
  </div></div></div>`
 }
@@ -121,6 +122,7 @@ function deskTurn(x,j,c){
  ${x.decision&&x.blocks.length?`<div class="dkVerdict"><b>Điều kiện tư vấn</b><span>${emphasis(x.decision)}</span></div>`:''}
  ${x.ask&&x.blocks.length?`<div class="dkAsk"><b>Gợi ý hỏi khách</b><span class="original" translate="no">${emphasis(x.ask)}</span></div>`:''}
  ${deskRefs(x,Object.keys(x.facts),'Đối chiếu toàn bộ số liệu')}
+ ${last&&c.profileCheck?.locked?btn('profile','Kiểm tra hồ sơ','FileCheck2','btn'):''}
  ${last?recoveryDraftNotice(x,c):''}
  ${last&&run?`<div class="dkActions">${btn('ai','Xem báo cáo','FileText','dkText')+btn('exchange','Hỏi thêm khách','MessageCircle','dkText')+btn(c.draft?'draft':c.run.board.best&&c.need?'draftMix':'draft',c.draft?'Xem nháp':'Soạn nháp','ClipboardList','dkText')}</div>`:''}
  </article>`
@@ -158,6 +160,16 @@ async function deskSend(q){
   $('.dkNext')?.remove();$('#question').value='';$('#question').disabled=true
   $('[data-a="sendChat"]').outerHTML=square('deskStop','X','Dừng chờ phản hồi','dkSend')
   feed.scrollTop=feed.scrollHeight
+  if(context.profileCheck?.locked){
+    const data=await post('v6/chat',{profileOnly:true,question:q,live:true},controller.signal)
+    if(!pending()||data.rev!==context.rev)return
+    S.turns.push(profileTurn(context,q,data.checks))
+    storeTranscript()
+    connection().catch(()=>{})
+    render()
+    if(innerWidth>700)$('#question')?.focus({preventScroll:true})
+    return
+  }
   const res=await fetch('/api/desk',{method:'POST',headers:{'Accept-Language':globalThis.document?.documentElement?.lang||'vi','Content-Type':'application/json','X-Von-Kip':'1'},body:JSON.stringify({id:context.id,rev:context.rev,question:q,live:true,deep:true,reset:!S.turns.length&&!S.archived?.length}),signal:controller.signal})
   let output=null
   if(!res.ok){

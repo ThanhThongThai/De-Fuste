@@ -60,7 +60,7 @@ def test_portfolio_screens_without_creating_an_analysis(login, monkeypatch):
     rows = portfolio(rm, "all")
     assert len(rows) == 1_350
     assert all(r["need"] is None and not r["cash"] for r in rows.values())
-    assert all(r.get("signal") for key, r in rows.items() if key != "SME1339")
+    assert all(r.get("signal") for r in rows.values())
     assert rows["SME0007"]["signal"]["cat"] == "loss"
     assert rows["SME0024"]["signal"]["need"] == 0
     row = rows[CASE]
@@ -164,6 +164,8 @@ def test_signal_respects_role_scope_consent_and_intake_gate(login):
     assert act(owner, "adjust", kind="expense", week=4, amount=300).status_code == 403
     assert set(portfolio(scoped)) == {CASE, "SME1339"}
     assert scoped.post("/api/open", json={"id": "SME0009"}).status_code == 404
+    assert portfolio(scoped)["SME1339"]["signal"]["need"] == 279_000_000
+    assert act(login('sme1339'),'v6/interview',action='start',checked=True,live=True).is_success
     assert not portfolio(scoped)["SME1339"].get("signal")
     for key in ("SME1339", store.NEW_INTAKE):
         locked = scoped if key == "SME1339" else rm

@@ -10,10 +10,11 @@ from intake import interview_ai as ai_turn
 from intake import business_context as bc
 from intake import intake_review as review
 from chat import rm_brief
-from intake import deadlines, startup_budget, shop_sales
+from intake import deadlines, startup_budget, shop_sales, readiness
 from chat import conversation as convo
 from finance.engine import money,vn
 
+# Legacy fixture identifier for unit tests. Routing uses the case evidence.
 THIN='SME1339'
 LABELS=dict(need='Muốn vay',due='Ngày cần tiền',bill='Phải thanh toán',cash='Tiền sẵn có',
     incoming='Khoản thu dự kiến',payday='Ngày dự kiến thu',revenue='Doanh thu tháng',
@@ -723,7 +724,7 @@ def response(iv,text,live,case=THIN,*,profile=None):
 LABELS['timing']='Thỏa thuận trả chậm'
 LABELS.update(bc.EXTRA_FIELDS)
 def locked(i,st):
-    return i==store.NEW_INTAKE or (i==THIN and (st.get('intake') or {}).get('status')!='reviewed')
+    return readiness.locked(i,st)
 
 def view(i,st,rm):
     iv=st.get('intake')
@@ -856,7 +857,7 @@ def transition(iv,b,role,profile=None):
     return out
 
 def eligible(profile,case):
-    return bool(profile and case not in (THIN,store.NEW_INTAKE)
+    return bool(profile and not readiness.needs_intake(case)
         and (profile['route']=='known' or (profile['link']=='account' and all(v is not None for v in profile['reference'].values()))))
 
 def structured_event(out,kind,prompt,text,fields):

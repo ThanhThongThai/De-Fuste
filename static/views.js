@@ -1,5 +1,5 @@
 const esc=escapeMsg
-const names={intake:'Nhu cầu vốn',home:'Radar vốn',list:'Danh mục SME',queue:'Chờ xem xét',chat:'Chat với AI',detail:'Dòng tiền',plans:'Phương án vốn',docs:'Hồ sơ & chứng từ',lab:'AI suy luận',ai:'Bản tóm tắt',exchange:'Trao đổi hồ sơ'}
+const names={profile:'Kiểm tra hồ sơ',intake:'Nhu cầu vốn',home:'Radar vốn',list:'Danh mục SME',queue:'Chờ xem xét',chat:'Chat với AI',detail:'Dòng tiền',plans:'Phương án vốn',docs:'Hồ sơ & chứng từ',lab:'AI suy luận',ai:'Bản tóm tắt',exchange:'Trao đổi hồ sơ'}
 const activeCases=()=>cases
 const cash=x=>x==null?'—':(x.toLocaleString('vi-VN')+' đ')
 const pc=x=>nfm(x*100)+'%'
@@ -26,19 +26,19 @@ function liveMode(){
 }
 const casePage=()=>!['home','list','queue'].includes(S.page)
 function caseTabs(c){
- const curr=['exchange','docs','intake'].includes(S.page)
+ const curr=['exchange','docs','intake','profile'].includes(S.page)
  const tab=(id,label,icon,short=label)=>`<button data-a="${id}" ${S.page===id?'aria-current="page"':''}>${ic(icon,16)}<span>${label}</span><span class="dfCompact">${short}</span></button>`
  const pending=c.exchange?.active||['active','ready','submitted'].includes(c.intake?.status)
  return `<nav class="dfTabs" aria-label="Phân tích hồ sơ">
  ${tab('lab','Tổng quan','Sparkles')}
  ${c.run?tab('ai','Bản tóm tắt','ListChecks')+(S.page==='detail'?tab('detail','Dòng tiền','ChartSpline'):S.page==='plans'?tab('plans','Phương án vốn','Layers'):''):''}
  <details class="dfFiles ${curr?'dfChosen':''}"><summary>${ic('FolderOpen',16)}<span>Hồ sơ</span>${pending?'<i aria-label="Đang trao đổi"></i>':''}${ic('ChevronDown',14)}</summary>
- <div>${c.intake?tab('intake','Nhu cầu vốn','MessageCircle'):''}${c.exchange?.enabled&&(c.run||c.exchange.thread.length)?tab('exchange','Trao đổi hồ sơ','Inbox'):''}${tab('docs','Hồ sơ & chứng từ','FileCheck2')}</div></details>
+ <div>${c.profileCheck?tab('profile','Kiểm tra hồ sơ','FileCheck2'):''}${c.intake?tab('intake','Nhu cầu vốn','MessageCircle'):''}${c.exchange?.enabled&&(c.run||c.exchange.thread.length)?tab('exchange','Trao đổi hồ sơ','Inbox'):''}${c.profileCheck?.locked?'':tab('docs','Hồ sơ & chứng từ','FolderOpen')}</div></details>
  </nav>`
 }
 function caseHeader(c){
- if(c.intake?.locked||!c.consent||S.page==='chat'||S.page==='ai'||(S.page==='lab'&&c.run&&S.journey?.view===4))return ''
- const tools=btn('chat','<span>Chat với AI</span>','MessageCircle','btn dfChat').replace('<button','<button aria-label="Chat với AI"')+square('workTools','Ellipsis','Công cụ hồ sơ','btn dfTools')
+ if(S.page==='profile'||c.unlinked||!c.consent||S.page==='chat'||S.page==='ai'||(S.page==='lab'&&c.run&&S.journey?.view===4))return ''
+ const tools=btn('chat','<span>Chat với AI</span>','MessageCircle','btn dfChat').replace('<button','<button aria-label="Chat với AI"')+(c.profileCheck?.locked?'':square('workTools','Ellipsis','Công cụ hồ sơ','btn dfTools'))
  return `<div class="dfHead">${infohead(c,tools)}${caseTabs(c)}</div>`
 }
 function caseTools(c){
@@ -58,10 +58,10 @@ function shell(c,view){
  ${S.login==='rm'?btn('open:SME0000','Khách mới','Users','nav '+(inside&&c.unlinked?'on':'')):''}
  <div class="eyebrow">Hồ sơ đang xem</div>
  <button class="selector" data-a="picker">${logo(c,true)}<span class="selnm"><b>${esc(c.name||'Tạm khóa')}</b><small>${c.id}</small></span>${ic('ChevronsUpDown',15)}</button>
- ${c.unlinked?'':c.intake?.locked?nav('intake','MessageCircle'):nav('chat','MessageCircle')+nav('lab','Sparkles')}
+ ${!c.profileCheck?'':nav('chat','MessageCircle')+nav('lab','Sparkles')}
  <div class="sideend"><button class="safe" data-a="security">${ic('ShieldCheck',17)}Bảo vệ dữ liệu ${ic('Info',14)}</button>
  <button class="user" data-a="logout"><span class="ava">RM</span><div class="selnm"><b>${S.login.toUpperCase()}</b><small>Đăng xuất</small></div>${ic('ArrowRightLeft',17)}</button></div></aside>
- <div class="shell"><header class="between top"><div class="row crumb">${square('collapse','PanelLeft','Mở danh mục')}<span class="hr"></span><button data-a="home">Không gian RM</button>${ic('ChevronRight',14)}<strong>${S.page==='intake'||S.page==='ai'||S.page==='chat'?names[S.page]:inside?names.lab:names[S.page]}</strong></div><div class="row right">${signalInbox()}${language.picker()}${liveMode()}${square('refresh','RefreshCcw','Cập nhật hồ sơ')}</div></header><main>${inside?caseHeader(c):''}${view}${foot()}</main></div>`
+ <div class="shell"><header class="between top"><div class="row crumb">${square('collapse','PanelLeft','Mở danh mục')}<span class="hr"></span><button data-a="home">Không gian RM</button>${ic('ChevronRight',14)}<strong>${S.page==='profile'||S.page==='intake'||S.page==='ai'||S.page==='chat'?names[S.page]:inside?names.lab:names[S.page]}</strong></div><div class="row right">${signalInbox()}${language.picker()}${liveMode()}${square('refresh','RefreshCcw','Cập nhật hồ sơ')}</div></header><main>${inside?caseHeader(c):''}${view}${foot()}</main></div>`
 }
 function foot(){return '<div class="foot"><span>Dữ liệu tham chiếu ngày 03/12/2026</span></div>'}
 function portal(c,view){

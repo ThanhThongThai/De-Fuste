@@ -75,3 +75,9 @@ These are acceptance criteria. The service does not insert them into live chat.
 ## Guardrails
 
 The application filters inputs before calling the model. It verifies permitted tools, sources of figures, product scope and case version. Conflicting facts require clarification. The system must never invent dates, documents or credit limits. See the tests for [deadlines and budgets](tests/test_sme_timing_budget.py), [recovery](tests/test_rm_recovery.py), [permissions and approval](tests/test_api.py) and the [RM brief](tests/test_rm_brief.py).
+
+## Evidence checks before a forecast
+
+The standard RM chat uses [desk](chat/desk.py) for all four baseline cases. The model can select `evidence`, inspect checklist facts and ask for missing support. The writer must cite document keys and distinguish evidence on file from verified income. The restricted route below applies while a required intake is pending.
+
+[Profile assistant](chat/profile_assistant.py) contains the exact instructions. [Readiness](intake/readiness.py) derives available checks locally. For a blocked linked case the RM chat sends a filtered question, route, phase, declared keys, missing financial record codes and the allowed checks. One structured call uses the configured model, low reasoning effort, 960 output tokens and `store=false`. For “Which documents are missing?” a valid selection is `documents` followed by `cash_evidence`. The server validates both codes and checks the active record, consent and revision again. The UI supplies the document names and localized explanations. No model call runs on opening the case. A failed response leaves the checklist available. SME0000 has no linked case and remains in intake.

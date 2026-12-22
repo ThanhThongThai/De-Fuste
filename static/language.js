@@ -123,6 +123,7 @@ const language = (() => {
     document.querySelectorAll('[data-language]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.language===next)))
     translate(document.body)
     translate(document.querySelector('title'))
+    if(typeof profileLocale==='function')profileLocale()
     const periods=document.querySelector('#cpPeriods[aria-invalid="true"]')
     if (periods) cpCheckPeriods(periods)
   }

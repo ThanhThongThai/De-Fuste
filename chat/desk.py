@@ -550,6 +550,8 @@ def write(p,result,f,*,repair=False):
     if facts:
         schema=obj(lead=STRING,reasoning=dict(type='array',items=obj(text=STRING,refs=dict(type='array',items=dict(type='string',enum=list(facts))))),ask=STRING)
     instruction=WRITE
+    if p['tool']=='evidence':
+        instruction+='\nUse only the checklist facts. Start with missing or pending items and cite their [doc] keys. Explain which cash receipts or obligations remain unverified and ask for one practical next check. An item on file or a checked sample is not verified income. Never infer an absent document from a cash gap.'
     if 'radar_event' in facts:
         instruction+='\nRadar: [radar_event] là thay đổi đầu vào, [need] là nhu cầu hiện tại gồm đệm. Nếu được hỏi về biến động, nêu [radar_previous] và [radar_delta] có dấu khi có căn cứ. Không suy diễn số cũ khi thiếu. Không cộng lại khoản đã ghi, không coi nhu cầu là khoản vay. Gợi ý điều RM cần xác minh trước.'
         instruction+='\nNếu có [radar_previous_first], so với [first] để phân biệt âm sớm hơn và thiếu sâu hơn. Đổi dự báo không xác nhận giao dịch thật, thay đổi tài khoản và điều khoản sản phẩm phải đối chiếu riêng. Phân biệt phép thử của Radar với kiểm tra độc lập. Chỉ nêu giả định Radar khi có [radar_trial].'

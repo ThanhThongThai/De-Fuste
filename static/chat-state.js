@@ -1,7 +1,9 @@
 // Text only, held for the current signed-in tab. Never execute or replay stored markup.
 const chatPrefix='df71-conversation:'
 function chatId(c=S.c){
- return chatPrefix+JSON.stringify([S.chatScope,S.role,c.id,c.grantedAt])
+ const scope=[S.chatScope,S.role,c.id,c.grantedAt]
+ if(c.profileCheck?.locked)scope.push('evidence',c.rev)
+ return chatPrefix+JSON.stringify(scope)
 }
 function forgetTranscripts(){
  try{for(const key of Object.keys(sessionStorage))if(key.startsWith(chatPrefix))sessionStorage.removeItem(key)}catch{}
@@ -16,6 +18,7 @@ function loadTranscript(){
    S.ivOwn=null;S.archived=[];S.transcriptId=null;S.failedChat=null;return
  }
  const id=chatId(),started=c.intake?.started
+ if(S.transcriptId!==id&&c.profileCheck?.locked)S.turns=[]
  if(S.transcriptId===id&&S.turns.length)return
  let saved={}
  try{saved=JSON.parse(sessionStorage.getItem(id)||'{}')||{}}catch{}

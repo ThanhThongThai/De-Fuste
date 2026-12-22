@@ -1070,7 +1070,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Chat"
+                "$ref": "#/components/schemas/PortalChat"
               }
             }
           },
@@ -1361,39 +1361,6 @@
           "rev"
         ],
         "title": "CapacityRequest"
-      },
-      "Chat": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "pattern": "^SME[0-9]{4}$",
-            "title": "Id"
-          },
-          "rev": {
-            "type": "integer",
-            "minimum": 1.0,
-            "title": "Rev"
-          },
-          "live": {
-            "type": "boolean",
-            "title": "Live",
-            "default": false
-          },
-          "question": {
-            "type": "string",
-            "maxLength": 450,
-            "minLength": 1,
-            "title": "Question"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "id",
-          "rev",
-          "question"
-        ],
-        "title": "Chat"
       },
       "Confirmation": {
         "properties": {
@@ -1901,6 +1868,44 @@
           "secret"
         ],
         "title": "Login"
+      },
+      "PortalChat": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^SME[0-9]{4}$",
+            "title": "Id"
+          },
+          "rev": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Rev"
+          },
+          "live": {
+            "type": "boolean",
+            "title": "Live",
+            "default": false
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 450,
+            "minLength": 1,
+            "title": "Question"
+          },
+          "profileOnly": {
+            "type": "boolean",
+            "title": "Profileonly",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "rev",
+          "question"
+        ],
+        "title": "PortalChat"
       },
       "Quick": {
         "properties": {

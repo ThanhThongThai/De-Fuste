@@ -18,6 +18,10 @@ def answer(c,text):
 
 def test_full_flow_hidden_until_handoff(sandbox):
     r,s=pair(sandbox,'SME1339')
+    assert not r.get('/api/current').json()['intake']['locked']
+    assert perform(s,'start').status_code==422
+    assert perform(r,'start',checked=True).status_code==403
+    assert perform(s,'start',checked=True).is_success
     for c in (r,s):
         f=c.get('/api/current').json()
         assert f['intake']['locked'] and 'cash' not in f and 'need' not in f
@@ -25,9 +29,6 @@ def test_full_flow_hidden_until_handoff(sandbox):
     assert row['need'] is None and not row['cash']
     assert act(r,'review').status_code==409
     assert act(s,'chat',question='Số dư đầu kỳ?').status_code==409
-    assert perform(s,'start').status_code==422
-    assert perform(r,'start',checked=True).status_code==403
-    assert perform(s,'start',checked=True).is_success
     first=answer(s,FIRST)
     assert 'metrics' not in first and first['facts']['cash']['display']=='52.000.000 đ'
     orig=s.get('/api/current').json()

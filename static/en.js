@@ -1,5 +1,9 @@
 // Vietnamese source copy → English. Stable field codes and financial inputs are never translated.
 const englishUI = Object.freeze({
+  "Kiểm tra hồ sơ": "Analyze profile",
+  "Hỏi về chứng từ thiếu hoặc bước xác minh tiếp theo.": "Ask about missing documents or the next verification step.",
+  "Hồ sơ này chưa có tài khoản cổng SME trong bản thử nghiệm.": "This case has no SME portal account.",
+  "AI rà soát chứng từ": "AI document check",
   "Lọc theo tín hiệu": "Filter signals",
   "Có biến động": "Changed data",
   "Âm tuần 1": "Negative in week 1",
@@ -148,6 +152,10 @@ const englishUI = Object.freeze({
   "Nhật ký": "Activity log",
   "Xem lịch sử thao tác": "Review actions",
   "Khách mới": "New customer",
+  "Phiếu chưa liên kết": "Unlinked intake",
+  "Mở phiếu": "Open form",
+  "Chỉ tiếp nhận lời khai. Chưa có dữ liệu gốc để dự báo dòng tiền.": "Intake only. A cash flow forecast requires a linked record.",
+  "Chờ khách đồng ý chia sẻ": "Awaiting customer consent",
   "Tạm khóa": "Locked",
   "Mở danh mục": "Open navigation",
   "Cập nhật hồ sơ": "Refresh case",

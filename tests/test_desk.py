@@ -66,7 +66,7 @@ def ask(r,q,**kw):
     return parts[-1]['turn'],parts[-1]['case']
 
 
-@pytest.mark.parametrize('i',['SME0009','SME1091','SME0007'])
+@pytest.mark.parametrize('i',['SME0009','SME1091','SME0007','SME1339'])
 def test_finance_only_on_demand(sandbox,i):
     r,s=pair(sandbox,i)
     assert act(s,'desk',question='Phân tích').status_code==403
@@ -74,9 +74,17 @@ def test_finance_only_on_demand(sandbox,i):
     assert orig['pendingAnalysis']
     x,c=ask(r,'Cần giấy tờ gì?')
     assert x['blocks']==['files'] and 'cash' not in c and c['rev']==orig['rev']
+    if i=='SME1339':
+        assert x['tool']=='evidence'
+        gaps=[z['value'] for z in x['facts'].values() if 'thieu' in z['value']]
+        assert len(gaps)==2 and any('Sao kê' in d for d in gaps) and any('Báo cáo tài chính' in d for d in gaps)
     x,c=ask(r,'Phân tích toàn diện hồ sơ')
     assert x['writer']=='GPT' and len(c['cash'])==26 and c['rev']==orig['rev']+1
     assert x['tool']=='assess' and 'risk' in x['blocks']
+    if i=='SME1339':
+        assert c['need']==279000000 and c['negative']==3 and c['first']==1
+        assert c['intake']['status']=='idle' and not c['intake']['locked']
+        y,d=ask(r,'Giải thích tuần 1')
     if i=='SME0009':
         assert c['deficit']==4959512000 and c['need']==5306000000
         assert c['products'][0]['bank']=='MB' and c['vp']['bank']=='VPBank'
@@ -156,8 +164,8 @@ def test_replay_gpt_fixtures(sandbox,monkeypatch):
 def test_customer_only_sees_own_figures(sandbox):
     from test_interview import perform,answer,FIRST,NEXT
     r,s=pair(sandbox,'SME1339')
-    assert act(r,'desk',question='Dự báo').status_code==409
     assert perform(s,'start',checked=True).is_success
+    assert act(r,'desk',question='Dự báo').status_code==409
     assert 'ownPreview' not in answer(s,FIRST)
     own=answer(s,NEXT)
     assert own['ownPreview']==dict(bill=287000000,cash=52000000,gap=235000000)

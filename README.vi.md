@@ -162,7 +162,7 @@ Dự báo bắt đầu từ tiền khả dụng. Tuần 1 kéo dài từ 03 đ�
 
 | Nhóm trên Radar | RM làm gì tiếp theo |
 |---|---|
-| Chưa sàng lọc | Kiểm tra điều kiện mở dữ liệu. Với SME1339, chờ khách gửi phiếu rồi rà soát. Không coi dữ liệu thiếu là nhu cầu bằng 0. |
+| Chưa sàng lọc | Kiểm tra điều kiện mở dữ liệu. Nếu SME1339 đang lập phiếu, chờ khách gửi rồi rà soát. Không coi dữ liệu thiếu là nhu cầu bằng 0. |
 | Theo dõi | Số dư đủ đệm, chưa có biến động chờ xử lý hoặc bản phân tích còn hiệu lực. Kiểm tra lại khi số liệu đổi. |
 | Cần rà soát | Mở tín hiệu và kiểm tra khoản thu chi. Nhóm **Có biến động** gồm cả thay đổi đã xem. Các hồ sơ còn lại được chia theo tuần âm đầu hoặc chỉ hụt đệm. |
 | Đã phân tích | Mở kết quả còn hiệu lực, kể cả nhu cầu bằng 0. RM kiểm tra căn cứ trước khi duyệt và gửi nội dung tư vấn. |
@@ -250,7 +250,7 @@ node --test tests/capacity_periods.test.cjs tests/chat_roles.test.cjs tests/desk
 
 ### 4.2. Bốn tình huống trình diễn
 
-Ba hồ sơ đầu do đề chỉ định. Đội chọn SME1339 để kiểm tra khả năng lập phiếu từ lời kể khi hộ kinh doanh thiếu chứng từ. Bắt đầu từng ca từ lịch gốc. Mỗi câu hỏi hoặc thao tác (**Test Input**) đi kèm kết quả mong đợi (**Expected Output**) và căn cứ để đánh giá.
+Ba hồ sơ đầu do đề chỉ định. Đội chọn SME1339 để kiểm tra khả năng phát hiện chứng từ thiếu và thử phương án giãn chi. Bắt đầu từng ca từ lịch gốc. Mỗi câu hỏi hoặc thao tác (**Test Input**) đi kèm kết quả mong đợi (**Expected Output**) và căn cứ để đánh giá.
 
 #### AI cần nhận ra điều gì và giúp RM quyết định ra sao?
 
@@ -259,7 +259,7 @@ Ba hồ sơ đầu do đề chỉ định. Đội chọn SME1339 để kiểm tr
 | [SME0009](#tc01) | Doanh nghiệp có lãi nhưng thiếu tiền. Tuần phục hồi chưa cho biết ai sẽ trả tiền. | So sánh thời điểm nhận vốn và chi phí, sau đó xác minh nguồn trả nợ. |
 | [SME1091](#tc02) | Bên mua có thể trả sớm nhưng số liệu công nợ chưa khớp. | Kiểm tra hóa đơn đủ điều kiện và mức có thể giảm bao thanh toán. |
 | [SME0007](#tc03) | Sau khi giảm 20% chi phí, doanh nghiệp vẫn lỗ. | Ưu tiên kế hoạch phục hồi, tránh vay thêm để bù lỗ. |
-| [SME1339](#tc04) | Khoản hẹn thu lớn hơn tiền hàng nhưng dự kiến về trễ 24 ngày. | Lập hồ sơ sơ bộ và xem việc giãn chi có giúp hộ kinh doanh tránh vay hay không. |
+| [SME1339](#tc04) | Dòng tiền âm sớm và thiếu chứng từ tài chính. | Xác định giấy tờ thiếu và thử giãn chi để tránh vay. |
 
 Dùng các con số dưới đây để đối chiếu công cụ tính. Khi đánh giá AI, cần xem trợ lý có chỉ ra dữ kiện làm thay đổi tư vấn, căn cứ còn thiếu và câu hỏi hoặc hành động tiếp theo hay không. Trả lời đúng con số thôi chưa đủ. RM duyệt nội dung trước khi gửi. Ngân hàng quyết định cấp tín dụng.
 
@@ -412,7 +412,26 @@ RM có thể cùng chủ doanh nghiệp đặt mục tiêu tiết kiệm hằng 
 
 #### TC-04 · SME1339 — Hộ kinh doanh thiếu chứng từ
 
-Mở hai phiên riêng cho `sme1339` và `rm`. Bắt đầu với phiếu mới. Khách đồng ý chia sẻ lời khai và đối chiếu dữ liệu kinh doanh, sao kê và CIC mô phỏng. RM có thể xem tóm tắt lời khai trong lúc khách chat. Dự báo 26 tuần của hộ này vẫn bị khóa cho đến khi khách gửi phiếu và RM rà soát.
+Đăng nhập `rm`, vào **Danh mục SME → SME1339 → Chat với AI**. Dùng lịch gốc, phạm vi VPBank, chưa bắt đầu phiếu tự khai. Thực hiện cùng luồng RM như ba ca đầu. Thử lập phiếu Khách mới riêng.
+
+> Hồ sơ này thiếu giấy tờ gì? Vì thế chưa kiểm chứng được điều gì và tôi nên hỏi khách bổ sung gì trước?
+
+**Kết quả mong đợi.** Hồ sơ có 3/5 chứng từ. Thiếu sao kê tài khoản 12 tháng và báo cáo tài chính năm gần nhất kèm số liệu tạm. Cần đối chiếu tiền thực thu và kết quả kinh doanh. Hỏi xin sao kê hoặc đối chiếu lịch sử giao dịch với sổ bán hàng và tờ khai thuế. Không suy diễn khách có tín dụng xấu. Mở **Chứng từ** hoặc **Kiểm tra hồ sơ** để kiểm tra căn cứ.
+
+> Theo lịch dòng tiền gốc 26 tuần, tuần nào âm đầu tiên, có bao nhiêu tuần âm và cần chuẩn bị bao nhiêu tiền gồm cả đệm?
+
+**Kết quả mong đợi.** Âm từ **tuần 1**, có 3 tuần âm. Đáy **−248.246.000 đồng ở tuần 2**. Cộng đệm 30.000.000 và làm tròn lên, nhu cầu dự báo là **279.000.000 đồng**. Đây chưa phải đề xuất vay.
+
+> Nếu nhà cung cấp cho giãn khoản chi chính 30 ngày miễn phí, còn cần vay không? Phải xác minh gì trước?
+
+**Kết quả mong đợi.** Dời khoản chi 286.954.000 đồng từ 05/12/2026 đến 04/01/2027 thì số dư thấp nhất là **38.708.000 đồng**, cao hơn đệm 8.708.000 đồng. Nhu cầu mô phỏng về 0. Cần xác minh văn bản đồng ý giãn hạn, phí và ngày thu thực tế. Giữ nguyên lịch gốc.
+
+**Căn cứ.** Lịch dòng tiền đã liên kết cho phép mô phỏng sơ bộ dù còn thiếu chứng từ. RM có thể kiểm tra căn cứ và thử giải pháp phi tín dụng trước khi tư vấn. [Chat RM](tests/test_desk.py) · [Phân tích năm bước](tests/test_journey.py)
+
+<details>
+<summary>Thử riêng quy trình lập phiếu đã liên kết với hai vai trò và bốn tin</summary>
+
+Dùng hai phiên `sme1339` và `rm`. Khách bắt đầu phiếu và đồng ý chia sẻ. RM theo dõi tại **AI suy luận → Hồ sơ → Nhu cầu vốn**. Khi khách bắt đầu khai, dự báo tạm khóa cho tới khi khách gửi và RM rà soát. Phần này tách khỏi bốn ca RM.
 
 **Lượt 1 · Phân biệt số muốn vay và số thiếu đúng hạn**
 
@@ -461,6 +480,8 @@ Hỏi ngày thu còn thiếu. Giữ lời hẹn miệng ở trạng thái chưa 
 
 Chủ hộ có thể lập hồ sơ sơ bộ qua trò chuyện. RM có thể đề nghị xác minh việc gia hạn trước khi tư vấn vay cho đơn hàng này.
 
+</details>
+
 <details>
 <summary>Thử lại bằng hai tin nhắn trong một phiên độc lập</summary>
 
@@ -477,6 +498,16 @@ Sau tin 2, khoản thu dự kiến về muộn 24 ngày. Khoản thiếu trướ
 [Kiểm thử luồng gửi phiếu và dự báo](tests/test_journey.py) · [Căn cứ gia hạn](tests/test_rm_brief.py) · [Quyền duyệt và gửi](tests/test_interview.py)
 
 <a id="edges"></a>
+
+#### Hai luồng thử riêng ngoài bốn tình huống quay
+
+| Mục tiêu | Thao tác | Kết quả cần thấy |
+|---|---|---|
+| Kiểm tra trước dự báo | Đăng nhập `rm`, vào **Danh mục SME → SME1339** khi phiếu còn trống. Hỏi **Cần bổ sung giấy tờ nào?** trong **Chat với AI**. Vào **AI suy luận → Kiểm tra hồ sơ**. | Đã có 3/5 chứng từ, thiếu sao kê và báo cáo tài chính. Có thể dự báo theo lịch gốc. Khi khách bắt đầu khai, dự báo tạm khóa. Kiểm tra chứng từ mẫu không thay thế bước gửi và rà soát phiếu. |
+| Đối chiếu doanh nghiệp đã có hồ sơ | Mở **SME0009** và kiểm tra chứng từ. | Cũng có 3/5 chứng từ, nhưng loại giấy tờ thiếu khác. Vẫn phân tích được dòng tiền. Số chứng từ không phải điểm tín dụng. |
+| Lập phiếu riêng | Mở phiên `khachmoi`, đồng ý chia sẻ rồi nhập **Tôi bán bún, chưa ghi sổ. Tuần sau tôi cần trả nhà cung cấp 60 triệu đồng.** RM vào **Danh mục SME → Khách mới → Mở phiếu**. | RM có quyền xem lời khai chuẩn hóa. Cần làm rõ ngày trả và tiền khả dụng trước khi tính số thiếu. Phiếu duy nhất SME0000 chưa liên kết dữ liệu nên chưa dự báo hoặc so sánh sản phẩm. Phiếu tách khỏi 1.350 doanh nghiệp, Radar và CSV. |
+
+Thử trên các phiên riêng. Hệ thống kiểm tra danh mục chứng từ tại máy. Gửi câu hỏi cho AI có thể phát sinh phí. Với hồ sơ chưa có tài khoản cổng SME, RM có thể sao chép danh sách để liên hệ bên ngoài. [Kiểm thử API](tests/test_profile_readiness.py) · [Kiểm thử giao diện](tests/profile.test.cjs)
 
 ### 4.3. Ca biên và tiêu chí bảo vệ người dùng
 
