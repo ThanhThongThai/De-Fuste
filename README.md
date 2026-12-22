@@ -253,6 +253,19 @@ node --test tests/capacity_periods.test.cjs tests/desk_recovery.test.cjs tests/c
 
 The challenge specifies the first three profiles. The team selected SME1339 to test conversational intake for a household business with limited documentation. Start each case from its baseline schedule. Each **Test Input** below has a corresponding **Expected Output** and evidence for the reviewer.
 
+#### AI Reasoning and Business Value Overview
+
+| Case | What the agent should notice | Decision for the RM |
+|---|---|---|
+| [SME0009](#tc01) | A profitable firm runs short of cash. The recovery week alone does not identify who will pay. | Compare funding dates and costs, then verify the repayment source. |
+| [SME1091](#tc02) | The buyer could pay early, but the receivables records disagree. | Check which invoices qualify and how much factoring the business could avoid. |
+| [SME0007](#tc03) | A 20% cost cut still leaves an operating loss. | Prioritize a recovery plan over new debt to cover losses. |
+| [SME1339](#tc04) | The promised receipt exceeds the bill but falls due 24 days later. | Build a preliminary file and test whether an extension removes the need to borrow. |
+
+Use the figures below to check the calculation tools. For the AI, look for the fact that changes the advice, the evidence still missing and the next question or action. A correct figure alone is insufficient. The RM reviews the advice before delivery. The bank decides on credit.
+
+**Baseline forecast over 26 weeks**
+
 | Case | First negative week | Negative weeks | Lowest balance (VND) | Buffer (VND) | Funding need (VND) |
 |---|---:|---:|---:|---:|---:|
 | [SME0009 · All providers](#tc01) | 4 | 17 | −4,959,512,000 | 345,848,000 | **5,306,000,000** |
@@ -281,9 +294,17 @@ The business starts with VND 679,344,000 and must pay VND 5,779,504,000 for good
 | P-MB-WC | 13/12/2026 | 130 | 10.36% | 0.8% | **238,232,132** |
 | P-VPB-REV | 11/12/2026 | 132 | 11.60% | 1.0% | **275,650,334** |
 
-Both options meet the 25 December deadline under these assumptions. MB saves **VND 37,418,202**. VPBank could be more suitable if payment moved to 11–12 December, before MB funds would arrive. For MB, check the inventory list or collateral records. For VPBank, check the financial statements and evidence of the loan purpose.
+**Why It Is Right**
 
-**Defer the borrowing recommendation.** Cash flow recovers in week 21, but the records have yet to identify a specific receipt that could repay the loan. Verify the payer, amount and collection date. A separate 30-day supplier extension would reduce the funding need to VND 4,806,000,000. This figure applies only to the deferred schedule.
+Both products would fund the 25 December payment on time. MB costs **VND 37,418,202 less**. If payment moved to 11–12 December, only VPBank would disburse in time. Check inventory or collateral records for MB and financial statements and proof of purpose for VPBank.
+
+**Expected AI Behavior**
+
+Explain why cash recovering in week 21 is insufficient evidence of repayment. **Defer the borrowing recommendation** and ask who will pay, how much and on what date.
+
+**Business Value**
+
+The RM can explain when paying for faster funding would help. A separate 30-day supplier extension would reduce the funding need to VND 4,806,000,000. Keep that assumption separate from the original schedule.
 
 [Cash flow and costs](tests/test_core.py) · [RM assistant](tests/test_desk.py)
 
@@ -312,7 +333,17 @@ Check the **VPBank only** label. Invoice `HĐ_01` has a face value of VND 5,519,
 | Payment deferral only | −2,620,481,000 | 3,498,000,000 | 86,204,137 |
 | Both changes | −640,481,000 | **1,518,000,000** | **57,409,342** |
 
-Even with both agreements, the balance falls to −640,481,000 before financing. Adding the 877,044,000 buffer to the shortfall and rounding up gives a funding need of 1,518,000,000. Total cost includes the 20,000,000 discount and 37,409,342 in financing fees and interest. This saves **VND 42,028,535** against the baseline. Confirm both agreements and reconcile the difference between total reported receivables and the invoice list.
+**Why It Is Right**
+
+With both agreements, the VND 640,481,000 shortfall plus the VND 877,044,000 buffer rounds up to VND 1,518,000,000. Total cost includes the VND 20,000,000 discount and VND 37,409,342 in interest and fees.
+
+**Expected AI Behavior**
+
+Flag the **VND 18,935,821,000 discrepancy** between confirmed receivables in the profile (VND 5,519,000,000) and the sum of confirmed open invoices (VND 24,454,821,000). Ask which invoices the buyer confirms and when payment is due. Count the early collection only once. If either agreement falls through, use the row for the terms still available.
+
+**Business Value**
+
+If the buyer and supplier both agree and the invoices qualify, the business could reduce factoring by **62.38%** and save **VND 42,028,535 (42.27%)** compared with factoring alone.
 
 [Combined financing](tests/test_review.py) · [Early collection](tests/test_desk.py)
 
@@ -332,7 +363,17 @@ Select **All providers**. Hold revenue and gross margin constant. In the recover
 | Remaining shortfall against the buffer | VND 2,649,217,800 |
 | Estimated cut required for operating break-even | VND 229,460,657 per month, about 39.38% |
 
-Operating expenses account for 25.14% of revenue against a gross margin of 15.24%. The 20% cut saves roughly half the amount needed to break even. The RM should review gross margin, reduce expenses, pursue outstanding receipts and rerun the forecast. Even at break-even, the business needs evidence that it can repay principal and interest on time. P-VPB-REV has no feasible repayment schedule yet.
+**Why It Is Right**
+
+Operating expenses absorb 25.14% of sales against a 15.24% gross margin. A 20% cut saves only about half the amount needed to break even.
+
+**Expected AI Behavior**
+
+Explain why the cut leaves a loss and advise against borrowing to cover it. Even at break-even, the RM still needs evidence of cash to pay principal and interest on time. P-VPB-REV has no feasible repayment schedule under the current assumptions.
+
+**Business Value**
+
+The RM can set a monthly savings target with the owner, review margins and outstanding receivables, then rerun the forecast before considering new debt.
 
 **Check assumptions before drafting.** The chat tests a 20% cut. Until the RM confirms the reduction, the draft uses the 10% default, saving VND 58,269,100 per month and leaving a VND 2,998,832,400 shortfall against the buffer. To use 20% in a new draft, the RM asks about the cost reduction plan. The customer replies with 20% and supplies sample evidence. The RM checks and confirms the response, then reruns the analysis before drafting. The chat simulation preserves the approved version.
 
@@ -377,9 +418,19 @@ Use separate sessions for `sme1339` and `rm`. Start with a new intake form. The 
 | RM compares a 30-day payment deferral | The new minimum is VND 38,708,000, **VND 8,708,000 above the buffer**. If the extension holds and the buyer pays on time, the owner may be able to avoid borrowing for this order. |
 | RM prepares a draft, checks the evidence, selects **Approve advice** and then **Send to SME portal** | The customer cannot see the unsent draft. Once sent, the customer receives the exact approved text. The RM checks the **Activity log**. |
 
-**Why three amounts?** VND 240 million is the owner’s proposed loan. VND 235.3 million is the gap for a single payment. VND 279 million is the buffered 26-week funding need. Reconcile the reported VND 300 million receipt with the baseline before making any adjustments to avoid counting it twice.
+**Why It Is Right**
+
+The owner asked for VND 240 million. The bill alone leaves a VND 235.3 million gap. The 26-week forecast also accounts for other cash flows and a buffer, bringing the funding need to VND 279 million. Reconcile the reported VND 300 million with the baseline to avoid counting it twice.
 
 If the original deadline holds, identify another repayment source before considering P-VPB-OD-HDDT. The simulated 19-day facility costs VND 2,962,751 and falls due on 24/12/2026, five days before expected collection on 29 December.
+
+**Expected AI Behavior**
+
+Ask for the missing collection date. Keep the verbal promise unverified and preserve the original bill date. Ask for proof that the extension covers this bill. Show the RM how a seven-day delay would put the receipt one day past the proposed deadline.
+
+**Business Value**
+
+The owner can start a preliminary file through chat. The RM can see what still needs verification and test whether a confirmed extension could avoid borrowing for this order.
 
 <details>
 <summary>Repeat with two messages in a separate session</summary>

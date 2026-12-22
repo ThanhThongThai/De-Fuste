@@ -222,7 +222,20 @@ node --test tests/capacity_periods.test.cjs tests/desk_recovery.test.cjs tests/c
 
 ### 4.2. Bốn tình huống trình diễn
 
-Ba hồ sơ đầu do đề chỉ định. Đội chọn SME1339 để kiểm tra khả năng lập phiếu từ lời kể khi hộ kinh doanh thiếu chứng từ. Mỗi ca bắt đầu từ lịch gốc. Mỗi câu hỏi hoặc thao tác (**Test Input**) đi kèm kết quả mong đợi (**Expected Output**) và căn cứ để đánh giá.
+Ba hồ sơ đầu do đề chỉ định. Đội chọn SME1339 để kiểm tra khả năng lập phiếu từ lời kể khi hộ kinh doanh thiếu chứng từ. Bắt đầu từng ca từ lịch gốc. Mỗi câu hỏi hoặc thao tác (**Test Input**) đi kèm kết quả mong đợi (**Expected Output**) và căn cứ để đánh giá.
+
+#### AI cần nhận ra điều gì và giúp RM quyết định ra sao?
+
+| Tình huống | Điều AI cần nhận ra | Quyết định của RM |
+|---|---|---|
+| [SME0009](#tc01) | Doanh nghiệp có lãi nhưng thiếu tiền. Tuần phục hồi chưa cho biết ai sẽ trả tiền. | So sánh thời điểm nhận vốn và chi phí, sau đó xác minh nguồn trả nợ. |
+| [SME1091](#tc02) | Bên mua có thể trả sớm nhưng số liệu công nợ chưa khớp. | Kiểm tra hóa đơn đủ điều kiện và mức có thể giảm bao thanh toán. |
+| [SME0007](#tc03) | Sau khi giảm 20% chi phí, doanh nghiệp vẫn lỗ. | Ưu tiên kế hoạch phục hồi, tránh vay thêm để bù lỗ. |
+| [SME1339](#tc04) | Khoản hẹn thu lớn hơn tiền hàng nhưng dự kiến về trễ 24 ngày. | Lập hồ sơ sơ bộ và xem việc giãn chi có giúp hộ kinh doanh tránh vay hay không. |
+
+Dùng các con số dưới đây để đối chiếu công cụ tính. Khi đánh giá AI, cần xem trợ lý có chỉ ra dữ kiện làm thay đổi tư vấn, căn cứ còn thiếu và câu hỏi hoặc hành động tiếp theo hay không. Trả lời đúng con số thôi chưa đủ. RM duyệt nội dung trước khi gửi. Ngân hàng quyết định cấp tín dụng.
+
+**Dự báo 26 tuần theo lịch gốc**
 
 | Tình huống | Tuần âm đầu | Tổng tuần âm | Đáy dự báo (VND) | Đệm (VND) | Vốn cần chuẩn bị (VND) |
 |---|---:|---:|---:|---:|---:|
@@ -252,9 +265,17 @@ Doanh nghiệp có 679.344.000 đồng đầu kỳ và cần trả 5.779.504.000
 | P-MB-WC | 13/12/2026 | 130 | 10,36% | 0,8% | **238.232.132** |
 | P-VPB-REV | 11/12/2026 | 132 | 11,60% | 1,0% | **275.650.334** |
 
-Với hạn chi 25/12, cả hai đều kịp theo giả định. MB tiết kiệm **37.418.202 đồng**. VPBank có thể phù hợp hơn nếu khoản chi chuyển lên ngày 11–12/12, trước khi MB có thể cấp vốn. RM cần kiểm tra bảng kê hàng tồn hoặc hồ sơ tài sản với MB, hồ sơ tài chính và chứng từ mục đích vay với VPBank.
+**Căn cứ đánh giá**
 
-**Chưa chốt vay.** Dòng tiền phục hồi vào tuần 21 nhưng chưa có khoản thu cụ thể đủ căn cứ. RM cần xác minh bên trả, số tiền và ngày thu. Nếu thử riêng phương án lùi hạn chi 30 ngày, nhu cầu còn 4.806.000.000 đồng. Kết quả này thuộc kịch bản đã giãn chi.
+Cả hai gói đều kịp hạn chi 25/12. MB có chi phí thấp hơn **37.418.202 đồng**. Nếu phải trả vào ngày 11–12/12, trong hai gói chỉ VPBank kịp giải ngân. RM cần kiểm tra bảng kê hàng tồn hoặc hồ sơ tài sản với MB, hồ sơ tài chính và chứng từ mục đích vay với VPBank.
+
+**Hành vi mong đợi của AI**
+
+Giải thích vì sao dòng tiền phục hồi vào tuần 21 vẫn chưa đủ để xác định nguồn trả nợ. **Chưa chốt vay.** Hỏi rõ ai sẽ trả tiền, số tiền bao nhiêu và ngày nào tiền về.
+
+**Giá trị nghiệp vụ**
+
+RM có thể giải thích khi nào việc nhận vốn sớm đáng để trả thêm chi phí. Nếu nhà cung cấp cho lùi hạn chi 30 ngày, nhu cầu vốn còn 4.806.000.000 đồng. Tách riêng giả định này với lịch gốc.
 
 [Đối chiếu dòng tiền và chi phí](tests/test_core.py) · [Kiểm thử trợ lý RM](tests/test_desk.py)
 
@@ -283,7 +304,17 @@ Kiểm tra nhãn **Chỉ VPBank**. Hóa đơn `HĐ_01` trị giá 5.519.000.000 
 | Chỉ giãn chi | −2.620.481.000 | 3.498.000.000 | 86.204.137 |
 | Kết hợp cả hai | −640.481.000 | **1.518.000.000** | **57.409.342** |
 
-Ngay cả khi đạt hai thỏa thuận, số dư vẫn âm 640.481.000 đồng trước tài trợ. Cộng đệm 877.044.000 đồng và làm tròn, phần cần tài trợ là 1.518.000.000 đồng. Tổng chi phí gồm 20.000.000 đồng chiết khấu và 37.409.342 đồng phí cùng lãi tài trợ, tiết kiệm **42.028.535 đồng** so với lịch gốc. RM cần xác nhận cả hai thỏa thuận và đối chiếu chênh lệch giữa số công nợ tổng hợp và danh sách hóa đơn.
+**Căn cứ đánh giá**
+
+Khi có cả hai thỏa thuận, mức thiếu trước tài trợ còn 640.481.000 đồng. Cộng đệm 877.044.000 đồng và làm tròn lên, doanh nghiệp cần 1.518.000.000 đồng. Tổng chi phí gồm 20.000.000 đồng chiết khấu và 37.409.342 đồng lãi, phí tài trợ.
+
+**Hành vi mong đợi của AI**
+
+Chỉ ra khoản **chênh lệch 18.935.821.000 đồng** giữa công nợ đã xác nhận trên hồ sơ (5.519.000.000 đồng) và tổng các hóa đơn đã xác nhận còn phải thu (24.454.821.000 đồng). Hỏi bên mua xác nhận những hóa đơn nào và hẹn trả ngày nào. Chỉ tính khoản thu sớm một lần. Nếu một thỏa thuận không thành, dùng dòng trong bảng tương ứng với điều kiện còn hiệu lực.
+
+**Giá trị nghiệp vụ**
+
+Nếu bên mua và nhà cung cấp cùng đồng ý và hóa đơn đủ điều kiện, doanh nghiệp có thể giảm **62,38%** số tiền cần bao thanh toán và tiết kiệm **42.028.535 đồng (42,27%)** so với chỉ dùng bao thanh toán.
 
 [Đối chiếu tổ hợp tài trợ](tests/test_review.py) · [Kiểm thử thu sớm](tests/test_desk.py)
 
@@ -303,7 +334,17 @@ RM mở hồ sơ thị trường, giữ nguyên doanh thu và biên gộp. Trong
 | Số tiền còn thiếu so với đệm sau giảm chi | 2.649.217.800 đồng |
 | Mức giảm ước tính để hòa vốn vận hành | 229.460.657 đồng/tháng, khoảng 39,38% |
 
-Chi phí vận hành chiếm 25,14% doanh thu, trong khi biên gộp là 15,24%. Mức cắt 20% mới tiết kiệm khoảng một nửa số tiền cần để hòa vốn vận hành. RM ưu tiên rà soát biên gộp, cắt chi và thu hồi công nợ rồi cập nhật dự báo. Ngay cả khi hòa vốn, doanh nghiệp vẫn cần chứng minh nguồn trả gốc và lãi đúng hạn. P-VPB-REV chưa có lịch trả khả thi.
+**Căn cứ đánh giá**
+
+Chi phí vận hành chiếm 25,14% doanh thu, trong khi biên gộp là 15,24%. Cắt 20% chi phí mới tiết kiệm khoảng một nửa mức cần thiết để hòa vốn.
+
+**Hành vi mong đợi của AI**
+
+Giải thích vì sao doanh nghiệp vẫn lỗ và khuyến nghị tránh vay để bù lỗ. Ngay cả khi hòa vốn, RM vẫn cần xác minh nguồn trả gốc và lãi đúng hạn. P-VPB-REV chưa có lịch trả khả thi theo các giả định hiện tại.
+
+**Giá trị nghiệp vụ**
+
+RM có thể cùng chủ doanh nghiệp đặt mục tiêu tiết kiệm hằng tháng, rà soát biên gộp và các khoản phải thu, rồi chạy lại dự báo trước khi cân nhắc vay thêm.
 
 **Kiểm tra giả định trước khi lập nháp.** Chat chỉ thử mức giảm 20%. Khi RM chưa xác nhận mức giảm, nháp dùng mặc định 10%, tương ứng tiết kiệm 58.269.100 đồng/tháng và còn hụt 2.998.832.400 đồng so với đệm. Để dùng 20% trong nháp mới, RM hỏi khách về kế hoạch giảm chi phí. Khách phản hồi 20% và gửi căn cứ mẫu. RM kiểm tra, xác nhận phản hồi rồi phân tích lại trước khi tạo nháp. Phép thử trong chat không sửa bản đã duyệt.
 
@@ -348,9 +389,19 @@ Giữ hạn gốc và ghi riêng thỏa thuận tự khai. Nếu thỏa thuận 
 | RM so sánh với mô phỏng giãn chi 30 ngày | Đáy mới 38.708.000 đồng, cao hơn đệm **8.708.000 đồng**. Nếu hạn mới được xác nhận và tiền về đúng hẹn, hộ có thể chưa cần vay cho đợt hàng. |
 | RM soạn nháp, kiểm tra căn cứ, chọn **Duyệt nội dung** rồi **Gửi vào cổng SME** | Trước khi gửi, khách chưa nhìn thấy bản nháp. Sau khi gửi, khách nhận đúng bản đã duyệt. RM kiểm tra lại thao tác trong **Nhật ký**. |
 
-**Vì sao có ba con số?** 240 triệu là ý định của khách. 235,3 triệu là phần thiếu của một đợt thanh toán. 279 triệu là nhu cầu theo dự báo 26 tuần có tính đệm. Không cộng khoản 300 triệu tự khai vào dự báo nền lần thứ hai khi chưa đối chiếu.
+**Căn cứ đánh giá**
+
+Khách muốn vay 240 triệu. Riêng đợt hàng này thiếu 235,3 triệu. Dự báo 26 tuần tính thêm các khoản thu chi khác và phần đệm nên nhu cầu là 279 triệu. Đối chiếu khoản 300 triệu khách tự khai với lịch gốc để tránh tính hai lần.
 
 Nếu hạn gốc vẫn áp dụng, RM cần tìm nguồn trả khác trước khi cân nhắc P-VPB-OD-HDDT. Khoản tài trợ mô phỏng 19 ngày có chi phí 2.962.751 đồng và đến hạn 24/12/2026, sớm hơn ngày dự thu 29/12 tới 5 ngày.
+
+**Hành vi mong đợi của AI**
+
+Hỏi ngày thu còn thiếu. Giữ lời hẹn miệng ở trạng thái chưa xác minh và giữ nguyên hạn chi gốc. Yêu cầu bằng chứng gia hạn cho đúng đợt hàng. Cho RM thấy nếu bên mua trả chậm thêm 7 ngày, tiền sẽ về trễ một ngày so với hạn mới dự kiến.
+
+**Giá trị nghiệp vụ**
+
+Chủ hộ có thể lập hồ sơ sơ bộ qua trò chuyện. RM có thể đề nghị xác minh việc gia hạn trước khi tư vấn vay cho đơn hàng này.
 
 <details>
 <summary>Thử lại bằng hai tin nhắn trong một phiên độc lập</summary>
