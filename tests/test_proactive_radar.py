@@ -98,8 +98,10 @@ def test_adjustment_reaches_other_rm_before_review_and_invalidates_approval(logi
     assert act(rm, "decision", action="send").status_code == 409
     assert act(rm, "analysis/restore").status_code == 409
     assert act(observer, "ack").is_success
-    seen = portfolio(rm)[CASE]
+    seen = portfolio(observer)[CASE]
     assert not seen["alert"] and not seen["waiting"] and seen["signal"] == signal
+    # A different RM still has work to read, even if the first RM has acknowledged.
+    assert portfolio(rm)[CASE]["alert"] and portfolio(rm)[CASE]["waiting"]
     assert act(rm, "draft").status_code == 409
     customer = current(owner)
     assert customer["pendingAnalysis"] and not customer.get("sent")

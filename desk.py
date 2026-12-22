@@ -5,7 +5,7 @@ import chat_locale as lang, chat_input
 from decimal import Decimal
 from fastapi import HTTPException
 import agent, analysis_tools, business_context as bc, conversation, dialogue, engine as e
-import inquiry, interview, journey, monitor, store
+import inquiry, interview, journey, monitor, radar_chat, store
 from engine import money, vn, pct
 
 ROOT=Path(__file__).parent
@@ -33,7 +33,7 @@ TOOLS={
 }
 FUNCTIONS=[dict(type='function',name=k,description=v,strict=True,parameters=dict(type='object',properties={},required=[],additionalProperties=False)) for k,v in TOOLS.items()]
 WORDS={agent.norm(w) for w in agent.WORDS}|conversation.VOCAB|set("""
-funding changed verify
+funding changed verify radar alert tested scenario latest prior updated added previously receipt outflow inflow
 ho doi y gio doi cai it ton hon van loi dang bo ra chot nao khong tung tai sai lai doi y nen dung kho chiu sep muon ngan hang khach chiu mat them neu the thi co gi thay doi vi sao so voi luc nay truoc do thay bang chi lay duoc ngay con bao nhieu mot hai ba bon nam sau bay tam chin muoi
 mb vpbank vpb techcombank vcb tcb san pham doi thu nha cung cap no phai tra bao thanh toan the chap tin chap ton kho ban chiu nhap hang
 lai rong loi nhuan gop doanh nghiep van hanh kinh doanh cu moi phan bo chi phi tuan dinh day cham tre dieu kien dua nhap canh bao vay giup
@@ -72,7 +72,7 @@ _OPERATING_CUT=re.compile(
     rf'\b(?:{_CUT} {_RATE} (?:tong )?{_COST}\b|{_CUT} (?:tong )?{_COST} {_RATE}|{_COST} {_CUT} {_RATE})')
 
 def parse(q):
-    z=chat_input.desk(agent.norm(q))
+    z=chat_input.desk(radar_chat.exact_currency(agent.norm(q)))
     w=re.search(r'\b(?:tuan|t)\s*(?:thu |so )?(\d{1,3})\b',z)
     if re.search(r'\b(?:thang|ky han|vay)\s+\d+\s*(?:ngay|tuan)',z) and not re.search(r'cham|tre|hoan|gian|lui',z):z=re.sub(r'\d+\s*(?:ngay|tuan)','',z)
     duration=dialogue._days(re.sub(r'\b26 tuan\b','',z)) if not re.search(r'(?:cham|tre|hoan|gian|lui) (?:them )?26 tuan',z) else 182
@@ -97,7 +97,7 @@ def parse(q):
 def plan(i,st,q,last):
     from free_chat import filtered
     a=parse(q)
-    z=chat_input.desk(agent.norm(q))
+    z=chat_input.desk(radar_chat.exact_currency(agent.norm(q)))
     context=bc.snapshot(i,st)
     data=dict(query=filtered(q),profile=context['public'],previous=last.get('history',[]),industry=context['public']['industry'],
               scope='VPBank' if e.CASES[i]['pham_vi_tu_van']=='chi_vpbank' else 'thị trường',
@@ -108,25 +108,29 @@ def plan(i,st,q,last):
     from free_chat import require
     response=agent.plan(data,True,instructions=lang.instructions(ROUTE),functions=FUNCTIONS,validate=check)
     tool=require(response)['tool']
-    if tool=='continue_topic':tool=last.get('tool','clarify')
+    continuing=tool=='continue_topic'
+    if continuing:tool=last.get('tool','clarify')
     if tool not in TOOLS:tool='clarify'
     # Bind the percentage to its explicit subject before carrying prior arguments
     # or converting a partial collection into its complementary percentage.
     if a['rate'] is not None and _OPERATING_CUT.search(' '.join(z.split())):
         tool='recovery'
+    with store.LOCK:
+        signal=monitor.signal(i,st,context=True)
+    tool,radar=radar_chat.bind(z,tool,a,last,signal,continuing)
     supplied=a.copy()
     prior=last.get('topics',{}).get(tool,{})
-    if tool in ('capacity','early','defer','owner','recovery','forecast') and prior:
+    if not radar and tool in ('capacity','early','defer','owner','recovery','forecast') and prior and not prior.get('radarTo'):
         if not re.search(r'lam lai tu dau|khoi dong lai|xoa gia dinh|bo gia dinh',z):
             last={**last,**prior}
     old=last.get('args',{})
-    if last.get('tool')==tool:
+    if not radar and not last.get('radarTo') and last.get('tool')==tool:
         if tool=='recovery' and a['rate'] is None and not re.search('mac dinh|ban dau',z):a['rate']=old.get('rate')
         if tool=='defer' and not a['days']:a['days']=old.get('days')
         if tool in ('early','owner') and not a['amount']:a['amount']=old.get('amount')
         if tool=='early' and a['rate'] is None:a['rate']=old.get('rate')
         if tool=='forecast' and not a['week'] and not re.search(r'26 tuan|tong quan',z):a['week']=old.get('week')
-    if tool in ('delay','partial') and last.get('tool') in ('delay','partial'):
+    if not radar and not last.get('radarTo') and tool in ('delay','partial') and last.get('tool') in ('delay','partial'):
         if a['rate'] is None and a['days'] is None or re.search(r'\b(?:van|nhu cu|ket hop|dong thoi|them|giu nguyen|thi con|vua)\b',z):
             for k in ('days','rate'):
                 if a[k] is None:a[k]=old.get(k)
@@ -137,30 +141,7 @@ def plan(i,st,q,last):
         if v is not None and supplied[k] is None:
             carry.append({'week':lambda:'Tuần '+str(v),'days':lambda:str(v)+' ngày',
                           'amount':lambda:money(v*1_000_000),'rate':lambda:pct(v/100)}[k]())
-    return dict(tool=tool,args=a,carry=carry,prior=last,route=response['mode'],query=data['query'],history=data['previous'],scope=data['scope'],industry=data['industry'])
-
-def radar_evidence(f,st,value):
-    """Use only the current case revision. No free-form alert text or customer IDs."""
-    signal=monitor.signal(f['id'],st)
-    if not signal or signal['kind']=='baseline' or signal['need']!=f['need']:return
-    en=lang.english()
-    source='Cash radar · current case revision' if en else 'Radar vốn · phiên bản hồ sơ hiện tại'
-    if signal['entryKind'] in ('income','expense'):
-        income=signal['entryKind']=='income'
-        label=('Inflow' if income else 'Outflow') if en else ('Khoản thu' if income else 'Khoản chi')
-        if signal['kind']=='undo':
-            label=('Reversed entry · ' if en else 'Hoàn tác · ')+label
-        week=('week ' if en else 'tuần ')+str(signal['week'])
-        event=label+' · '+week+' · '+lang.evidence(money(signal['amount']))
-    else:
-        event='Reference data changed' if en else 'Dữ liệu tham chiếu đã thay đổi'
-    value('radar_event','Last change' if en else 'Thay đổi gần nhất',event,source)
-    if signal['previousNeed'] is None:return
-    value('radar_previous','Previous funding need' if en else 'Nhu cầu vốn trước thay đổi',
-          money(signal['previousNeed']),source)
-    delta=signal['delta']
-    signed=('+' if delta>0 else '')+money(delta)
-    value('radar_delta','Change in funding need' if en else 'Chênh lệch nhu cầu vốn',signed,source)
+    return dict(tool=tool,args=a,carry=carry,prior=last,route=response['mode'],query=data['query'],history=data['previous'],scope=data['scope'],industry=data['industry'],**radar)
 
 def cards_for(f,run,st,plan,last):
     """Build typed, client-rendered blocks and an allowlist for the writer."""
@@ -179,8 +160,11 @@ def cards_for(f,run,st,plan,last):
     amt('deficit','Thiếu thực tế lớn nhất',f['deficit'],'Phần âm của số dư cuối tuần thấp nhất, chưa tính đệm')
     amt('buffer','Đệm an toàn',f['buffer'],'Lớn hơn giữa 30 triệu và 14/30 chi phí vận hành tháng, làm tròn nghìn')
     amt('need','Vốn cần chuẩn bị',f['need'],'Đệm trừ số dư thấp nhất, tối thiểu bằng 0, làm tròn lên triệu. Chưa phải mức vay.')
-    if st.get('alert') and tool in ('forecast','assess','risk'):
-        radar_evidence(f,st,value)
+    signal=monitor.signal(i,st,context=True)
+    if signal and signal['kind']!='baseline' and signal['need']==f['need']:
+        radar_chat.evidence(signal,value)
+    elif plan.get('radarTo') or plan.get('reviewOnly'):
+        raise HTTPException(409,'Hồ sơ đã thay đổi. Hãy tải lại trước khi tiếp tục.')
     value('first','Bắt đầu âm','tuần '+str(f['first']) if f['first'] else 'không âm')
     value('duration','Tổng thời gian âm',str(f['negative'])+' tuần')
     value('back','Dương trở lại hoặc về 0','tuần '+str(f['back']) if f['back'] else ('chưa phục hồi trong kỳ' if f['first'] else 'không có tuần âm'))
@@ -330,7 +314,9 @@ def cards_for(f,run,st,plan,last):
                 for k,v in details.items():value(k,'Đối chiếu thu sớm',v,'Cùng hóa đơn, cùng biểu phí')
                 blocks=['early','receivables','repay']
             else:
-                if tool=='defer':
+                if plan.get('radarTo'):
+                    sim=radar_chat.simulate(f,signal,plan['radarTo'])
+                elif tool=='defer':
                     if not a['days'] or a['days']>90:raise ValueError('Hãy nhập thời gian xin lùi hạn chi từ 1 đến 90 ngày.')
                     sim=e.scenario(i,'extend',a['days'],facts=f)
                 elif tool=='owner':
@@ -353,6 +339,9 @@ def cards_for(f,run,st,plan,last):
                 amt('newneed','Nhu cầu sau mô phỏng',sim['need'],body)
                 amt('newdeficit','Thiếu thực sau mô phỏng',sim['deficit'],body)
                 value('newduration','Tổng số tuần âm sau thử',str(sim['negative'])+' tuần',body)
+                if plan.get('radarTo'):
+                    value('newfirst',radar_chat.wording('Tuần âm đầu sau thử','First negative week after simulation'),
+                          radar_chat.week(sim['first']),body)
                 if last.get('validTrial') and last.get('trialNeed') is not None:
                     amt('lastneed','Nhu cầu ở phép thử trước',last['trialNeed'],'Kết quả mô phỏng trước của cùng phiên')
                     extra['lastneed']=last['trialNeed']
@@ -393,14 +382,30 @@ def check_recovery_claim(line,facts):
 
 def check_radar_claim(text,facts):
     """A funding delta is signed, applies to one revision and is never an offer."""
-    for clause in re.split(r'[.!?;\n]',agent.norm(text)):
-        if not re.search(r'\[(?:radar_\w+|need)\]',clause):continue
+    figure=r'\[(?:radar_\w+|need|newneed|deficit|buffer|newdeficit)\]'
+    before=r'(?:truoc (?:day|do|khi (?:cap nhat|thay doi))|ban dau|muc cu|nhu cau (?:von )?cu|previous(?:ly)?|prior|original(?:ly)?|before (?:the )?(?:update|change))'
+    now=r'(?:hien (?:nay|tai)|bay gio|sau (?:khi )?(?:cap nhat|thay doi)|now|current(?:ly)?|updated|after (?:the )?(?:change|update))'
+    for clause in re.split(r'[.!?;\n]',' '.join(agent.norm(text).split())):
+        if not re.search(figure,clause):continue
         if re.search(r'\b(?:borrow(?:ing)?|lend(?:ing)?|loan(?: amount)?|credit limit|approved for|vay|han muc|duyet)\b'
-                     r'[^,.[\]]{0,42}\[(?:radar_\w+|need)\]',clause):
+                     r'[^,.[\]]{0,42}'+figure,clause):
             raise ValueError('unverified')
+        # Also guard the opposite word order, e.g. "[radar_delta] is how
+        # much you should borrow". A local negation is an important caveat.
+        for ref in re.finditer(figure,clause):
+            tail=re.split(r'[,\[]|\b(?:but|nhung)\b',clause[ref.end():],1)[0][:70]
+            if (re.search(r'\b(?:vay|han muc|duyet|borrow\w*|approved|loan|credit limit)\b',tail)
+                    and not re.search(r"\b(?:khong|chua|not|never|no|without|isn.t|shouldn.t|cannot)\b",tail)):
+                raise ValueError('unverified')
+        for marker,wrong in ((before,'need'),(now,'radar_previous')):
+            match=re.search(r'\b'+marker+r'\b([^,\[\]]{0,36})\['+wrong+r'\]',clause)
+            if match and not (wrong=='radar_previous' and re.search(r'\b(?:from|tu)\b',match[1])):
+                raise ValueError('wrong direction')
+            if re.search(r'\['+wrong+r'\]\s+(?:la|is|was)\s+(?:the )?(?:nhu cau (?:von )?|muc )?'+marker+r'\b',clause):
+                raise ValueError('wrong direction')
         if re.search(r'\b(?:from|tu)\s+\[need\].*?\b(?:to|den|len|xuong|con)\s+\[radar_previous\]',clause):
             raise ValueError('wrong direction')
-        if '[radar_delta]' not in clause and '[radar_previous]' not in clause:continue
+        if 'radar_delta' not in facts or '[radar_delta]' not in clause and '[radar_previous]' not in clause:continue
         sign=facts['radar_delta']['value'][:1]
         rise=r'\b(?:tang|increas\w*|rose|risen|grew|higher|went up|up (?:by|to))\b'
         fall=r'\b(?:giam|decreas\w*|fell|fallen|drop\w*|declin\w*|lower|went down|down (?:by|to))\b'
@@ -456,6 +461,8 @@ def validate_answer(o,p):
     cited=set(lead_refs).union(*(row['refs'] for row in items))
     if recovery and cited.isdisjoint(RECOVERY_KEYS):
         raise ValueError('missing scenario')
+    if p.get('radarResult') and p['radarResult'] not in lead_refs:
+        raise ValueError('wrong trial')
     return dict(lead=lead,reasoning=items,ask=ask,leadRefs=lead_refs)
 
 def private_details(i,st,p):
@@ -473,6 +480,12 @@ def private_details(i,st,p):
     if tool=='evidence':
         docs=store.documents(i,st)
         facts={'doc'+str(k):dict(label='Hồ sơ cần đối chiếu',value=x['name']+' · '+x['state'],source='Danh mục chứng từ') for k,x in enumerate(docs)}
+        signal=monitor.signal(i,st,context=True)
+        if signal and signal['kind']!='baseline':
+            def add(k,label,v,source):facts[k]=dict(label=label,value=v,source=source)
+            radar_chat.evidence(signal,add)
+            add('need',radar_chat.wording('Nhu cầu vốn gồm đệm','Funding need including buffer'),
+                money(signal['need']),radar_chat.wording('Sàng lọc 26 tuần','26-week screening'))
         return dict(title='Kiểm tra chứng từ trước khi tư vấn.',body='Đối chiếu ngày hiệu lực và phạm vi của từng tài liệu với kỳ cần tài trợ.',blocks=['files'],facts=facts,extra={},ask='')
     if tool=='interview':
         iv=st.get('intake') or {}
@@ -492,13 +505,15 @@ _WRITE_ERRORS={
     'unknown reference':'reference','grounding':'reference','no explanation':'reference',
     'literal number':'number','unverified amount':'number','missing scenario':'scenario',
     'cut conflict':'scenario','loss':'loss','unsupported claim':'claim','unverified':'claim','claim':'claim',
-    'outside':'scope','private':'private','length':'length','wrong direction':'direction',
+    'outside':'scope','private':'private','length':'length','wrong direction':'direction','wrong trial':'trial',
 }
 _REPAIR_HINTS={
     'reference':'Chỉ dùng các khóa hiện có. Trong refs ghi tên khóa trần, trong câu đặt khóa trong ngoặc vuông.',
     'number':'Bỏ mọi con số tự viết, kể cả phần trăm và số tuần. Chỉ dùng khóa trong ngoặc vuông.',
     'scenario':'Bám đúng phép thử [reduction], so [saving] với [target] theo [cutresult].',
     'loss':'Không đề xuất đi vay để bù lỗ. Hãy giải thích rủi ro từ dòng tiền và nguồn trả.',
+    'direction':'Phân biệt chính xác trước thay đổi [radar_previous], hiện tại [need] và mức thay đổi có dấu [radar_delta].',
+    'trial':'Dùng đúng khóa kết quả radarResult trong lead. Tách kết quả thử khỏi số trước và sau cập nhật.',
 }
 
 def write(p,result,f,*,repair=False):
@@ -511,6 +526,12 @@ def write(p,result,f,*,repair=False):
         keys=[*RECOVERY_KEYS,'expense','margin','ratio','loss','buffer','duration','source',
               'receivable','existing','deficit','need',*result['extra'].get('checksRun',[])]
         facts={k:facts[k] for k in keys if k in facts}
+    if p.get('radarTo') or p.get('reviewOnly'):
+        # Exclude unrelated optimised payment dates, debt, and counterchecks.
+        keys='need deficit buffer first duration bottom radar_event radar_previous radar_delta radar_previous_first'.split()
+        keys+=('assumption newneed newfirst newduration newdeficit lastneed' if p.get('radarTo') else
+               'radar_trial radar_trial_need radar_trial_first radar_trial_duration radar_question').split()
+        facts={k:facts[k] for k in keys if k in facts}
     data=dict(query=p['query'],previous=p['history'],industry=p['industry'],scope=p['scope'],tool=p['tool'],
               decision=result.get('decision','') if p['tool']=='clarify' else result.get('decision',result['title']),loss=bool(f and f['loss']),facts=facts,
               caution=result['extra'].get('caution',''))
@@ -520,6 +541,14 @@ def write(p,result,f,*,repair=False):
     instruction=WRITE
     if 'radar_event' in facts:
         instruction+='\nRadar: [radar_event] là thay đổi đầu vào, [need] là nhu cầu hiện tại gồm đệm. Nếu được hỏi về biến động, nêu [radar_previous] và [radar_delta] có dấu khi có căn cứ. Không suy diễn số cũ khi thiếu. Không cộng lại khoản đã ghi, không coi nhu cầu là khoản vay. Gợi ý điều RM cần xác minh trước.'
+        instruction+='\nNếu có [radar_previous_first], so với [first] để phân biệt âm sớm hơn và thiếu sâu hơn. Đổi dự báo không xác nhận giao dịch thật, thay đổi tài khoản và điều khoản sản phẩm phải đối chiếu riêng. Phân biệt phép thử của Radar với kiểm tra độc lập. Chỉ nêu giả định Radar khi có [radar_trial].'
+        instruction+='\n[radar_event], [assumption] và [radar_trial] đã gồm nhãn và chi tiết. Đặt riêng từng khóa như một câu, không lặp ý hay thêm lời dẫn trước khóa. Sau đó giải thích tác động.'
+        if p.get('radarTo'):
+            data['radarResult']='newneed'
+            instruction+='\nĐã dời riêng khoản được hỏi. Nêu [assumption] và [newneed] trong lead. So với [need] khi hữu ích. Không dời khoản khác. [newfirst] là tuần âm đầu sau khi dời.'
+        if p.get('reviewOnly'):
+            data['radarResult']='radar_trial_need'
+            instruction+='\nRM hỏi phép thử đã có. Nêu [radar_trial] và [radar_trial_need] trong lead. So [radar_trial_first] với [first], không nhầm với biến động gốc. [radar_question] chỉ là gợi ý cho RM xác minh.'
     if p['tool']=='capacity':
         instruction+='\nĐánh giá dòng tiền theo ngày và lịch trả, không xếp hạng người vay. Hãy nêu vướng mắc quan trọng nhất, phân biệt đầu tuần và ngay ngày chi. Chỉ dùng số trong [key]. Dữ liệu sổ phải thu chưa chắc đã về, không cộng vào dự báo lần nữa. Nếu chưa có lịch nợ cũ, không suy diễn khả năng chi trả.'
         data['gaps']=result['extra']['capacity']['warnings'][:4]
@@ -677,12 +706,13 @@ def stream(u,b,setup,state):
         history=(p['history']+[dict(query=p['query'],tool=tool,cited=refs,reply=safe_query(result.get('lead','')))])[-5:]
         extra=result['extra']
         ctx=dict(id=i,history=history,tool=tool,args=p['args'],validTrial=bool(extra.get('trial') or extra.get('grid')),trialNeed=(extra.get('trial') or {}).get('need'))
+        if p.get('radarTo'):ctx['radarTo']=p['radarTo']
         topics=last.get('topics',{})
         if tool=='capacity':
             ctx['terms']=extra['capacity']['terms']
             topics[tool]=dict(tool=tool,terms=ctx['terms'],args=p['args'])
         if tool in ('early','defer','owner','recovery','forecast'):
-            topics[tool]={k:ctx[k] for k in ('tool','args','validTrial','trialNeed')}
+            topics[tool]={k:ctx[k] for k in ('tool','args','validTrial','trialNeed','radarTo') if k in ctx}
         ctx['topics']={k:v for k,v in topics.items() if k in {item['tool'] for item in history}}
         audit='API '+','.join(map(str,calls))+(' · guard '+','.join(issues) if issues else '')
         info=' · '.join([tool,p['route'],answer['mode'],audit,store.digest(lang.instructions(ROUTE)+lang.instructions(WRITE))[:12],','.join(job.path)])
@@ -690,7 +720,7 @@ def stream(u,b,setup,state):
             current,_=check(u,b,nonce)
             with store.connect() as db:
                 if fresh and answer['mode']=='GPT':
-                    journey.record(i,current,run,'Phân tích trong hội thoại RM')
+                    journey.record(i,current,run,'Phân tích trong hội thoại RM',actor=u)
                     store.write_state(db,u,i,current,'Phân tích từ chat RM',journey.audit_info(run))
                     journey.reveal(u,i,current)
                 db.execute('UPDATE sessions SET context=? WHERE token=?',(store.dump({'desk':ctx}),u['token']))

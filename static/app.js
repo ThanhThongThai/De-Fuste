@@ -56,17 +56,44 @@ async function connection(){
  // Availability affects optional reports only. Chat never falls back to a script.
  S.live=canUseGPT(me.usage)
 }
+// Unsent RM text stays in this signed-in page only. A generated suggestion is
+// disposable on revision change, but a manually edited question is the RM's.
+function rememberQuestion(field=$('#question')){
+ const c=S.c
+ if(S.page!=='chat'||isCustomer()||!c?.consent||!field||field.disabled)return
+ S.rmDrafts??=new Map()
+ if(!field.value)return S.rmDrafts.delete(c.id)
+ S.rmDrafts.set(c.id,{text:field.value,generated:field.value===field.radarDraft,rev:c.rev,grant:c.grantedAt})
+}
+function restoreQuestion(c){
+ const d=S.rmDrafts?.get(c.id)
+ if(!d||isCustomer())return
+ if(!c.consent||c.unlinked||c.intake?.locked||d.grant!==c.grantedAt||(d.generated&&d.rev!==c.rev)){
+   S.rmDrafts.delete(c.id);return
+ }
+ const field=S.page==='chat'&&$('#question')
+ if(field&&!field.value){field.value=d.text;if(d.generated)field.radarDraft=d.text}
+}
 async function refresh(initial=false){
+ const session=S,prior=S.c,group=S.group
  await connection()
+ if(S!==session||S.c!==prior||S.group!==group)return
  const c=await api('current')
- if(c.id!==S.c?.id||c.rev!==S.c?.rev){S.labError=null;S.journey=null;S.turns=[];S.sim=null;S.scenario='base'}
+ const next=!isCustomer()?await api(groupPath('portfolio')):[]
+ if(S!==session||S.c!==prior||S.group!==group)return
+ const field=$('#question'),focused=field&&document.activeElement===field
+ if(!initial)rememberQuestion(field)
+ if(c.id!==prior?.id||c.rev!==prior?.rev||c.consent!==prior?.consent||c.grantedAt!==prior?.grantedAt){
+   S.labError=null;S.journey=null;S.turns=[];S.sim=null;S.scenario='base'
+ }
  S.c=c
- if(!isCustomer())cases=await api(groupPath('portfolio'))
+ cases=next
  if(initial){
    S.page=isCustomer()?(c.intake&&c.intake.status!=='reviewed'?'intake':'detail'):'home'
 
  }
  render()
+ if(focused&&S.page==='chat')$('#question')?.focus({preventScroll:true})
 }
 function render(){
  const c=S.c
@@ -84,6 +111,7 @@ function render(){
  else if(!c.consent)html=`<div class="card pad locked">${ic('LockKeyhole',32)}<h2>Đã dừng phân tích</h2><p>${c.id} · Cần sự đồng ý của doanh nghiệp.</p>${btn('security','Quyền dữ liệu','ShieldCheck','btn primary')}</div>`
  else html=({intake:interviewPage,lab:labPage,detail:isCustomer()?clientDetail:detail,plans,docs,ai:rmReport,chat,exchange:exchangeView})[S.page](c)
  $('#app').innerHTML=isCustomer()?portal(c,html):shell(c,html)
+ restoreQuestion(c)
  document.title=names[S.page]+' · De Fuste'
  document.body.classList.toggle('chatPage',S.page==='chat'&&c.consent)
  document.body.classList.toggle('deskPage',S.page==='chat'&&!isCustomer()&&c.consent)
@@ -174,7 +202,7 @@ function calculate(){
 async function ask(q){
  q=q.trim()
  if(!q||loading||!S.c.consent)return
- if(!isCustomer())return deskSend(q)
+ if(!isCustomer())return deskSend(q).finally(()=>checkState())
  chatRemoveError()
  const id=++epoch,context=S.c.id
  loading=true
@@ -286,7 +314,20 @@ async function act(el){
    try{await mutate('adjust',entry);await go('lab');toast('Đã lưu. Bắt đầu suy luận để tính lại.')}finally{loading=false}
    return
  }
- case 'ack':await mutate('ack',{});return toast('Đã xem. Hồ sơ vẫn ở mục Cần rà soát trên Radar.')
+ case 'ack':{
+   loading=true
+   try{
+     const updated=await post('ack')
+     const next=await api(groupPath('portfolio'))
+     if(S.c!==c||updated.id!==c.id)return
+     if(updated.rev!==c.rev||!updated.consent)return await refresh()
+     cases=next
+     syncSignalRead(c,updated)
+     syncInbox()
+     toast(radarStage(c)==='saved'?'Đã đánh dấu đã xem.':'Đã xem. Hồ sơ vẫn ở mục Cần rà soát trên Radar.')
+   }finally{loading=false}
+   return
+ }
  case 'draftMix':return draftPanel(await mutate('draft',{mix:true}))
  case 'explainMix':
    await go('chat')
@@ -334,6 +375,7 @@ document.addEventListener('click',e=>{
 })
 document.addEventListener('input',e=>{
  const el=e.target
+ if(el.id==='question'&&!isCustomer()){el.radarDraft=null;rememberQuestion(el)}
  if(el.id==='search'){S.q=el.value;S.pg=1;updateTable()}
  if(el.id==='pickSearch')$('#picks').innerHTML=picks(el.value)
  if(el.id==='signalSearch')signalList(1)
@@ -363,52 +405,114 @@ document.addEventListener('pointermove',ev=>{
  t.style.left=Math.max(0,Math.min(rect.width-t.offsetWidth,x>rect.width/2?x-t.offsetWidth-8:x+8))+'px';line.style.left=x+'px'
 })
 document.addEventListener('pointerout',e=>{let el=e.target.closest('.chartregion');if(el&&!el.contains(e.relatedTarget))el.querySelectorAll('.tipline,.tip').forEach(t=>t.hidden=true)})
+// Keep the notification count independent of the review queue. The queue also
+// includes interviews, customer replies, documents and approval tasks.
+function syncInbox(){
+ const waiting=cases.filter(c=>c.waiting).length
+ const nav=$('.sidebar .nav[data-a="queue"]'),badge=nav?.querySelector('.badge')
+ if(badge&&!waiting)badge.remove()
+ else if(badge)badge.textContent=waiting
+ else if(nav&&waiting)nav.insertAdjacentHTML('beforeend',`<span class="badge">${waiting}</span>`)
+ const inbox=$('.sgInbox'),count=cases.filter(c=>c.alert).length
+ if(inbox){
+   if(!count&&document.activeElement===inbox)$('[data-a="refresh"]')?.focus({preventScroll:true})
+   inbox.hidden=!count
+   inbox.querySelector('b').textContent=nfm(count)
+ }
+}
+function syncSignalRead(view,current){
+ const wasUnread=view.alert&&!view.alert.seen
+ const unread=current.alert&&!current.alert.seen
+ const completed=chatSignal(view)?.autoReview?.status==='pending'&&chatSignal(current)?.autoReview?.status!=='pending'
+ if(!!wasUnread===!!unread&&!completed)return
+ // Read markers are per RM. Do not replace a loan scenario, transcript or
+ // in-progress form just because this RM marked it seen in another tab.
+ Object.assign(view,{signal:current.signal,alert:current.alert,radarContext:current.radarContext})
+ if(completed&&current.signal)updateReview(current)
+ if(wasUnread&&!unread){
+   const button=$('[data-a="ack"]')
+   const panel=button?.closest('.sgPanel')
+   if(button&&button===document.activeElement)($('#question')||$('.sgBasis summary'))?.focus({preventScroll:true})
+   button?.remove()
+   panel?.classList.remove('sgChanged')
+   if(panel&&radarStage(view)==='review')panel.querySelector('.sgHead').insertAdjacentHTML('beforeend','<span class="sgSeen">Đã xem · Chờ phân tích</span>')
+ }
+}
+function notifySignals(previous){
+ const old=new Map(previous.map(c=>[c.id,c]))
+ const changes=cases.filter(c=>{
+   const prev=old.get(c.id)
+   return c.alert&&(!prev?.alert||c.signal?.when!==prev.signal?.when||c.signal?.need!==prev.signal?.need||
+     c.signal&&prev.signal&&signalEvent(c.signal)!==signalEvent(prev.signal))
+ })
+ if(changes.length)toast('Cảnh báo dòng tiền · '+(changes.length===1?changes[0].id:nfm(changes.length)))
+}
+function syncPortfolioView(){
+ // Only portfolio pages need a new table. Preserve search focus and cursor.
+ if(casePage())syncInbox()
+ else{
+   const field=$('#search'),focused=field&&field===document.activeElement
+   const action=document.activeElement?.closest?.('#app [data-a]')?.dataset.a
+   render()
+   if(focused){
+     const search=$('#search')
+     search?.focus({preventScroll:true})
+     search?.setSelectionRange?.(field.selectionStart,field.selectionEnd)
+   }else if(action)$$('#app [data-a]').find(el=>el.dataset.a===action)?.focus({preventScroll:true})
+ }
+ const search=$('#signalSearch')
+ if(search){
+   const focused=document.activeElement?.closest?.('#signalMatches button,#signalPages button')?.dataset.a
+   signalList(Number(search.dataset.page)||1)
+   if(focused)($$('#signalMatches button,#signalPages button').find(el=>el.dataset.a===focused)||search).focus({preventScroll:true})
+ }
+ if($('#pickSearch'))$('#picks').innerHTML=picks($('#pickSearch').value)
+}
+let checking=false
 async function checkState(){
- if(!S.c||document.hidden||loading)return
+ if(!S.c||document.hidden||loading||checking)return
+ checking=true
  try{
-  const view=S.c,oldGroup=S.group
+  const view=S.c,oldGroup=S.group,previous=cases
+  const stale=()=>view!==S.c||loading||S.group!==oldGroup||cases!==previous
   const c=await api('current')
-  if(view!==S.c||loading)return
-  if(c.id!==S.c?.id||c.rev!==S.c.rev||c.consent!==S.c.consent||!!c.pendingAnalysis!==!!S.c.pendingAnalysis){
+  if(stale())return
+  if(c.id!==view.id||c.rev!==view.rev||c.grantedAt!==view.grantedAt||c.consent!==view.consent||!!c.pendingAnalysis!==!!view.pendingAnalysis){
       const iv=S.page==='intake',field=iv?'#ivInput':'#question',typed=$(field)?.value,focused=document.activeElement===$(field)
-      const same=view.id===c.id&&view.consent&&c.consent
+      const same=view.id===c.id&&view.consent&&c.consent&&view.grantedAt===c.grantedAt
       const opened=[...document.querySelectorAll('[data-keep][open]')].map(n=>n.dataset.keep)
       closePanel();await refresh()
-      if(same&&S.c.id===view.id&&(iv||S.page==='chat')){
-        if(typed&&$(field)){$(field).value=typed;if(focused)$(field).focus({preventScroll:true})}
+      if(same&&S.c?.id===view.id&&S.c.consent&&S.c.grantedAt===view.grantedAt&&(iv||S.page==='chat')){
+        if((iv||isCustomer())&&typed&&$(field)){$(field).value=typed;if(focused)$(field).focus({preventScroll:true})}
         document.querySelectorAll('[data-keep]').forEach(n=>{if(opened.includes(n.dataset.keep))n.open=true})
       }else toast('Hồ sơ đã được cập nhật.')
+      if(S.c&&!isCustomer())notifySignals(previous)
       return
     }
-  if(!isCustomer()&&view.signal?.autoReview?.status==='pending'&&c.signal?.autoReview?.status!=='pending'){
-    view.signal=c.signal
-    if(c.signal)updateReview(c)
+  if(isCustomer())return
+  syncSignalRead(view,c)
+  const updates=await api(groupPath('updates')+'&notify=true')
+  if(stale())return
+  const versions=updates.versions||updates,unread=updates.unread&&new Set(updates.unread)
+  const changed=cases.length!==Object.keys(versions).length||
+    cases.some(x=>x.rev!==versions[x.id]||unread&&!!x.alert!==unread.has(x.id))
+  // Pending AI results can complete without a financial version change.
+  const pending=!casePage()&&cases.some(x=>x.signal?.autoReview?.status==='pending')
+  if(!changed&&!pending)return
+  const refreshed=await api(groupPath('portfolio'))
+  if(stale())return
+  cases=refreshed
+  if(changed||refreshed.length!==previous.length||refreshed.some((x,j)=>x.id!==previous[j].id||x.rev!==previous[j].rev||x.alert!==previous[j].alert)){
+    syncPortfolioView()
+    notifySignals(previous)
+  }else{
+    for(const [j,item] of refreshed.entries())
+      if(previous[j].signal?.autoReview?.status==='pending'&&item.signal&&item.signal.autoReview?.status!=='pending')updateReview(item)
   }
-  if(!isCustomer()&&['home','list','queue'].includes(S.page)){
-    const versions=await api(groupPath('updates'))
-    if(view!==S.c||loading||S.group!==oldGroup)return
-    if(cases.length!==Object.keys(versions).length||cases.some(x=>x.rev!==versions[x.id])){
-      const refreshed=await api(groupPath('portfolio'))
-      if(view!==S.c||loading||S.group!==oldGroup)return
-      cases=refreshed;render()
-      if($('#signalSearch'))signalList(1)
-      toast('Danh mục đã được cập nhật.')
-    }else if(cases.some(x=>x.signal?.autoReview?.status==='pending')){
-      const refreshed=await api(groupPath('portfolio'))
-      if(view!==S.c||loading||S.group!==oldGroup)return
-      const pending=new Map(cases.filter(x=>x.signal?.autoReview?.status==='pending').map(x=>[x.id,x]))
-      for(const item of refreshed){
-        const old=pending.get(item.id)
-        if(old&&old.rev===item.rev&&item.signal&&item.signal.autoReview?.status!=='pending'){
-          old.signal=item.signal
-          updateReview(old)
-        }
-      }
-    }
-  }
- }catch(e){if(S.c)toast(e.message)}
+ }catch(e){if(S.c)toast(e.message)}finally{checking=false}
 }
 setInterval(checkState,6000)
 setInterval(()=>{if(S.page==='intake'&&!loading)checkState()},1800)
 window.addEventListener('focus',checkState)
+document.addEventListener('visibilitychange',checkState)
 refresh(true).catch(()=>clearUI())

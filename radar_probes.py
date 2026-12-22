@@ -81,26 +81,48 @@ def choose(f,change,payload):
     return agent.plan(payload,True,instructions=PLAN,functions=functions,validate=validate)
 
 
-def calculate(f,change,tool):
-    """Apply exactly one change to copies. No additional cash or credit is created."""
-    if tool not in available(f,change):raise ValueError('not available')
+def shiftable(change):
+    """Only the identified increment can move. Reversals and reductions cannot."""
+    kind=change.get('kind')
+    week,amount=change.get('week'),change.get('amount')
+    if kind=='source':
+        item=change.get('sourceChange') or {}
+        kind,week,amount=item.get('kind'),item.get('week'),item.get('delta')
+    if (kind in ('expense','income') and type(week) is int and 1<=week<26
+            and type(amount) is int and amount>0):
+        return kind,week,amount
+    return None
+
+
+def calculate(f,change,tool,*,to_week=None,full=False):
+    """Recompute on local copies. Only an explicit RM request can set a target week."""
+    if to_week is not None:
+        if tool!='shift_entry' or type(to_week) is not int:
+            raise ValueError('invalid target')
+    elif tool not in available(f,change):
+        raise ValueError('not available')
     inflow,outflow,buffer=f['flow'].copy(),f['expense'].copy(),f['buffer']
     check=dict(tool=tool)
     if tool=='without_buffer':
         buffer=0
     else:
         if tool=='shift_entry':
-            week,amount=change['week'],change['amount']
-            series=outflow if change['kind']=='expense' else inflow
+            item=shiftable(change)
+            if item is None:raise ValueError('unmatched entry')
+            kind,week,amount=item
+            series=outflow if kind=='expense' else inflow
         else:
             week=receipt_week(f)
             series=inflow
             amount=series[week-1]
+        target=week+2 if to_week is None else to_week
+        if not week<target<=26:raise ValueError('outside forecast')
         if not 0<amount<=series[week-1]:raise ValueError('unmatched amount')
         series[week-1]-=amount
-        series[week+1]+=amount
-        check.update(fromWeek=week,toWeek=week+2,amount=amount)
+        series[target-1]+=amount
+        check.update(fromWeek=week,toWeek=target,amount=amount)
     trial=engine.forecast(f['open'],inflow,outflow,buffer)
+    if full:return {**check,**trial}
     return dict(**check,need=trial['need'],first=trial['first'],negative=trial['negative'])
 
 

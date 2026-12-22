@@ -2,7 +2,7 @@
 function alertStrip(c){
  if(isCustomer()||!c.consent||c.intake?.locked||c.unlinked)return ''
  const a=c.alert
- if(c.pendingAnalysis&&radarStage(c)==='review')return signalPanel(c)
+ if((a&&!a.seen&&c.signal)||(c.pendingAnalysis&&radarStage(c)==='review'))return signalPanel(c)
  if(c.pendingAnalysis&&radarStage(c)==='watch')
    return `<div class="sgWatch">${ic('Radar',18)}<b>Theo dõi</b> Sàng lọc 26 tuần cho thấy số dư đủ đệm.</div>`
  if(!a||a.seen)return ''

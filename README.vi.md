@@ -167,9 +167,11 @@ Dự báo bắt đầu từ tiền khả dụng. Tuần 1 kéo dài từ 03 đ�
 | Cần rà soát | Mở tín hiệu và kiểm tra khoản thu chi. Nhóm **Có biến động** gồm cả thay đổi đã xem. Các hồ sơ còn lại được chia theo tuần âm đầu hoặc chỉ hụt đệm. |
 | Đã phân tích | Mở kết quả còn hiệu lực, kể cả nhu cầu bằng 0. RM kiểm tra căn cứ trước khi duyệt và gửi nội dung tư vấn. |
 
-Radar ưu tiên cập nhật chưa xem, sau đó đến tuần âm sớm hơn và nhu cầu lớn hơn. **Đánh dấu đã xem** tắt thông báo trong **Chờ xem xét**. Hồ sơ vẫn nằm trong **Cần rà soát** cho đến khi có phân tích mới. Các việc khác trong hàng chờ được giữ độc lập. Bộ lọc **Chưa phân tích** trong danh mục bao gồm các hồ sơ đã sàng lọc nhưng chưa có phân tích còn hiệu lực. [Thử thay đổi số liệu của SME1091](#radar-check).
+Radar ưu tiên cập nhật chưa xem, sau đó đến tuần âm sớm hơn và nhu cầu lớn hơn. RM có thể mở thông báo ngay khi đang chat về doanh nghiệp khác. **Đánh dấu đã xem** chỉ tắt thông báo của tài khoản đang dùng. Hồ sơ vẫn nằm trong **Cần rà soát** cho đến khi có phân tích mới. Biến động tiếp theo thay thế cảnh báo trước. Bộ lọc **Chưa phân tích** trong danh mục bao gồm các hồ sơ đã sàng lọc nhưng chưa có phân tích còn hiệu lực. [Thử thay đổi số liệu của SME1091](#radar-check).
 
-Khi dữ liệu đổi, ước tính được tính lại và so với mốc trước nếu có. Kết quả cũ bị loại khỏi tổng và cần phân tích lại trước khi tư vấn. Trạng thái **Đã phân tích** không chứng nhận đủ điều kiện vay. Bản thử theo dõi dữ liệu nguồn cục bộ và các khoản nhập trong ứng dụng. Việc kết nối sự kiện ngân hàng, phân công người xử lý và theo dõi hạn phản hồi thuộc phạm vi triển khai tiếp theo.
+Khi dữ liệu đổi, Radar tính lại ước tính và loại kết quả cũ khỏi tổng. RM cần phân tích lại trước khi tư vấn. Trạng thái **Đã phân tích** không chứng nhận đủ điều kiện vay. Khi giao dịch hoặc tài khoản trong tệp nguồn thay đổi, Radar nhắc RM đối chiếu. Dự báo chỉ dùng tiền khả dụng trong hồ sơ, chi phí vận hành, dự báo tuần và điều chỉnh đã lưu để tránh cộng trùng giao dịch. Bản thử chưa kết nối trực tiếp ngân hàng hoặc gửi thông báo ngoài ứng dụng.
+
+Máy chủ kiểm tra tệp nguồn khoảng 5 giây một lần. Khi thẻ trình duyệt đang hiển thị và không bận, giao diện RM kiểm tra cập nhật khoảng 6 giây một lần và khi quay lại thẻ. Hai chu kỳ độc lập. Phạm vi dữ liệu và phân quyền vẫn áp dụng. Nếu nguồn không hợp lệ, hệ thống tạm dừng xử lý đến khi đọc lại thành công.
 
 #### Tùy chọn để AI chủ động kiểm tra biến động
 
@@ -206,7 +208,7 @@ Xem [quy tắc sản phẩm](rules.py), [dòng tiền và báo giá](engine.py),
 
 ### 4.1. Kiểm thử ngoại tuyến
 
-Lượt kiểm tra toàn bộ trên Windows đạt **1.282 kiểm thử Python**, gồm 735 ca đối chiếu với bộ luyện tập của ban tổ chức. Sau khi bổ sung chi tiết biến động nguồn, **56 kiểm thử Radar** đạt, gồm một ca mới về dữ liệu không đủ để quy cho một khoản cụ thể. Hai nhóm có ca trùng nhau. Cả **25 kiểm thử giao diện** đều đạt. Các bài kiểm thử tự động dùng phản hồi có kiểm soát. Phiên tách riêng với AI thật đã xác minh cả hai đường cập nhật của SME1091 qua RM và tệp nguồn.
+Bộ kiểm thử trên Windows gồm 735 ca đối chiếu với bộ luyện tập của ban tổ chức. Lượt kiểm tra chuyên biệt đạt **80 kiểm thử Radar** và **38 kiểm thử giao diện**. Các bài tự động dùng phản hồi có kiểm soát. Phiên thử riêng với AI thật đã chạy đủ sáu câu hỏi gợi ý trên cùng cảnh báo SME1091. Một kịch bản khác kiểm tra việc nhận thông báo khi RM đang chat về hồ sơ khác, sau đó thay đổi dự báo tuần trên bản sao riêng và hỏi lại bằng tiếng Anh.
 
 Sau khi tạo môi trường ở mục 1, dừng máy chủ và giữ nguyên terminal đã đặt `VK_DATA`. Dùng Python trong `.venv`. Nếu đã có đủ [thư viện yêu cầu](requirements.txt) trong môi trường riêng, có thể dùng trình thông dịch đó.
 
@@ -356,7 +358,17 @@ Dùng lịch gốc của SME1091 và kho dữ liệu thử riêng (`VK_PRIVATE`)
 4. Chọn **Soạn câu hỏi cho AI** và thử sửa câu hỏi nhưng chưa gửi. Thao tác này không gửi câu hỏi chat hay tin cho khách. Nhận định AI tự động, nếu đã bật, hiển thị riêng trên thẻ cảnh báo.
 5. Trở lại **Công cụ hồ sơ → Cập nhật số liệu** và chọn **Hoàn tác lần cuối**. Kiểm tra nhu cầu trở về **4.035.000.000 đồng**. Để lưu kết quả mới mà không gọi mô hình, chọn **Chỉ tính số liệu** nếu đang bật AI hoặc **Bắt đầu suy luận** khi chạy ngoại tuyến.
 
-[Kiểm thử biến động và phân quyền trên Radar](tests/test_proactive_radar.py)
+**Hỏi tiếp trước bước 5.** Khi đã bật AI, mở cảnh báo rồi chọn câu hỏi hoặc tự nhập. Gửi câu hỏi có thể phát sinh phí. Thử các bước sau trên cùng biến động, không ghi thêm khoản chi.
+
+| Câu hỏi hoặc thao tác của RM | Kết quả cần đối chiếu |
+|---|---|
+| Dùng `rm-vpb` đánh dấu đã xem | Tài khoản còn lại vẫn thấy thông báo chưa đọc. Phiên bản hồ sơ và số liệu của cả hai bên được giữ nguyên. |
+| Khoản chi mới có làm doanh nghiệp bắt đầu âm tiền không? | Tiền đã âm từ tuần 3. Khoản chi tuần 4 làm thiếu hụt sâu thêm 300 triệu đồng. |
+| Nếu dời đúng khoản chi mới 300 triệu đồng ở tuần 4 sang tuần 6 mà không mất phí, nhu cầu vốn còn bao nhiêu? | **4.035.000.000 đồng** gồm đệm. Vẫn có 8 tuần âm. Lịch đã lưu vẫn ghi chi ở tuần 4. |
+| Vừa dời khoản nào? | Nêu đúng khoản chi 300 triệu đồng và hai mốc tuần. Không dời khoản phải trả khác hay coi mô phỏng là phê duyệt vay. |
+| AI đã thử giả định nào trên Radar? | Chỉ dùng kết quả đã kiểm tra cho đúng biến động. Nếu chưa có, hỏi lại giả định cần thử. |
+
+[Kiểm thử biến động và phân quyền](tests/test_proactive_radar.py) · [Trạng thái đọc](tests/test_radar_inbox.py) · [Nguồn dữ liệu](tests/test_radar_sources.py) · [Hỏi tiếp](tests/test_radar_followup.py)
 
 **Thử thêm với AI trực tuyến.** Bật tùy chọn trên, dừng ở bước 3 và chờ **Nhận định AI** trước khi hoàn tác. Trong lần chạy thực tế, mô hình chọn dời khoản chi 300 triệu từ tuần 4 sang tuần 6, giả định không phí. Nhu cầu dự kiến giảm còn **4.035.000.000 đồng** nhưng tuần 3 vẫn âm và tổng cộng vẫn có 8 tuần âm. Khoản chi mới làm nặng thêm tình trạng thiếu tiền có từ trước. RM cần hỏi khả năng giãn chi và xác minh nguồn bù cho tuần 3. Phép thử giữ nguyên lịch đã lưu và chưa xác định số tiền vay.
 

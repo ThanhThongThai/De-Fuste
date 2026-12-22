@@ -16,7 +16,9 @@ The application filters new messages before sending them to the model. The assis
 
 [Cash radar](README.md#radar-check) uses [the local cash flow calculation](engine.py) and [source monitoring](monitor.py). No model runs during screening. **Draft AI question** opens an editable question in RM chat. Only Send submits the chat question. The optional event review below runs independently of chat.
 
-For `forecast`, `assess` and `risk`, [desk.radar_evidence](desk.py) checks that the current estimate matches the calculation. On a change alert, `desk.write` adds an instruction to cite the last event (`radar_event`) and the current need including the buffer (`need`). When comparing estimates, use `radar_previous` and the signed `radar_delta` only when available. Never add the event twice or present the need as a loan. Ask the RM to verify the underlying event.
+[RM chat](desk.py) checks the latest event against the current calculation. [Radar evidence](radar_chat.py) identifies the event, prior and current funding needs, signed change, prior first negative week and any verified scenario, where available. An analysis retains that evidence for follow-ups on the same change. A newer event replaces it. The model must not add the entry again, reverse the comparison or recommend borrowing the difference.
+
+For a targeted deferral, the server checks the named flow, amount, source week, target and fee assumption. A matched entry moves once using the [same cash-flow simulator as Radar](radar_probes.py). An ambiguous or inconsistent request should prompt clarification. The model cannot silently substitute the main supplier payment. The separate review on a source change can distinguish a single forecast revision from a bank record awaiting reconciliation.
 
 **Example.** In the [SME1091 change check](README.md#radar-check), the additional outflow of VND 300 million already appears in the projected need of VND 4.335 billion. Counting it again would overstate the need. If only the new estimate is available, omit the comparison.
 

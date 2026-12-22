@@ -61,7 +61,7 @@ function shell(c,view){
  ${c.unlinked?'':c.intake?.locked?nav('intake','MessageCircle'):nav('chat','MessageCircle')+nav('lab','Sparkles')}
  <div class="sideend"><button class="safe" data-a="security">${ic('ShieldCheck',17)}Bảo vệ dữ liệu ${ic('Info',14)}</button>
  <button class="user" data-a="logout"><span class="ava">RM</span><div class="selnm"><b>${S.login.toUpperCase()}</b><small>Đăng xuất</small></div>${ic('ArrowRightLeft',17)}</button></div></aside>
- <div class="shell"><header class="between top"><div class="row crumb">${square('collapse','PanelLeft','Mở danh mục')}<span class="hr"></span><button data-a="home">Không gian RM</button>${ic('ChevronRight',14)}<strong>${S.page==='intake'||S.page==='ai'||S.page==='chat'?names[S.page]:inside?names.lab:names[S.page]}</strong></div><div class="row right">${language.picker()}${liveMode()}${square('refresh','RefreshCcw','Cập nhật hồ sơ')}</div></header><main>${inside?caseHeader(c):''}${view}${foot()}</main></div>`
+ <div class="shell"><header class="between top"><div class="row crumb">${square('collapse','PanelLeft','Mở danh mục')}<span class="hr"></span><button data-a="home">Không gian RM</button>${ic('ChevronRight',14)}<strong>${S.page==='intake'||S.page==='ai'||S.page==='chat'?names[S.page]:inside?names.lab:names[S.page]}</strong></div><div class="row right">${signalInbox()}${language.picker()}${liveMode()}${square('refresh','RefreshCcw','Cập nhật hồ sơ')}</div></header><main>${inside?caseHeader(c):''}${view}${foot()}</main></div>`
 }
 function foot(){return '<div class="foot"><span>Dữ liệu tham chiếu ngày 03/12/2026</span></div>'}
 function portal(c,view){

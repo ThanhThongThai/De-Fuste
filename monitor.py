@@ -1,5 +1,6 @@
 """Screen the read-only casebook. Queue opt-in reviews only after a committed change."""
 import json
+from datetime import timedelta
 from pathlib import Path
 import logging
 import engine as e
@@ -9,7 +10,6 @@ from fastapi import HTTPException
 _last=None
 failed=False
 SYSTEM={'login':'auto'}
-# Keep the original financial fingerprint stable when adding non-financial metadata.
 FINANCIAL_SOURCES=('CASES','WEEKS','DOCS','AR','AP','ORDERS','MONTH')
 def signature():
     def stamp(path):
@@ -24,11 +24,15 @@ def screen(i,st):
         return None
     return e.screen_cash(i,st.get('changes',()))
 
-def signal(i,st):
+def signal(i,st,*,context=False):
     """Small RM projection. Old alerts without a trustworthy comparison have no delta."""
     now=screen(i,st)
     if not now:return None
     alert=st.get('alert') or {}
+    if context and not alert:
+        saved=st.get('radarContext') or {}
+        if (saved.get('radar') or {}).get('need')==now['need']:
+            alert=saved
     event=alert.get('radar') or {}
     before=event.get('previousNeed') if event.get('need')==now['need'] else None
     result=dict(**now,kind=event.get('kind','source' if alert else 'baseline'),
@@ -37,8 +41,9 @@ def signal(i,st):
                 delta=now['need']-before if before is not None else None)
     if before is not None and event.get('ticket'):
         result['autoReview']=radar_ai.view(st)
-    if before is not None and event.get('sourceChange'):
-        result['sourceChange']=event['sourceChange']
+    if event.get('need')==now['need']:
+        for field in ('previousFirst','sourceChange','bankChange','productChange'):
+            if field in event:result[field]=event[field]
     return result
 
 def weekly_change(i,previous):
@@ -56,18 +61,23 @@ def weekly_change(i,previous):
             found=dict(kind=kind,week=int(new['tuan']),delta=delta)
     return found
 
-def invalidate_result(i,st,reason,previous,kind='source',entry=None,*,prior_screen=None,source_change=None):
+def invalidate_result(i,st,reason,previous,kind='source',entry=None,*,prior_screen=None,
+                      source_change=None,bank_change=None,product_change=False):
     """Only screen the new cash path. Never rerun advice, approval or delivery."""
     board=(st.get('run') or {}).get('board') or {}
     st['limits']=None if st.get('thread') else board.get('limits',st.get('limits'))
+    st.pop('radarContext',None)
     st.update(thread=[],request=None,run=None,financials=None,draft=None,sent=None,
               alert=dict(reason=reason,when=store.now(),seen=False))
     current=screen(i,st)
     if current:
         event=dict(kind=kind,previousNeed=previous,need=current['need'])
+        if prior_screen:event['previousFirst']=prior_screen['first']
         if entry:
             event.update(week=entry['week'],amount=entry['amount']*e.M,entryKind=entry['kind'])
         if source_change:event['sourceChange']=source_change
+        if bank_change:event['bankChange']=bank_change
+        if product_change:event['productChange']=True
         st['alert']['radar']=event
         radar_ai.prepare(i,st,prior_screen,current)
     journey.discard(case=i)
@@ -101,23 +111,66 @@ def adjust(u,i,st,kind,week,amount):
         raise
     radar_ai.schedule(i,st)
 
+def validate_source(data):
+    """The dated, contiguous 26-week period is part of every comparison."""
+    if set(data['CASES'])!=set(e.CASES) or set(data['PRODUCTS'])!=set(e.PRODUCTS):
+        raise ValueError('Unexpected IDs')
+    for i,row in data['CASES'].items():
+        if any(row[k]!=e.CASES[i][k] for k in ('pham_vi_tu_van','ngay_danh_gia','case_id')):
+            raise ValueError('Scope or reporting period changed')
+        # An unknown date stays unknown. A supplied date must be a real
+        # calendar day, not something to silently normalize into another week.
+        dated=[row['ngay_chi_trong_yeu'],row['ngay_thu_vu_du_kien']]
+        dated.extend(x['d'] for k in ('AP','AR','ORDERS') for x in data[k].get(i,()))
+        if any(d and e.DAY(d).isoformat()!=d for d in dated):
+            raise ValueError('Invalid cash event date')
+        weeks=data['WEEKS'][i]
+        if len(weeks)!=26:raise ValueError('Bad forecast length')
+        start=e.DAY(row['ngay_danh_gia'])
+        for n,week in enumerate(weeks,1):
+            end=start+timedelta(days=6)
+            if (int(week['tuan'])!=n or week['ngay_bat_dau']!=start.isoformat()
+                    or week['ngay_ket_thuc']!=end.isoformat()):
+                raise ValueError('Invalid forecast period')
+            if any(int(week[k])<0 for k in ('thu_ky_vong_vnd','chi_ky_vong_vnd')):
+                raise ValueError('Invalid forecast')
+            start=end+timedelta(days=1)
+
+def product_stamp(case):
+    """Ignore editorial fields. Keep all quote, eligibility and pricing inputs."""
+    metadata={'ghi_chu_nguon','url_tham_chieu','mo_ta'}
+    products={code:{k:v for k,v in p.items() if k not in metadata}
+              for code,p in e.PRODUCTS.items() if e.in_scope(case,p)}
+    return store.digest(store.dump(products))
+
+def fingerprint_changes(prior,inputs,digest,legacy_products,metrics):
+    """Upgrade verifiable old baselines without invalidating saved advice."""
+    if not prior:return False,None,False
+    financial=prior['stamp']!=digest
+    if financial:
+        # Old versions included all products and sometimes a VPBank presence flag.
+        legacy=[legacy_products]+inputs
+        financial=not any(prior['stamp']==store.digest(store.dump(legacy+tail))
+                          for tail in ([],[True],[[]]))
+    saved=json.loads(prior['metrics'] or '{}')
+    # A previously unmonitored source has no comparable history. Its first
+    # observation establishes a baseline without manufacturing an event.
+    bank=None
+    if 'bank' in saved:
+        flags={k:saved['bank'][k]!=v for k,v in metrics['bank'].items()}
+        if any(flags.values()):bank=flags
+    product='products' in saved and saved['products']!=metrics['products']
+    return financial,bank,product
+
 def reload_snapshot(start=False):
     global _last,failed
     with store.LOCK:
         try:
             sig=signature()
             if not start and _last==sig and not failed:return True
-            data=e.load_snapshot()
+            data=e.load_snapshot(include_bank=True)
             if signature()!=sig:raise ValueError('Source changed while reading')
-            if set(data['CASES'])!=set(e.CASES) or set(data['PRODUCTS'])!=set(e.PRODUCTS):
-                raise ValueError('Unexpected IDs')
-            for i,row in data['CASES'].items():
-                if any(row[k]!=e.CASES[i][k] for k in ('pham_vi_tu_van','ngay_danh_gia','case_id')):
-                    raise ValueError('Scope or reporting period changed')
-                if [int(r['tuan']) for r in data['WEEKS'][i]]!=list(range(1,27)):
-                    raise ValueError('Bad forecast length')
-                if any(int(r[k])<0 for r in data['WEEKS'][i] for k in ('thu_ky_vong_vnd','chi_ky_vong_vnd')):
-                    raise ValueError('Invalid forecast')
+            validate_source(data)
             prev={k:getattr(e,k).copy() for k in e.TABLES}
             adjustments=e.ADJUSTMENTS.copy()
             try:
@@ -134,30 +187,38 @@ def reload_snapshot(start=False):
                             if i in known and (prior_screen:=screen(i,states[i])):
                                 before[i]=prior_screen
                     e.install(data)
-                    products=store.digest(store.dump(e.PRODUCTS))
+                    legacy_products=store.digest(store.dump(e.PRODUCTS))
+                    products={}
                     updates=[]
                     changed=[]
                     for i in e.CASES:
                         st=states[i]
                         if not st['consent']:continue
                         screen(i,st)
-                        inputs=[products]+[data[k].get(i,[]) for k in FINANCIAL_SOURCES]
+                        scope=e.CASES[i]['pham_vi_tu_van']
+                        if scope not in products:products[scope]=product_stamp(e.CASES[i])
+                        metrics=dict(products=products[scope],bank=data['BANK'][i])
+                        encoded=store.dump(metrics)
+                        inputs=[data[k].get(i,[]) for k in FINANCIAL_SOURCES]
                         digest=store.digest(store.dump(inputs))
                         prior=known.get(i)
-                        if prior and prior['stamp']==digest:continue
-                        # 4.4.0 appended the VPBank account-presence flag. Migrate either
-                        # old value only if the underlying financial inputs are identical.
-                        migrated=prior and any(prior['stamp']==store.digest(store.dump(inputs+[link]))
-                                               for link in ([],True))
-                        if prior and not migrated:
+                        if prior and prior['stamp']==digest and prior['metrics']==encoded:continue
+                        financial,bank,product=fingerprint_changes(prior,inputs,digest,legacy_products,metrics)
+                        if financial or bank or (product and (st.get('run') or st.get('draft') or st.get('sent'))):
                             prior_data=(st.get('alert') or {}).get('radar') or st.get('financials') or {}
                             old=before.get(i)
                             invalidate_result(i,st,'Dữ liệu nguồn SQLite đã thay đổi',
                                               (old or prior_data).get('need'),prior_screen=old,
-                                              source_change=weekly_change(i,prev) if old else None)
+                                              source_change=weekly_change(i,prev) if old else None,
+                                              bank_change=bank,product_change=product)
                             store.write_state(db,SYSTEM,i,st,'Dữ liệu thay đổi','SQLite · chờ phân tích')
                             changed.append(i)
-                        updates.append((i,digest,'{}'))
+                        elif product:
+                            # Fence in-flight quotes but never replace an unread cash
+                            # signal with a product-only edit on an unanalysed case.
+                            journey.discard(case=i)
+                            store.write_state(db,SYSTEM,i,st,'Điều kiện sản phẩm đã thay đổi')
+                        updates.append((i,digest,encoded))
                     db.executemany('INSERT OR REPLACE INTO fingerprints VALUES (?,?,?)',updates)
             except Exception:
                 e.ADJUSTMENTS.clear()

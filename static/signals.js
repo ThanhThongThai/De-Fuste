@@ -36,7 +36,7 @@ function signalCases(){
    counts[stage]++
    // Acknowledging only clears the unread notification. Work stays on Radar
    // until the RM has a current analysis. The service owns the separate inbox.
-   if(stage==='review'&&(S.page==='home'||c.alert))priority.push(c)
+   if((stage==='review'&&S.page==='home')||(c.alert&&stage!=='held'))priority.push(c)
  }
  return {priority:priority.sort(radarOrder),screened:activeCases().length-counts.held,counts}
 }
@@ -76,12 +76,17 @@ function signalPreview(){
 
 function signalEvent(s){
  if(s.kind==='baseline')return ''
- if(s.kind==='source'&&s.sourceChange){
-   const x=s.sourceChange
-   const label=x.kind==='income'?'Dự báo thu':'Dự báo chi'
-   return `${label} · ${x.delta>0?'+':'−'}${esc(cash(Math.abs(x.delta)))} · Tuần ${esc(x.week)}`
+ if(s.kind==='source'){
+   const x=s.sourceChange,bank=s.bankChange,parts=[]
+   if(x){
+     const label=x.kind==='income'?'Dự báo thu':'Dự báo chi'
+     parts.push(`${label} · ${x.delta>0?'+':'−'}${esc(cash(Math.abs(x.delta)))} · Tuần ${esc(x.week)}`)
+   }
+   if(bank?.transactions)parts.push('Giao dịch ngân hàng thay đổi')
+   if(bank?.accounts)parts.push('Dữ liệu tài khoản thay đổi')
+   if(s.productChange)parts.push('Điều kiện sản phẩm thay đổi')
+   return (parts.join(' · ')||'Dữ liệu tham chiếu đã thay đổi')+(s.previousNeed==null?' · Chưa có mốc đối chiếu':'')
  }
- if(s.kind==='source')return 'Dữ liệu tham chiếu đã thay đổi'+(s.previousNeed==null?' · Chưa có mốc đối chiếu':'')
  const incoming=(s.entryKind||s.kind)==='income'
  const label=s.kind==='undo'?(incoming?'Hoàn tác khoản thu':'Hoàn tác khoản chi'):
    (incoming?'Khoản thu mới':'Khoản chi mới')
@@ -103,6 +108,8 @@ function signalChange(s){
 }
 
 function signalAdvice(s){
+ if(s.bankChange)return 'Đối chiếu giao dịch và số dư với dự báo trước khi điều chỉnh để tránh tính trùng.'
+ if(s.productChange)return 'Kiểm tra lại điều kiện và chi phí sản phẩm trước khi tư vấn.'
  if(!s.need)return 'Đối chiếu lại lịch thu chi trước khi kết luận.'
  if(s.cat==='loss')return 'Kiểm tra biên gộp, chi phí và khả năng phục hồi trước khi cân nhắc vay.'
  if(s.kind==='expense'||s.kind==='income')return 'Xác minh chứng từ và ngày thanh toán của khoản vừa thêm.'
@@ -141,6 +148,7 @@ function reviewCopy(s,review,lang){
    assumption=en?'Diagnostic only, excluding the safety buffer':'Thử bỏ đệm để tách phần thiếu tiền thực tế'
  }else{
    const item=t.tool==='late_receipt'?(en?'the largest weekly inflow through the trough':'tổng thu của tuần thu nhiều nhất tính đến đáy'):
+     s.sourceChange?(s.sourceChange.kind==='income'?(en?'the increase in forecast inflow':'phần tăng dự báo thu'):(en?'the increase in forecast outflow':'phần tăng dự báo chi')):
      s.entryKind==='income'?(en?'the new inflow':'khoản thu mới'):(en?'the new outflow':'khoản chi mới')
    assumption=en?`If ${item} (${amount(t.amount)}) moves from week ${t.fromWeek} to week ${t.toWeek} at no cost`:
      `Nếu dời ${item} (${amount(t.amount)}) từ tuần ${t.fromWeek} sang tuần ${t.toWeek} và không mất phí`
@@ -174,23 +182,28 @@ function updateReview(c){
  // the page, reset the RM's draft, close a dialog, or move keyboard focus.
  const node=document.querySelector('[data-sg-note]')
  if(!node||node.dataset.sgNote!==c.id||node.dataset.rev!==String(c.rev))return
- node.innerHTML=reviewNote(c.signal)
+ const signal=chatSignal(c)||c.signal
+ node.innerHTML=reviewNote(signal)
+ const trial=node.closest?.('.sgChat')?.querySelector('[data-a="signalTopic:trial"]')
+ if(trial)trial.hidden=signal.autoReview?.status!=='ready'
 }
 
-function signalPanel(c,summary=null){
+function signalPanel(c,summary=null,chat=false){
  const s=c.signal,detail=summary===null,unread=detail?c.alert&&!c.alert.seen:c.alert
  const prior=s.previousNeed!=null&&s.delta!=null
  const metric=(title,v,cl='')=>`<div class="${cl}"><dt>${title}</dt><dd>${esc(v)}</dd></div>`
  const risk=!s.first&&s.need?'Hụt đệm':cats[s.cat][0]
  const reason=s.kind==='baseline'?risk:signalEvent(s)
- const seen=s.kind!=='baseline'&&!unread
+ const saved=radarStage(c)==='saved'||!!c.radarContext,seen=s.kind!=='baseline'&&!unread&&!saved
+ const guidance=c.hasHistory===false?'Cần phân tích trước khi tư vấn.':'Bản nháp và tư vấn cũ đã hết hiệu lực.'
  const timing=s.first?metric('Tuần âm đầu tiên',s.first,'sgFirst')+metric('Số tuần âm',s.negative+' / 26','sgCount'):''
  // The case workspace already shows the company above this panel.
  const subject=detail?'':`<div class="sgCase"><strong translate="no">${esc(c.name)}</strong><span>${esc(c.id)}</span><span class="sgReason">${reason}</span></div>`
- return `<section class="card sgPanel${unread?' sgChanged':''}" aria-labelledby="sgTitle">
+ return `<section class="card sgPanel${unread?' sgChanged':''}${chat?' sgChat':''}" aria-labelledby="sgTitle">
+  ${chat==='follow'?signalTopics(c):''}
   <div class="sgTop">
    <div class="sgHead"><h2 id="sgTitle">${ic('BellRing',18)}Cảnh báo dòng tiền</h2>${summary||''}
-    ${seen?'<span class="sgSeen">Đã xem · Chờ phân tích</span>':''}</div>
+    ${seen?'<span class="sgSeen">Đã xem · Chờ phân tích</span>':saved?'<span class="sgStage saved">Đã phân tích</span>':''}</div>
    ${detail?`<span class="sgReason">${reason}</span>`:''}
    ${detail&&unread?btn('ack','Đánh dấu đã xem','Check','lnk sgAck'):''}
    ${subject}
@@ -202,12 +215,12 @@ function signalPanel(c,summary=null){
    ${timing?'':`<div class="sgBalance">${signalTiming(s)}</div>`}
    <div class="sgNote" role="status" aria-atomic="true" data-sg-note="${esc(c.id)}" data-rev="${esc(c.rev)}">${reviewNote(s)}</div>
   </div>
-  ${s.autoReview?'':`<div class="sgAdvice">${signalAdvice(s)}</div>`}
+  ${s.autoReview&&!s.bankChange&&!s.productChange?'':`<div class="sgAdvice">${signalAdvice(s)}</div>`}
   <div class="sgFoot">
    <details class="sgBasis">
     <summary>
      <span class="sgContext">Dự báo sơ bộ 26 tuần${s.asof?' · Ngày dữ liệu '+esc(fmtDate(s.asof)):''} · Chưa phải đề xuất vay.
-      ${detail&&s.kind!=='baseline'?'<span class="sgExpired">Bản nháp và tư vấn cũ đã hết hiệu lực.</span>':''}
+      ${detail&&!saved&&s.kind!=='baseline'?'<span class="sgExpired">'+guidance+'</span>':''}
      </span>
      <span class="sgToggle">Xem căn cứ${ic('ChevronDown',15)}</span>
     </summary>
@@ -217,19 +230,115 @@ function signalPanel(c,summary=null){
     <p>Sàng lọc tự động từ tiền sẵn có và lịch thu chi. AI không tính các số liệu này.</p>
     <p>Đệm trừ số dư thấp nhất, tối thiểu bằng 0, làm tròn lên đến triệu.</p>
    </details>
-   <div class="sgActions">${signalButton(c,true)}${detail?'':signalButton(c,false)}</div>
+   ${chat==='intro'?signalTopics(c):''}
+   ${chat?'':`<div class="sgActions">${signalButton(c,true)}${detail?'':signalButton(c,false)}</div>`}
   </div>
  </section>`
 }
 
+// Only the server can supply the current event or the one retained for this
+// analysis. Never infer a change from chat history or from a different profile.
+function chatSignal(c){
+ if(isCustomer()||!c.consent||!c.signal||c.unlinked||c.intake?.locked)return null
+ if(c.signal.kind!=='baseline')return c.signal
+ const saved=c.radarContext
+ return saved&&saved.kind!=='baseline'&&saved.need===c.signal.need?saved:null
+}
+
+function signalConversation(c,compact){
+ const s=chatSignal(c)
+ if(!s)return ''
+ const panel=signalPanel({...c,signal:s},null,compact?'follow':'intro')
+ if(!compact)return `<div class="sgIntro">${panel}${c.canRestore?btn('labRestore','Mở phần phân tích đã lưu','History','dkText'):''}</div>`
+ return `<details class="sgFollow" data-keep="radar">
+  <summary>${ic('BellRing',16)}<span>Hỏi về cảnh báo</span><strong>${signalEvent(s)}</strong>${ic('ChevronDown',15)}</summary>
+  ${panel}</details>`
+}
+
+function signalQuestions(s){
+ const en=language.code==='en'
+ const options={
+   cause:['Điều gì thay đổi?',en?'What changed since the last forecast? Which entry affects funding need and the first negative week?':
+     'Điều gì đã thay đổi so với trước? Khoản nào ảnh hưởng đến nhu cầu vốn và tuần âm đầu?']
+ }
+ const x=s.kind==='source'?s.sourceChange:['expense','income'].includes(s.kind)?{kind:s.kind,week:s.week,delta:s.amount}:null
+ const incoming=x?.kind==='income'
+ if(x&&['income','expense'].includes(x.kind)&&x.delta>0&&Number.isSafeInteger(x.delta)&&Number.isInteger(x.week)&&x.week>=1&&x.week<=24){
+   const money=x.delta%1e6===0?(x.delta/1e6)+(en?' million VND':' triệu đồng'):
+     x.delta.toLocaleString(en?'en-US':'vi-VN')+(en?' VND':' đồng')
+   const kind=incoming?(en?'inflow':'thu'):(en?'outflow':'chi')
+   const entry=s.kind==='source'?(en?`increase in forecast ${kind} of ${money}`:`phần tăng dự báo ${kind} ${money}`):
+     (en?`new ${money} ${kind}`:`khoản ${kind} mới ${money}`)
+   const question=en?`If only the ${entry} moves from week ${x.week} to week ${x.week+2} at no cost, how much funding is needed?`:
+     `Nếu dời đúng ${entry} ở tuần ${x.week} sang tuần ${x.week+2} mà không mất phí, nhu cầu vốn còn bao nhiêu?`
+   options.shift=[incoming?'Lùi khoản thu 2 tuần':'Lùi khoản chi 2 tuần',question]
+ }
+ if(!incoming&&s.first&&s.first+s.negative<=26)options.late=['Thu trễ 2 tuần',en?
+   'If the receipt in the recovery week is delayed by 2 weeks, how much funding is needed?':
+   'Nếu khoản thu của tuần phục hồi về muộn 2 tuần thì nhu cầu vốn thay đổi thế nào?']
+ if(s.need>0)options.plans=['Có thể tránh vay?',en?'Could early collection or deferred payments avoid borrowing? Compare costs and risks.':
+   'Có thể tránh vay bằng cách thu sớm hoặc giãn chi không? So sánh chi phí và rủi ro.']
+ const check=s.bankChange?(en?'Which account balances and transactions must I reconcile before changing the forecast to avoid double counting?':
+   'Tôi cần đối chiếu giao dịch và số dư nào trước khi điều chỉnh dự báo để tránh tính trùng?'):
+   (en?'Which documents and payment dates should I verify before advising the customer?':
+   'Tôi cần xác minh chứng từ và thời điểm thanh toán nào trước khi tư vấn?')
+ options.verify=['Cần xác minh gì?',check]
+ if(s.autoReview?.status==='ready')options.trial=['Giải thích giả định AI',en?
+   'Explain the scenario tested in the Radar alert. How do funding need and the first negative week change?':
+   'Giải thích giả định mà AI vừa thử trong cảnh báo Radar. Nhu cầu vốn và tuần âm đầu thay đổi thế nào?']
+ return options
+}
+
+function signalTopics(c){
+ const choices=signalQuestions(c.signal)
+ if(c.signal.autoReview?.status==='pending')choices.trial=['Giải thích giả định AI',null]
+ return `<div class="sgTopics" role="group" aria-label="Soạn câu hỏi cho AI">
+  <b>${ic('MessageCircle',15)} Soạn câu hỏi cho AI</b>
+  ${Object.entries(choices).map(([k,[label,question]])=>
+   `<button type="button" data-a="signalTopic:${k}" data-case="${esc(c.id)}" data-rev="${esc(c.rev)}"${question?'':' hidden'}>${label}</button>`).join('')}
+ </div>`
+}
+
+function seedQuestion(field,text){
+ field.value=text
+ field.radarDraft=text
+ rememberQuestion(field)
+ const follow=$('.sgFollow')
+ if(follow)follow.open=false
+ field.focus()
+}
+
+function signalTopic(topic,el,confirmed){
+ const c=S.c,s=chatSignal(c),field=$('#question')
+ if(!s||S.page!=='chat'||c.id!==el.dataset.case||String(c.rev)!==el.dataset.rev||!field||field.disabled)
+   return toast('Hồ sơ đã thay đổi. Vui lòng mở lại.')
+ const question=signalQuestions(s)[topic]?.[1]
+ if(typeof question!=='string')return
+ if(!confirmed&&field.value.trim()&&field.value!==field.radarDraft){
+   return show('Thay câu đang soạn?',`<p translate="no">${esc(question)}</p>`,
+    btn('close','Giữ câu đang soạn')+`<button class="btn primary" data-a="signalReplace:${esc(topic)}" data-case="${esc(c.id)}" data-rev="${esc(c.rev)}">Thay câu hỏi</button>`)
+ }
+ if(confirmed)closePanel()
+ seedQuestion(field,question)
+}
+
+function signalInbox(){
+ const count=cases.filter(c=>c.alert).length
+ return `<button class="sgInbox" type="button" data-a="signalInbox" title="Cảnh báo chưa xem"${count?'':' hidden'}>
+  ${ic('BellRing',17)}<span>Cảnh báo chưa xem</span><b>${nfm(count)}</b></button>`
+}
+
 function signalList(page){
  const q=norm($('#signalSearch').value.trim())
- const rows=signalCases().priority.filter(c=>norm(c.id+' '+c.name).includes(q))
+ const inbox=$('#signalSearch').dataset.inbox==='true'
+ const rows=signalCases().priority.filter(c=>(!inbox||c.alert)&&norm(c.id+' '+c.name).includes(q))
+ page=Math.max(1,Math.min(page,Math.ceil(rows.length/6)))
+ $('#signalSearch').dataset.page=page
  const offset=(page-1)*6
  $('#signalMatches').innerHTML=rows.slice(offset,offset+6).map(c=>
-   `<button class="choose" data-a="signalReview:${esc(c.id)}" data-rev="${esc(c.rev)}">${logo(c,true)}
+   `<button class="choose" data-a="${inbox?'open':'signalReview'}:${esc(c.id)}" data-rev="${esc(c.rev)}">${logo(c,true)}
     <span><b translate="no">${esc(c.name)} · ${esc(c.id)}</b>
-    <small>${c.alert?'Dữ liệu đã thay đổi · ':c.signal.kind!=='baseline'?'Đã xem · Chờ phân tích · ':''}${signalTiming(c.signal)}</small>
+    <small>${c.alert?signalEvent(c.signal)+' · ':c.signal.kind!=='baseline'?'Đã xem · Chờ phân tích · ':''}${signalTiming(c.signal)}</small>
     <small>Nhu cầu gồm đệm · ${esc(cash(c.signal.need))}</small></span>${ic('ChevronRight',17)}</button>`
  ).join('')||'<p>Không tìm thấy doanh nghiệp phù hợp.</p>'
  $('#signalPages').innerHTML=(page>1?square('signalPage:'+(page-1),'ChevronLeft','Trang trước'):'')+
@@ -239,6 +348,7 @@ function signalList(page){
 
 async function signalAction(action,id,el){
  if(isCustomer())return
+ if(action==='signalTopic'||action==='signalReplace')return signalTopic(id,el,action==='signalReplace')
  if(action==='signalGuide')return radarGuide()
  if(action==='signalStage'&&S.page==='home'&&Object.hasOwn(radarStages,id)){
    Object.assign(S,{stage:S.stage===id?null:id,bucket:'all',cat:'all',pg:1,q:'',sort:0})
@@ -250,9 +360,10 @@ async function signalAction(action,id,el){
    render()
    return $('[data-a="signalBucket:'+id+'"]')?.focus()
  }
- if(action==='signalBrowse'){
-   show('Cảnh báo dòng tiền',`<p>Ưu tiên thay đổi chưa xem, sau đó đến tuần âm sớm hơn và nhu cầu lớn hơn.</p>
-   <label class="search">${ic('Search',17)}<input id="signalSearch" type="search" aria-label="Tìm hồ sơ" placeholder="Mã SME hoặc tên minh họa"></label>
+ if(action==='signalBrowse'||action==='signalInbox'){
+   const inbox=action==='signalInbox'
+   show(inbox?'Cảnh báo chưa xem':'Cảnh báo dòng tiền',`<p>${inbox?'Chọn hồ sơ để hỏi AI về biến động.':'Ưu tiên thay đổi chưa xem, sau đó đến tuần âm sớm hơn và nhu cầu lớn hơn.'}</p>
+   <label class="search">${ic('Search',17)}<input id="signalSearch" data-inbox="${inbox}" type="search" aria-label="Tìm hồ sơ" placeholder="Mã SME hoặc tên minh họa"></label>
    <div id="signalMatches"></div>`, '<div id="signalPages"></div>')
    signalList(1)
    return $('#signalSearch').focus()
@@ -269,11 +380,11 @@ async function signalAction(action,id,el){
    if(!ask||c!==S.c||isCustomer()||S.page!=='chat'||!c.consent)return
    // Opening rechecks scope, consent and revision. Do not insert stale or cross-case context.
    const field=$('#question')
-   if(c.id!==id||String(c.rev)!==el.dataset.rev||!c.signal||!field||field.value)
+   if(c.id!==id||String(c.rev)!==el.dataset.rev||!c.signal||!field)
      return toast('Hồ sơ đã thay đổi. Vui lòng mở lại.')
-   field.value=language.text(c.signal.kind==='baseline'?
+   if(field.value)return field.focus()
+   seedQuestion(field,language.text(c.signal.kind==='baseline'?
      'Giải thích dự báo dòng tiền và nhu cầu vốn. Tôi cần xác minh gì trước?':
-     'Giải thích dự báo dòng tiền và nhu cầu vốn. Điều gì đã thay đổi, tôi cần xác minh gì trước?')
-   field.focus()
+     'Giải thích dự báo dòng tiền và nhu cầu vốn. Điều gì đã thay đổi, tôi cần xác minh gì trước?'))
  }finally{loading=false}
 }

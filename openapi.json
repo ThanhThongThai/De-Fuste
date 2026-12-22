@@ -165,6 +165,16 @@
               "default": "all",
               "title": "Group"
             }
+          },
+          {
+            "name": "notify",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Notify"
+            }
           }
         ],
         "responses": {

@@ -14,7 +14,9 @@ Xem [chính sách hội thoại khách](prompts/free-chat.vi.md), [chọn công 
 
 [Radar vốn](README.vi.md#radar-check) dùng [phép tính dòng tiền tại máy](engine.py) và [cơ chế theo dõi dữ liệu](monitor.py). Bước sàng lọc không gọi mô hình. Nút **Soạn câu hỏi cho AI** mở câu hỏi có thể sửa trong khung chat của RM. Chỉ khi RM bấm gửi, hệ thống mới chuyển câu hỏi chat. Bước kiểm tra sự kiện bên dưới chạy độc lập.
 
-Với các công cụ `forecast`, `assess` và `risk`, [desk.radar_evidence](desk.py) đối chiếu ước tính hiện tại với kết quả tính. Khi có cảnh báo thay đổi, `desk.write` bổ sung chỉ dẫn về sự kiện gần nhất (`radar_event`) và nhu cầu hiện tại gồm đệm (`need`). Chỉ đối chiếu với mức trước đó (`radar_previous`) và chênh lệch có dấu (`radar_delta`) khi có căn cứ. Không cộng sự kiện hai lần hay coi nhu cầu vốn là khoản vay. Gợi ý điều RM cần xác minh.
+[Chat RM](desk.py) đối chiếu biến động gần nhất với kết quả tính. [Căn cứ từ Radar](radar_chat.py) gồm thay đổi, nhu cầu cũ và mới, chênh lệch có dấu, tuần âm đầu trước thay đổi và giả định đã kiểm tra nếu có. Sau khi phân tích, RM vẫn có thể hỏi tiếp trên cùng căn cứ. Biến động mới sẽ thay thế ngữ cảnh cũ. Mô hình không được cộng trùng khoản vừa ghi nhận, đảo chiều so sánh hoặc khuyến nghị vay bằng chênh lệch.
+
+Khi RM muốn dời riêng một khoản, máy chủ đối chiếu loại thu chi, số tiền, tuần gốc, thời điểm mới và giả định về phí. [Công cụ dùng chung với Radar](radar_probes.py) chỉ chuyển đúng một lần phần xác định được. Nếu dữ liệu không khớp hoặc yêu cầu mơ hồ, cần hỏi lại. Không được tự thay bằng khoản chi trọng yếu. Khi nguồn đổi, cần phân biệt chênh lệch dự báo tuần với giao dịch ngân hàng còn chờ đối chiếu.
 
 **Ví dụ.** Trong [phép thử thay đổi ở SME1091](README.vi.md#radar-check), nhu cầu dự kiến 4,335 tỷ đồng đã gồm khoản chi mới 300 triệu đồng. Cộng lại khoản chi sẽ làm tăng sai nhu cầu. Nếu chỉ có ước tính hiện tại, bỏ qua phần so sánh.
 

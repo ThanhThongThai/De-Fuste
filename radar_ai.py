@@ -7,6 +7,7 @@ import time
 
 import engine
 import interview
+import radar_inbox
 import settings
 import store
 
@@ -49,7 +50,7 @@ def prepare(i,st,previous,current):
 
 
 def change(st):
-    return (st.get('alert') or {}).get('radar') or {}
+    return (radar_inbox.latest(st) or {}).get('radar') or {}
 
 
 def schedule(i,st):

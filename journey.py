@@ -7,6 +7,7 @@ from time import monotonic, perf_counter
 from secrets import token_hex
 from fastapi import HTTPException
 import agent, advisor, engine, inquiry, store, analysis_tools
+import radar_inbox
 
 _pending = {}
 # Per-authenticated-session access to the snapshot actually requested in this opening.
@@ -48,10 +49,11 @@ def discard(token=None, case=None):
             if key==token or j['id']==case or monotonic()-j['updated']>TTL:
                 _pending.pop(key,None)
 
-def record(i,st,run,reason):
+def record(i,st,run,reason,*,actor=None):
     """Keep metric snapshots only. Revisions are immutable within this review log."""
     f=run.pop('_facts')
     run['key']=token_hex(16)
+    radar_inbox.on_analysis(actor,st)
     st.update(financials=f,limits=run['board']['limits'],alert=None)
     b=run['board']
     x=b['best'] or {}
@@ -147,7 +149,7 @@ def advance(b,u):
         j['times'].append(ms)
         if n==5:
             run['stepMs']=j['times']
-            record(b.id,st,run,'Phân tích 5 bước')
+            record(b.id,st,run,'Phân tích 5 bước',actor=u)
             store.save(u,b.id,st,'Phân tích 5 bước',audit_info(run))
             discard(token=key)
             reveal(u,b.id,st)

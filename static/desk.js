@@ -7,10 +7,11 @@ function deskOpener(c){
  ${c.canRestore?btn('labRestore','Mở phần phân tích đã lưu','History','dkText'):''}</section>`
 }
 function deskView(c){
- const x=S.turns.at(-1)
+ const x=S.turns.at(-1),context=signalConversation(c,!!x)
  return `<div class="desk"><header class="dkHead"><button class="dkWho" data-a="picker">${logo(c,true)}<span><b>${esc(c.name)}</b><small>${c.id} · ${esc(c.industry||'')} · ${c.scope==='chi_vpbank'?'Chỉ VPBank':'Thị trường'}</small></span>${ic('ChevronsUpDown',15)}</button><div class="row"><button data-a="cpOpen" title="Khả năng trả nợ" aria-label="Khả năng trả nợ" class="btn cpOpen">${ic('Calculator',17)}Khả năng trả nợ</button>${c.run?btn('ai','Báo cáo','FileText','btn dkReport'):''}${x||S.archived?.length?square('deskReset','ListRestart','Cuộc trò chuyện mới'):''}${square('workTools','Ellipsis','Công cụ hồ sơ')}</div></header>
- <div class="deskFeed" role="log" aria-label="Hội thoại riêng với trợ lý RM"><div class="dkInner">${archivedChat()}${x||S.archived?.length?S.turns.map((t,j)=>deskTurn(t,j,c)).join(''):deskOpener(c)}</div></div>
+ <div class="deskFeed" role="log" aria-label="Hội thoại riêng với trợ lý RM"><div class="dkInner">${x?'':context}${archivedChat()}${x||S.archived?.length||context?S.turns.map((t,j)=>deskTurn(t,j,c)).join(''):deskOpener(c)}</div></div>
  <div class="dkDock"><div class="dkWidth">
+ ${x?context:''}
  <div class="dkInput"><textarea rows="2" maxlength="450" id="question" aria-label="Hỏi trợ lý RM" placeholder="${x?'Hỏi tiếp hoặc thay đổi một giả định…':'Nhập câu hỏi của bạn về hồ sơ này…'}"></textarea>
  <div class="dkBar"><button data-a="config" class="dkMode">${ic('Sparkles',15)}${S.live?'Trợ lý AI':'Trợ lý tạm thời không khả dụng'}</button>
  <div class="row">${square('docs','FolderOpen','Xem chứng từ')+square('sendChat','ArrowUp','Gửi câu hỏi','dkSend')}</div></div></div>
@@ -132,7 +133,7 @@ let deskController=null
 function deskStop(){deskController?.abort()}
 function deskAction(a,k,el){
 
- if(a==='deskReset'){clearConversation();render();return}
+ if(a==='deskReset'){S.rmDrafts?.delete(S.c.id);clearConversation();render();return}
  const [j,v]=k.split(','),x=S.turns[j]
  if(!x)return
  const old=$('#deskCard'+j),s=old.querySelector('.dkTabs').scrollLeft
@@ -145,6 +146,7 @@ function deskAction(a,k,el){
 }
 async function deskSend(q){
  chatRemoveError()
+ S.rmDrafts?.delete(S.c.id)
  const context=S.c,id=++epoch,controller=new AbortController(),begin=performance.now()
  deskController=controller;loading=true
  const endClock=runClock(begin),feed=$('.deskFeed')

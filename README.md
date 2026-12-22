@@ -195,9 +195,11 @@ For **SME0009**, the balance falls to −4,959,512,000. Adding the 345,848,000 b
 | Needs review | Open the signal and verify the underlying cash flows. **Changed data** includes seen updates. Other cases are grouped by first negative week or a buffer shortfall alone. |
 | Analyzed | Open the current result, including zero need. Check evidence before approving and sending advice. |
 
-Radar ranks unread changes first, then earlier shortfalls and larger needs. **Mark as seen** clears the notification from **Review queue**. The case stays in **Needs review** until a new analysis completes. Other inbox tasks remain independent. The **Not analyzed** catalog filter includes screened cases without a current analysis. [Try a change in SME1091](#radar-check).
+Radar ranks unread changes first, then earlier shortfalls and larger needs. An RM can open a change while chatting about another case. **Mark as seen** clears the notification for that account only. The case stays in **Needs review** until a new analysis completes. The next input replaces the previous alert. The **Not analyzed** catalog filter includes screened cases without a current analysis. [Try a change in SME1091](#radar-check).
 
-When inputs change, Radar recalculates the estimate, compares it with the preceding need where available, and removes the previous result from totals. The RM must analyze again before advising. **Analyzed** does not establish credit eligibility. The pilot monitors local source data and in-app entries. Bank event integration, assignment of individual work items and response deadlines remain future work.
+When inputs change, Radar recalculates the estimate and removes outdated results from totals. The RM must analyze again before advising. **Analyzed** does not establish credit eligibility. Changes to local transaction and account records prompt reconciliation. Only the case's usable funds, operating costs, weekly forecast and saved adjustments drive the projection. This avoids counting a bank posting twice. The pilot has no live bank feed or external notification service.
+
+While the server runs it checks the local file about every five seconds. A visible RM tab checks for updates about every six seconds when idle and on regaining focus. These intervals are independent. Client-side filters and access permissions still apply. An invalid source snapshot suspends processing until it passes validation.
 
 #### Optional AI review of a change
 
@@ -234,7 +236,7 @@ See [product rules](rules.py), [forecasts and pricing](engine.py), [combinations
 
 ### 4.1. Offline checks
 
-The full Windows run passed **1,282 Python tests**, including 735 checks against the official practice set. After adding source-change details, **56 targeted Radar tests** passed, including one new ambiguity check. These suites overlap. All **25 interface tests** passed. Automated tests use controlled model responses. A separate live check verified automatic reviews on an isolated SME1091 schedule for both an RM entry and a source refresh.
+The Windows checks cover 735 comparisons with the official practice set. The focused run passed **80 Radar tests** and **38 interface tests**. The automated suites use controlled model responses. A separate live check exercised all six follow-up actions on one SME1091 alert. A second browser scenario checked notification delivery while the RM was chatting about another case, then changed the weekly forecast on an isolated copy and asked about it in English.
 
 After completing setup, stop the server and keep the terminal where you set `VK_DATA`. Use Python from `.venv` or an existing environment with all [required libraries](requirements.txt).
 
@@ -385,7 +387,17 @@ Use the original SME1091 schedule and a separate test store (`VK_PRIVATE`). Chan
 4. Select **Draft AI question** and edit the text without sending it. Opening this draft sends no chat request or customer message. An automatic review, if enabled, appears separately on the alert.
 5. Return to **Case tools → Update figures** and choose **Undo last entry**. Confirm that the need returns to **VND 4,035,000,000**. To save a fresh result without a model call, choose **Calculations only** if live AI is enabled or **Start analysis** in offline mode.
 
-[Radar change and access checks](tests/test_proactive_radar.py)
+**Follow-up test before step 5.** With chat enabled, open the alert and select a question or enter your own. Sending a question may incur API charges. The following checks use the same event, without saving another adjustment.
+
+| RM question or action | Expected result |
+|---|---|
+| Mark the alert as seen as `rm-vpb` | The other account retains its unread notification. The case revision and both users' calculations stay unchanged. |
+| Did the new expense cause cash to turn negative? | Cash was already negative in week 3. The week 4 outflow deepens the shortfall by VND 300 million. |
+| Move only the new VND 300 million outflow from week 4 to week 6 at no cost. What is the funding need? | **VND 4,035,000,000** including the buffer. Eight weeks remain negative. The saved forecast still includes the expense in week 4. |
+| What did we just move? | Identify the same VND 300 million expense and both weeks. Do not substitute the supplier's other payables or treat the simulation as loan approval. |
+| What did the automated review test? | Use only a verified result for this change. If unavailable, ask which assumption to test. |
+
+[Change and access checks](tests/test_proactive_radar.py) · [Read receipts](tests/test_radar_inbox.py) · [Source changes](tests/test_radar_sources.py) · [Follow-up scenarios](tests/test_radar_followup.py)
 
 **Live acceptance check, optional.** With the above opt-in, leave both RM sessions open after step 3. Wait for **AI review** before undoing the entry. In the tested run, the model chose to move the VND 300 million payment from week 4 to week 6 without a fee. The trial need fell to **VND 4,035,000,000**, yet week 3 was still negative and eight weeks remained negative. The expense deepened an earlier gap. Check whether the supplier would agree and how the earlier gap would be covered. This trial does not change the recorded schedule or establish a loan amount.
 

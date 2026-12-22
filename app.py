@@ -12,7 +12,7 @@ from pydantic import BaseModel,Field,ConfigDict
 import reports, statements, rm_brief, desk, capacity, intake_path
 from fastapi.responses import StreamingResponse
 import agent, store, monitor, engine, asyncio, inquiry, journey, interview, business_context
-import radar_ai
+import radar_ai, radar_inbox
 from contextlib import asynccontextmanager
 from engine import ROOT, CASES, ALIASES, scenario, early_plan, M
 
@@ -201,12 +201,14 @@ def state(u,i,st):
         # SME can see their own completed cash forecast, never the RM analysis or product list.
         own={k:f[k] for k in ('flow','expense','cash','first','low','minimum','back','negative','buffer','deficit','need')}
         return {**base,**own,'sent':st['sent'],'exchange':inquiry.view(f,st,False)}
-    base.update(signal=monitor.signal(i,st),radarAI=radar_ai.enabled(),
+    alert=radar_inbox.alert_view(u,st)
+    base.update(signal=monitor.signal(i,st,context=bool(alert)),radarAI=radar_ai.enabled(),
                 changes=st.get('changes',[]),hasHistory=bool(st.get('reviews')),
                 hasDraft=bool(st.get('draft')),canRestore=bool(f and (st.get('run') or {}).get('key')))
+    if st.get('radarContext') and not alert:
+        last=monitor.signal(i,st,context=True)
+        if last and last['kind']!='baseline':base['radarContext']=last
     if not journey.visible(u,i,st):
-        alert=st.get('alert')
-        if alert:alert={k:alert[k] for k in ('seen','when','reason')}
         return dict(**base,pendingAnalysis=True,exchange=inquiry.input_view(i,st,True),
                     alert=alert,run=None,draft=None,reviews=[])
     # RM display only. Keep this context out of model requests.
@@ -214,7 +216,7 @@ def state(u,i,st):
     brief=dict(months=int(raw['so_thang_hoat_dong']),staff=int(raw['so_nhan_su']))
     return {**f,**base,'business':brief,'sent':st['sent'],'exchange':inquiry.view(f,st,True),
             'decision':inquiry.decision(f,st),'draft':st['draft'],'reviews':st.get('reviews',[]),
-            'run':st['run'],'alert':None}
+            'run':st['run'],'alert':alert}
 
 @app.get('/')
 def index():
@@ -272,17 +274,23 @@ def portfolio(u,group='all'):
         f=s.get('financials') if s.get('run') else None
         if not f:
             f=dict(**engine.profile(i),cat='pending',need=None,first=None,negative=None,cash=[])
+        unread=radar_inbox.unread(u,s)
         result.append({k:f[k] for k in ('id','name','industry','cat','need','first','negative','cash','house','scope')}|
-           {'rev':s['rev'],'phase':phase,'signal':monitor.signal(i,s),'alert':bool(s.get('alert') and not s['alert']['seen']),
+           {'rev':s['rev'],'phase':phase,'signal':monitor.signal(i,s,context=unread),'alert':unread,
             'responded':(inquiry.pending(s) or {}).get('status')=='answered',
-            'waiting':bool(phase in ('active','submitted','ready') or (inquiry.pending(s) or {}).get('status')=='answered' or s.get('alert') and not s['alert']['seen'] or s['request'] or s['draft'] and s['draft']['status'] in ('pending','approved') or 'received' in s['docs'].values())})
+            'waiting':bool(phase in ('active','submitted','ready') or (inquiry.pending(s) or {}).get('status')=='answered' or unread or s['request'] or s['draft'] and s['draft']['status'] in ('pending','approved') or 'received' in s['docs'].values())})
     return result
 @app.get('/api/portfolio')
 def portfolio_view(u=Depends(rm),group:Group='all'):
     with store.LOCK:return portfolio(u,group)
 @app.get('/api/updates')
-def updates(u=Depends(rm),group:Group='all'):
-    with store.LOCK:return {i:s['rev'] for i,s in visible_states(u,group)}
+def updates(u=Depends(rm),group:Group='all',notify:bool=False):
+    versions,unread={},[]
+    with store.LOCK:
+        for i,s in visible_states(u,group):
+            versions[i]=s['rev']
+            if notify and radar_inbox.unread(u,s) and not interview.locked(i,s):unread.append(i)
+    return dict(versions=versions,unread=unread) if notify else versions
 
 @app.get('/api/export.csv')
 def export(u=Depends(rm),group:Group='all'):
@@ -322,6 +330,7 @@ def consent(b:Consent,u=Depends(actor)):
         journey.discard(case=b.id)
         previous=reports.stamp(s.get('intake')) if s.get('intake') else ''
         if not b.give:radar_ai.discard(s)
+        s.pop('radarContext',None)
         s.update(intake=None,financials=None,limits=None,thread=[],reviews=[],changes=[],alert=None,consent=b.give,grantedBy='[ĐẠI_DIỆN_01]',grantedAt=store.now(),draft=None,run=None,sent=None,request=None)
         scope='Chỉ lời khai' if b.id==store.NEW_INTAKE else 'Dữ liệu SME, sao kê và CIC giả lập · tư vấn vốn lưu động'
         store.save(u,b.id,s,'Đồng ý' if b.give else 'Rút đồng ý',' · '.join(filter(None,[previous,scope])))
@@ -404,7 +413,10 @@ def conduct(b,u,*,legacy):
         if b.id==store.NEW_INTAKE and b.action in ('stop','reset'):
             s.update(consent=False,grantedBy='',grantedAt='')
         if b.action in ('start','reset'):
-            if b.id==interview.THIN:s.update(run=None,financials=None,limits=None,thread=[],request=None,alert=None,reviews=[])
+            if b.id==interview.THIN:
+                radar_ai.discard(s)
+                s.pop('radarContext',None)
+                s.update(run=None,financials=None,limits=None,thread=[],request=None,alert=None,reviews=[])
         if b.action in ('start','reset','follow','review','submit','stop','quick','statement','edit','resume','answer'):
             s.update(run=None,financials=None,limits=None)
         prior=s.get("intake")
@@ -529,9 +541,7 @@ def adjust(b:Adjustment,u=Depends(rm)):
 def acknowledge(b:Version,u=Depends(rm)):
     with store.LOCK:
         s=store.ensure(u,b.id,b.rev)
-        if not s.get('alert') or s['alert']['seen']:raise HTTPException(409,'Không có cảnh báo mới.')
-        s['alert']['seen']=True
-        store.save(u,b.id,s,'Đã xem biến động dự báo')
+        radar_inbox.acknowledge(u,b.id,s)
         return state(u,b.id,s)
 @app.get('/api/analysis/history')
 def analysis_history(u=Depends(rm)):
@@ -579,7 +589,7 @@ def review(b:AnalysisRequest,u=Depends(rm)):
     with store.LOCK:
         monitor.require_current()
         s=store.ensure(u,b.id,b.rev)
-        journey.record(b.id,s,result,'Tính lại phương án')
+        journey.record(b.id,s,result,'Tính lại phương án',actor=u)
         store.save(u,b.id,s,'Phân tích',journey.audit_info(result))
         journey.discard(token=u['token'])
         journey.reveal(u,b.id,s)

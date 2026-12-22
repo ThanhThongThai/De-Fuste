@@ -177,7 +177,14 @@ The local screen can return `signal.need` while the row still has `cat="pending"
 | `kind`, `entryKind` | Origin (`baseline`, `source`, `expense`, `income` or `undo`) and underlying adjustment (`expense`, `income` or null). |
 | `week`, `amount` | Adjustment week and positive amount in VND. Both are null when there is no individual adjustment. |
 | `sourceChange` | For one aligned weekly source edit only. Includes `kind` (income or expense), `week` and signed `delta` in VND. This is a forecast revision, distinct from `signal.delta`, the change in funding need. |
+| `previousFirst` | Prior first negative week, null if the previous schedule had none. Absent without a comparable schedule. |
+| `bankChange` | Optional `transactions` and `accounts` flags. Reconcile against the forecast. No account identifiers or transaction rows are exposed. |
+| `productChange` | True when a material product change requires the RM to revisit the terms. |
 | `autoReview` | Optional RM-only result of the server-side worker, described below. |
+
+**Per-account notifications.** By default, `GET /api/updates` returns the existing revision map. Add `notify=true` for `{"versions":{"SME1091":2},"unread":["SME1091"]}` (abbreviated). Scope, selected group and consent apply to both fields. The same RM account shares read status across sessions. Another RM retains their own unread status. Acknowledging a change leaves the financial revision, open scenarios and chat context intact. An already read or stale acknowledgment returns 409.
+
+**After analysis.** The RM who completed the analysis sees the new baseline. The last matching event remains available in `radarContext` on the open case for follow-up questions. Other RMs can still read it in `signal` until acknowledged. A new event supersedes this context. Withdrawing consent clears it. Neither field is returned to an SME.
 
 **Optional event review.** After a qualifying change, read `signal.autoReview.status` on the open case or portfolio row. It can be `pending`, `ready`, `budget` or `unavailable`. Missing means no automatic review for this event. These states do not change the HTTP status of a successful entry. Poll the case or portfolio while pending, since completion does not advance `rev` or the `/api/updates` counters.
 
@@ -605,7 +612,7 @@ The RM decides whether to approve the text. Only the approving RM can send that 
 | GET | `/api/me` | Signed in | — | Account details as in section 1 |
 | GET | `/api/current` | Signed in | — | Open case state as in section 2 |
 | GET | `/api/portfolio` | RM | `group` = `all` or `demo` | Consenting profiles in scope with `id, name, cat, need, first, negative, rev, phase, waiting, alert` and an optional [signal](#radar) |
-| GET | `/api/updates` | RM | `group` | `id → rev` mapping to refresh the list |
+| GET | `/api/updates` | RM | `group`, `notify` | Revision map or, with `notify=true`, revisions and unread case IDs |
 | GET | `/api/export.csv` | RM | `group` | Masked CSV containing ID, category, first negative week, negative week count and need |
 | GET | `/api/history` | RM | — | Activity log with actor, timestamp, event and digest |
 | POST | `/api/interview/brief` | RM | `id, rev, live` | AI assessment of a submitted intake or a notice |

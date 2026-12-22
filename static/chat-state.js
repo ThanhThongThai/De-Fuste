@@ -64,7 +64,11 @@ function chatFailed(kind,q,err){
  const msg=requestError(err),blocked=/nhận dạng|định danh|mật khẩu|bí mật|hồ sơ khác|personal (?:data|information)|password|identity|secret|another (?:case|customer|profile)/i.test(msg)
  const field=kind==='iv'?$('#ivInput'):$('#question')
  S.failedChat={kind,q,id:S.c.id}
- root.insertAdjacentHTML('beforeend',`<div id="chatFailure" class="chatFail"><div class="${blocked?'chatRedacted':'chatOldQ'}">${blocked?'Nội dung cần sửa · Chỉ bạn xem được':esc(q)}</div><div class="chatProblem" role="alert"><b>${err.name==='AbortError'?'Đã dừng chờ':'Chưa nhận được phản hồi'}</b><p>${esc(msg)}</p><div class="chatRetry">${blocked?'':btn('msgRetry','Gửi lại','RefreshCcw','btn')}${btn('msgEdit','Sửa tin nhắn','Pencil','lnk')}${btn('msgDismiss','Bỏ qua','','lnk')}</div></div></div>`)
+ // A rejected assumption needs a correction, not another paid attempt.
+ const clarify=kind==='rm'&&err.status===422
+ const title=clarify?'Cần làm rõ':err.name==='AbortError'?'Đã dừng chờ':'Chưa nhận được phản hồi'
+ const retry=blocked||clarify?'':btn('msgRetry','Gửi lại','RefreshCcw','btn')
+ root.insertAdjacentHTML('beforeend',`<div id="chatFailure" class="chatFail"><div class="${blocked?'chatRedacted':'chatOldQ'}">${blocked?'Nội dung cần sửa · Chỉ bạn xem được':esc(q)}</div><div class="chatProblem" role="alert"><b>${title}</b><p>${esc(msg)}</p><div class="chatRetry">${retry}${btn('msgEdit','Sửa tin nhắn','Pencil','lnk')}${btn('msgDismiss','Bỏ qua','','lnk')}</div></div></div>`)
  if(field&&!field.value)field.value=q
  const box=kind==='rm'?$('.deskFeed'):root
  box.scrollTop=box.scrollHeight
@@ -75,7 +79,7 @@ function messageAction(a){
  const field=failed.kind==='iv'?$('#ivInput'):$('#question')
  if(!field)return
  if(a==='msgDismiss'){
-    if(field.value===failed.q)field.value=''
+    if(field.value===failed.q){field.value='';S.rmDrafts?.delete(failed.id)}
     return chatRemoveError()
  }
  if(!field.value)field.value=failed.q

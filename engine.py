@@ -5,6 +5,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 from decimal import Decimal as D, ROUND_HALF_UP
 from functools import lru_cache,wraps
+from hashlib import sha256
 from threading import RLock
 from pathlib import Path
 from rules import in_scope, conditions, evaluate
@@ -31,7 +32,54 @@ def pct(v):
 
 TABLES=('CASES','PRODUCTS','WEEKS','DOCS','AR','AP','ORDERS','MONTH','LINKS')
 ADJUSTMENTS={}
-def load_snapshot():
+
+def bank_fingerprints(db, cases):
+    """Return only per-case digests. Bank evidence is not an extra forecast entry."""
+    out={i:dict(accounts=None,transactions=None) for i in cases}
+    # Canonical row order detects edits/deletions as well as inserts. Only fields
+    # used for reconciliation or historical capacity matter, not bank display
+    # names, free-form transaction notes, or account numbers. No raw rows persist.
+    accounts=defaultdict(sha256)
+    account_ids=set()
+    for row in db.execute("""SELECT sme_id,account_id,ngay_dau_ky,ngay_sao_ke,loai_tien,ty_gia_quy_doi_minh_hoa,
+            so_du_dau_ky_vnd,so_du_so_sach_vnd,so_du_kha_dung_vnd,giao_dich_cho_xu_ly_vnd
+            FROM bank_accounts ORDER BY sme_id,account_id"""):
+        i,account,start,end,currency,fx,opening,*amounts=row
+        if i not in out or not (account or '').strip() or account in account_ids:
+            raise ValueError('Invalid bank account ID')
+        account_ids.add(account)
+        if (not currency or len(currency)!=3 or not currency.isascii() or
+                not currency.isalpha() or not currency.isupper()):
+            raise ValueError('Invalid account currency')
+        if fx and (not D(fx).is_finite() or D(fx)<=0):
+            raise ValueError('Invalid conversion rate')
+        # Supplementary currency accounts may omit both opening fields.
+        statement=DAY(end)
+        if statement.isoformat()!=end or (start and DAY(start)>statement):
+            raise ValueError('Invalid account statement')
+        initial=int(opening) if opening else None
+        accounts[i].update(repr((account,start,end,currency,fx,initial,*map(int,amounts))).encode())
+    for i,stamp in accounts.items():
+        out[i]['accounts']=stamp.hexdigest()
+
+    # Stream groups via the SME index and sort just one profile's entries at a
+    # time. JSON escapes embedded line breaks. Reject ambiguous ownership and
+    # duplicate transaction IDs within a statement, not equal-value transfers.
+    for i,payload,invalid in db.execute("""
+            SELECT sme_id,
+                group_concat(json_array(txn_id,account_id,ngay,huong,so_tien_vnd,loai,doi_tac,trang_thai),char(10)),
+                count(*)<>count(DISTINCT txn_id) OR max(
+                    trim(txn_id)='' OR account_id IS NULL OR
+                    (sme_id,account_id) NOT IN (SELECT sme_id,account_id FROM bank_accounts) OR
+                    ngay IS NULL OR ngay IS NOT date(ngay,'+0 days') OR
+                    so_tien_vnd IS NULL OR so_tien_vnd='' OR so_tien_vnd GLOB '*[^0-9]*')
+            FROM bank_transactions GROUP BY sme_id"""):
+        if invalid:raise ValueError('Invalid transaction')
+        canonical='\n'.join(sorted(payload.split('\n')))
+        out[i]['transactions']=sha256(canonical.encode()).hexdigest()
+    return out
+
+def load_snapshot(*, include_bank=False):
     db=sqlite3.connect(DATA.as_uri()+"?mode=ro",uri=True,timeout=2)
     db.row_factory=sqlite3.Row
     def rows(sql):
@@ -54,7 +102,10 @@ def load_snapshot():
         # Presence in the synthetic export is evidence only in the positive direction.
         LINKS={r['sme_id']:True for r in rows("select distinct sme_id from bank_accounts where ngan_hang='VPBank'")}
         tables=locals()
-        return {k:tables[k] for k in TABLES}
+        snapshot={k:tables[k] for k in TABLES}
+        if include_bank:
+            snapshot['BANK']=bank_fingerprints(db,CASES)
+        return snapshot
     finally:
         db.close()
 

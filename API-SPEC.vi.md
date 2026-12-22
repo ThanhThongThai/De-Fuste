@@ -152,6 +152,9 @@ Hồ sơ có thể có `signal.need` khi dòng danh mục vẫn ghi `cat="pendin
 | `kind`, `entryKind` | Nguồn thay đổi (`baseline`, `source`, `expense`, `income` hoặc `undo`) và loại điều chỉnh liên quan (`expense`, `income` hoặc null). |
 | `week`, `amount` | Tuần điều chỉnh và số tiền dương tính bằng đồng. Cả hai là null khi không có điều chỉnh riêng lẻ. |
 | `sourceChange` | Khi đối chiếu được một thay đổi tuần duy nhất, trả `kind` (income hoặc expense), `week` và `delta` có dấu theo đồng. Đây là chênh lệch thu hoặc chi dự báo. `signal.delta` là chênh lệch nhu cầu vốn. |
+| `previousFirst` | Tuần âm đầu tiên trước thay đổi. Giá trị null nếu lịch cũ không có tuần âm. Bỏ qua nếu thiếu mốc so sánh. |
+| `bankChange` | Hai cờ `transactions` và `accounts` khi cần đối chiếu dữ liệu ngân hàng với dự báo. Không trả mã tài khoản hay từng giao dịch. |
+| `productChange` | True nếu thay đổi của sản phẩm yêu cầu RM rà soát điều khoản. |
 | `autoReview` | Kết quả kiểm tra nền tùy chọn dành riêng cho RM. |
 
 **Kiểm tra biến động.** Đọc `signal.autoReview.status` từ hồ sơ hoặc danh mục. Các trạng thái gồm `pending` (đang chờ), `ready` (đã kiểm tra), `budget` (hết lượt), `unavailable` (chưa có kết quả đủ căn cứ). Nếu thiếu trường này, sự kiện không có nhận định tự động. Lỗi AI không đổi mã HTTP của giao dịch lưu thành công. Khi đang chờ, đọc lại hồ sơ hoặc danh mục vì hoàn thành nhận định không tăng `rev` hay bộ đếm `/api/updates`.
@@ -179,7 +182,11 @@ Gửi `POST /api/adjust` với `id` và `rev` hiện hành, `kind="expense"`, `w
 }
 ```
 
-Thay đổi làm mất hiệu lực kết quả phân tích, bản nháp và tư vấn đã duyệt hoặc đã gửi. `POST /api/ack` đánh dấu đã xem, giữ lại ước tính. Để hoàn tác, gửi `POST /api/adjust` với `id`, `rev` mới nhất và `kind="undo"`. Hoàn tác chỉ khôi phục số liệu. Lần phân tích hoàn tất tạo mốc đối chiếu mới. Phiên bản cũ hoặc không còn điều chỉnh để hoàn tác trả về 409.
+Thay đổi làm mất hiệu lực kết quả phân tích, bản nháp và tư vấn đã duyệt hoặc đã gửi. Để hoàn tác, gửi `POST /api/adjust` với `id`, `rev` mới nhất và `kind="undo"`. Hoàn tác chỉ khôi phục số liệu. Phiên bản cũ hoặc không còn điều chỉnh để hoàn tác trả về 409.
+
+**Thông báo theo tài khoản.** `GET /api/updates` mặc định giữ bảng phiên bản. Khi thêm `notify=true`, kết quả có dạng rút gọn `{"versions":{"SME1091":2},"unread":["SME1091"]}`. Cả hai trường đều giới hạn theo nhóm, quyền và sự đồng ý. `POST /api/ack` chỉ đánh dấu đã xem cho tài khoản RM đang dùng, giữ nguyên phiên bản tài chính, giả định và chat. Gửi lại yêu cầu đã xem hoặc dùng phiên bản cũ trả về 409.
+
+**Sau phân tích.** RM vừa phân tích thấy mốc tính mới và còn có thể hỏi tiếp từ `radarContext` của hồ sơ đang mở. RM khác vẫn thấy biến động chưa đọc trong `signal`. Biến động tiếp theo thay ngữ cảnh cũ. Khi khách rút đồng ý, ngữ cảnh được xóa. Phía SME không nhận hai trường này.
 
 ### 3. Ghi nhận hoặc rút đồng ý
 
@@ -512,7 +519,7 @@ Ví dụ 409:
 | GET | `/api/me` | Đã đăng nhập | — | Như mục 1. |
 | GET | `/api/current` | Đã đăng nhập | — | Trạng thái hồ sơ đang mở, như mục 2. |
 | GET | `/api/portfolio` | RM | `group` = `all` hoặc `demo` | Hồ sơ đã đồng ý trong phạm vi, gồm `id, name, cat, need, first, negative, rev, phase, waiting, alert` và [signal](#radar) nếu có. |
-| GET | `/api/updates` | RM | `group` | Bảng `id → rev` để làm mới danh sách. |
+| GET | `/api/updates` | RM | `group`, `notify` | Mặc định trả bảng phiên bản. Khi `notify=true`, trả phiên bản và mã hồ sơ chưa đọc. |
 | GET | `/api/export.csv` | RM | `group` | CSV đã che: mã, nhóm, tuần âm, số tuần âm, nhu cầu. |
 | GET | `/api/history` | RM | — | Nhật ký: người, thời điểm, sự kiện, mã băm. |
 | POST | `/api/interview/brief` | RM | `id, rev, live` | Nhận định AI về phiếu đã gửi. |
