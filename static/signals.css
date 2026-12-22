@@ -1,100 +1,128 @@
-/* RM-only panel. Saved analyses and preliminary screening have separate scopes. */
+/* Cash radar and the RM workspace share the same screening summary. */
 .sgPanel {
   --sg-accent:#00664f;
-  --sg-band:#f1f9f6;
-  margin:0 0 20px;
+  --sg-pad:20px;
+  margin-bottom:20px;
+  padding:12px var(--sg-pad);
   color:var(--ink);
   border-color:#c6ddd6;
   font-size:14px;
-  line-height:1.5;
+  line-height:1.45;
   container-type:inline-size;
   overflow-wrap:anywhere;
 }
-.sgPanel.sgChanged { --sg-accent:#814610; --sg-band:#fff6e8; border-color:#e9d2ae }
-.sgHead,.sgActions,.sgFoot,.sgHead h2,.sgWeeks,#signalPages {
+.sgPanel.sgChanged { --sg-accent:#904708; border-color:#ebd1ad }
+.sgTop,.sgHead,.sgHead h2,.sgCase,.sgFoot,.sgActions,#signalPages {
   display:flex;
   align-items:center;
   flex-wrap:wrap;
-  gap:6px 14px;
+  gap:5px 14px;
 }
-.sgHead {
-  padding:10px 20px;
-  border-radius:inherit;
-  border-bottom-left-radius:0;
-  border-bottom-right-radius:0;
-  background:var(--sg-band);
-  font-size:13px;
-  font-weight:550;
-  color:#415954;
-}
-.sgHead h2 { font-size:16px; gap:7px; color:var(--sg-accent); margin:0 }
-.sgHead .sgNew { color:var(--sg-accent); font-weight:680 }
-.sgHead button { margin-left:auto; min-height:32px }
-.sgNote:empty,html[lang="vi"] .sgCopy[lang="en"],html[lang="en"] .sgCopy[lang="vi"] { display:none }
-.sgNote { margin:0 18px 12px; padding:12px 14px; background:#f1f9f6; border-left:3px solid #06755a; border-radius:6px; color:#103934 }
-.sgBy { display:inline-block; color:#00634e; font-weight:700; margin-right:10px }
-.sgTrial { margin:5px 0; color:#294845; font-variant-numeric:tabular-nums }
-.sgQuestion b { margin-right:5px }
-.sgStatus { font-size:13px }
-@media(max-width:540px){.sgNote{margin:0 10px 10px;padding:10px 12px}}
-.sgPanel button:focus-visible,#signalMatches button:focus-visible,#signalPages button:focus-visible {
-  outline:3px solid #125bba;outline-offset:2px
-}
-.sgBody {
-  display:grid;
-  grid-template-columns:minmax(0,1fr) minmax(0,1.65fr);
-  padding:16px 20px 12px;
-  align-items:center;
-  gap:12px;
-}
-.sgCase { display:grid; gap:3px; color:#425d58; font-size:13px }
-.sgCase strong { font-size:16px; color:var(--ink); margin-right:6px }
-.sgReason b { color:var(--sg-accent); margin-right:6px }
-.sgReason span { display:inline-block }
-.sgWeeks { gap:0 16px; font-variant-numeric:tabular-nums }
+.sgTop { gap:0 18px }
+.sgTop>* { flex-basis:100% }
+.sgTop .sgHead { flex:1 1 auto; order:-2 }
+.sgTop:has(>.sgReason) .sgHead { flex-grow:0 }
+.sgTop>.sgReason { flex:1 1 auto; order:-2; font-size:13px }
+.sgAck { flex-basis:auto; min-height:32px; order:-1; color:var(--deep); margin-left:auto }
+.sgHead,.sgCase { font-size:13px; color:#425d58 }
+.sgHead h2 { font-size:16px; gap:8px; color:var(--sg-accent); margin:0 }
+.sgHead .sgNew { color:var(--sg-accent); font-weight:660 }
+.sgHead button { margin-left:auto; min-height:32px; color:var(--deep) }
+.sgCase { margin-top:9px; gap:4px 8px }
+.sgCase strong { color:var(--ink); font-size:16px }
+.sgReason { border-left:1px solid #cddbd7; padding-left:14px; font-weight:540; color:#344f49 }
+.sgCase .sgReason { margin-left:6px }
 .sgPanel dl {
   display:flex;
-  align-self:stretch;
-  flex-wrap:wrap;
+  gap:12px 0;
   margin:0;
-  row-gap:10px;
+  flex-wrap:wrap;
+  font-variant-numeric:tabular-nums;
 }
-.sgPanel dl>div {
-  flex:1 1 auto;
+.sgPanel .sgMetrics { padding:14px 0 }
+.sgPanel dl>div { flex:1 1 auto; min-width:0; padding-right:12px }
+.sgPanel dl>div+div { border-left:1px solid var(--border); padding-left:clamp(14px,2cqw,28px) }
+.sgPanel dl>div:last-child { padding-right:0 }
+.sgPanel dt { font-weight:520; font-size:13px; color:#48615d }
+.sgPanel dd { margin:4px 0 0; font-weight:670; line-height:1.25 }
+.sgMetrics dd { font-size:19px; letter-spacing:-.025em }
+.sgNeed dt { color:var(--deep); font-weight:650 }
+.sgNeed dd { color:var(--deep); font-weight:760; font-size:clamp(21px,2.4cqw,26px) }
+.sgIncrease dd { color:#9a400c }
+.sgBalance,.sgAdvice { font-weight:580; margin-bottom:8px }
+.sgNote:empty,html[lang="vi"] .sgCopy[lang="en"],html[lang="en"] .sgCopy[lang="vi"] { display:none }
+.sgNote { display:flex; align-items:center; gap:7px; color:#00664f; margin-bottom:10px }
+@container (min-width: 945px) {
+  .sgNote:has(.sgStatus) { flex-basis:auto; order:-2; margin:0 }
+}
+.sgStatus { font-weight:560; font-size:13px }
+.sgCopy {
+  width:100%;
+  padding:8px 14px 10px;
+  background:#f1f9f6;
+  border-radius:10px;
+  color:#103934;
+}
+.sgFinding { flex:1 1 320px; font-size:14px }
+.sgBy,.sgFinding .icon { color:#00634e; font-weight:700; margin-right:6px }
+.sgFinding .icon { display:inline; vertical-align:-3px }
+.sgQuestion { margin-top:2px; color:#294845 }
+.sgQuestion b { margin-right:5px }
+.sgPanel summary {
   display:flex;
-  justify-content:center;
-  flex-direction:column;
-  border-left:1px solid var(--border);
-  padding-left:16px;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  min-height:30px;
+  gap:2px 14px;
+  font-size:13px;
+  cursor:pointer;
+  list-style:none;
 }
-.sgPanel dt { font-size:13px; color:#415954 }
-.sgPanel dd { margin:3px 10px 0 0; font-weight:640; font-variant-numeric:tabular-nums }
-.sgNeed dd { font-weight:760; color:var(--deep); font-size:16px }
-.sgIncrease dd { color:#9a440e }
-.sgFoot { justify-content:space-between; padding:0 20px 14px }
-.sgFoot>div:first-child { flex:1 1 285px; font-size:13px }
-.sgFoot strong { font-weight:600 }
-.sgFoot small { color:#445e59; display:block; font-size:12.5px }
+.sgToggle { display:inline-flex; align-items:center; gap:5px; font-weight:620; color:var(--deep); min-height:30px }
+.sgPanel summary::-webkit-details-marker { display:none }
+.sgPanel summary:hover .sgToggle { text-decoration:underline; text-underline-offset:3px }
+.sgPanel details[open] .sgToggle svg { transform:rotate(180deg) }
+.sgTrial p { font-variant-numeric:tabular-nums; margin:2px 0 6px }
+.sgBasis { flex:1 1 420px; min-width:0 }
+.sgBasis dl { padding-top:12px }
+.sgBasis p { color:#445e59; margin-top:6px; font-size:13px }
+.sgPanel :is(button,summary):focus-visible,#signalMatches button:focus-visible,#signalPages button:focus-visible {
+  outline:3px solid #125bba; outline-offset:2px;
+}
+.sgFoot { border-top:1px solid var(--border); padding-top:10px; align-items:flex-start; gap:6px 20px }
+.sgContext { flex:1 1 300px; color:#445e59; font-size:13px }
+.sgExpired { display:block; color:#824810 }
 .sgActions { gap:8px }
 .sgPanel .btn { font-size:13px; min-height:38px }
 #signalMatches button { width:100%; overflow-wrap:anywhere }
 #signalMatches button small { display:block; font-variant-numeric:tabular-nums }
 #signalPages { margin:auto; justify-content:center }
-@container (max-width: 900px) {
-  .sgBody { grid-template-columns:1fr }
-  .sgPanel dl>div:first-child { border-left:none; padding-left:0 }
-  .sgPanel dl>div { padding-left:10px }
-  .sgCase { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 16px }
-  .sgHead button { margin-left:0 }
+@container (max-width: 840px) {
+  .sgTop>.sgReason { order:0; flex-basis:100%; border:0; padding:0; margin-top:4px }
+  .sgMetrics dd { font-size:17px }
+  .sgNeed dd { font-size:21px }
+  .sgPanel dl>div+div { padding-left:12px }
 }
-@container (max-width: 560px) {
-  .sgHead,.sgFoot,.sgBody { padding-inline:14px }
-  .sgHead { gap:4px 12px; padding-block:9px }
-  .sgHead h2 { flex-basis:100% }
-  .sgBody { padding-block:10px; gap:9px }
-  .sgPanel dl { border-block:1px solid var(--border); padding-block:7px; display:grid; gap:3px }
-  .sgPanel dl>div { flex-direction:row; justify-content:space-between; align-items:baseline; border:0; padding:0; gap:8px }
-  .sgPanel dd { margin:0; text-align:right }
+@container (max-width: 710px) {
+  .sgTop { align-items:flex-start; gap:0 8px }
+  .sgHead h2 { min-height:32px }
+  .sgPanel .sgMetrics>div { flex-basis:100%; padding:0; border:0 }
+  .sgPanel .sgMetrics :is(.sgFirst,.sgCount) { flex-basis:50% }
+  .sgPanel .sgMetrics .sgCount { border-left:1px solid var(--border); padding-left:12px }
+  .sgCase .sgReason { flex-basis:100%; margin:0; padding:0; border:0 }
   .sgActions { width:100% }
   .sgActions .btn { min-height:42px; white-space:normal; flex:1 1 auto; padding-inline:10px }
 }
+@container (max-width: 920px) {
+  .sgBasis dl { display:grid; grid-template-columns:1fr; gap:4px }
+  .sgBasis dl>div,.sgBasis dl>div+div { display:flex; flex-wrap:wrap; gap:0 8px; justify-content:space-between; padding:0; border:0 }
+  .sgBasis dd { margin:0 }
+}
+@container (max-width: 500px) {
+  .sgHead { gap:4px 10px }
+  .sgHead h2 { font-size:15px }
+  .sgPanel .sgMetrics { padding:12px 0; row-gap:9px }
+  .sgCopy { padding-inline:10px }
+}
+@media(max-width:540px) { .sgPanel { --sg-pad:14px } }

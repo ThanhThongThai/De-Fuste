@@ -27,7 +27,7 @@ function signalEvent(s){
    const label=x.kind==='income'?'Dự báo thu':'Dự báo chi'
    return `${label} · ${x.delta>0?'+':'−'}${esc(cash(Math.abs(x.delta)))} · Tuần ${esc(x.week)}`
  }
- if(s.kind==='source')return s.previousNeed==null?'Chưa có mốc đối chiếu':''
+ if(s.kind==='source')return 'Dữ liệu tham chiếu đã thay đổi'+(s.previousNeed==null?' · Chưa có mốc đối chiếu':'')
  const incoming=(s.entryKind||s.kind)==='income'
  const label=s.kind==='undo'?(incoming?'Hoàn tác khoản thu':'Hoàn tác khoản chi'):
    (incoming?'Khoản thu mới':'Khoản chi mới')
@@ -94,9 +94,13 @@ function reviewCopy(s,review,lang){
  const verb=en?{lower:'falls to',higher:'rises to',unchanged:'stays at'}:{lower:'giảm còn',higher:'tăng lên',unchanged:'giữ ở mức'}
  const remaining=t.first?(en?`first negative in week ${t.first} · ${t.negative} negative ${t.negative===1?'week':'weeks'}`:`âm từ tuần ${t.first} · ${t.negative} tuần âm`):(en?'no negative weeks':'không có tuần âm')
  return `<div class="sgCopy" lang="${lang}" translate="no">
-  <div><span class="sgBy">${en?'AI review':'Nhận định AI'}</span><strong>${esc(finding[review.timing])}</strong></div>
-  <div class="sgTrial">${esc(assumption)}, ${en?'the projected need':'nhu cầu dự kiến'} ${esc(verb[review.effect])}
-  <b>${esc(amount(t.need))}</b> · ${esc(remaining)}.</div>
+  <details class="sgTrial"><summary>
+   <span class="sgFinding">${ic('Sparkles',16)}<span class="sgBy">${en?'AI review':'Nhận định AI'}</span> <strong>${esc(finding[review.timing])}</strong></span>
+   <span class="sgToggle">${en?'View scenario':'Xem giả định'}${ic('ChevronDown',15)}</span>
+  </summary>
+   <p>${esc(assumption)}, ${en?'the projected need':'nhu cầu dự kiến'} ${esc(verb[review.effect])}
+   <b>${esc(amount(t.need))}</b> · ${esc(remaining)}.</p>
+  </details>
   <div class="sgQuestion"><b>${en?'Ask the customer':'Hỏi khách hàng'}</b> ${esc(review.questions[lang])}</div>
  </div>`
 }
@@ -105,10 +109,10 @@ function reviewNote(s){
  const r=s.autoReview
  if(!r)return ''
  if(r.status==='ready')return reviewCopy(s,r,'vi')+reviewCopy(s,r,'en')
- const notice={pending:'AI đang kiểm tra một giả định. Bạn có thể tiếp tục làm việc.',
-   budget:'Đã chạm giới hạn kiểm tra AI. Chỉ hiển thị kết quả tính toán.',
-   unavailable:'Chưa có nhận định AI đủ căn cứ. Chỉ hiển thị kết quả tính toán.'}
- return '<span class="sgStatus">'+esc(notice[r.status]||notice.unavailable)+'</span>'
+ const notice={pending:'AI đang kiểm tra giả định…',
+   budget:'Đã hết lượt kiểm tra AI.',
+   unavailable:'Chưa có nhận định AI đủ căn cứ.'}
+ return ic(r.status==='pending'?'Sparkles':'Info',16)+'<span class="sgStatus">'+esc(notice[r.status]||notice.unavailable)+'</span>'
 }
 
 function updateReview(c){
@@ -124,28 +128,38 @@ function signalPanel(c,summary=null){
  const prior=s.previousNeed!=null&&s.delta!=null
  const metric=(title,v,cl='')=>`<div class="${cl}"><dt>${title}</dt><dd>${esc(v)}</dd></div>`
  const risk=!s.first&&s.need?'Hụt đệm':cats[s.cat][0]
- const label=s.kind==='baseline'?risk:s.kind==='source'?'Dữ liệu tham chiếu đã thay đổi':'Dữ liệu đã thay đổi'
- const measured=s.asof?` · Ngày dữ liệu ${esc(fmtDate(s.asof))}`:''
- const event=signalEvent(s)
+ const reason=s.kind==='baseline'?risk:signalEvent(s)
+ const timing=s.first?metric('Tuần âm đầu tiên',s.first,'sgFirst')+metric('Số tuần âm',s.negative+' / 26','sgCount'):''
+ // The case workspace already shows the company above this panel.
+ const subject=detail?'':`<div class="sgCase"><strong translate="no">${esc(c.name)}</strong><span>${esc(c.id)}</span><span class="sgReason">${reason}</span></div>`
  return `<section class="card sgPanel${unread?' sgChanged':''}" aria-labelledby="sgTitle">
-  <div class="sgHead"><h2 id="sgTitle">${ic('BellRing',18)}Cảnh báo dòng tiền</h2>${summary||''}
-  ${detail&&unread?btn('ack','Đã xem','Check','lnk'):''}</div>
-  <div class="sgBody">
-   <div class="sgCase"><div><strong translate="no">${esc(c.name)}</strong> <span>${esc(c.id)}</span></div>
-    <div class="sgReason"><b>${label}</b>${event?` <span>${event}</span>`:''}</div>
-    <div class="sgWeeks">${signalTiming(s)}</div>
-   </div>
-   <dl>${prior?metric('Trước thay đổi',cash(s.previousNeed)):metric('Thiếu trước đệm',cash(s.deficit))}
-    ${metric('Nhu cầu gồm đệm',cash(s.need),'sgNeed')}
-    ${prior?metric('Mức thay đổi',signalChange(s),s.delta>0?'sgIncrease':''):metric('Mức đệm',cash(s.buffer))}
+  <div class="sgTop">
+   <div class="sgHead"><h2 id="sgTitle">${ic('BellRing',18)}Cảnh báo dòng tiền</h2>${summary||''}</div>
+   ${detail?`<span class="sgReason">${reason}</span>`:''}
+   ${detail&&unread?btn('ack','Đánh dấu đã xem','Check','lnk sgAck'):''}
+   ${subject}
+   <dl class="sgMetrics">
+    ${metric('Nhu cầu vốn gồm đệm',cash(s.need),'sgNeed')}
+    ${prior?metric('Thay đổi nhu cầu',signalChange(s),s.delta>0?'sgIncrease':''):''}
+    ${timing}
    </dl>
+   ${timing?'':`<div class="sgBalance">${signalTiming(s)}</div>`}
+   <div class="sgNote" role="status" aria-atomic="true" data-sg-note="${esc(c.id)}" data-rev="${esc(c.rev)}">${reviewNote(s)}</div>
   </div>
-  <div class="sgNote" role="status" aria-atomic="true" data-sg-note="${esc(c.id)}" data-rev="${esc(c.rev)}">${reviewNote(s)}</div>
+  ${s.autoReview?'':`<div class="sgAdvice">${signalAdvice(s)}</div>`}
   <div class="sgFoot">
-   <div>${s.autoReview?'':'<strong>'+signalAdvice(s)+'</strong>'}
-    <small>Dự báo 26 tuần${measured} · Số liệu sơ bộ, chưa phải đề xuất vay.</small>
-    ${detail&&s.kind!=='baseline'?'<small>Bản nháp và tư vấn trước thay đổi đã hết hiệu lực.</small>':''}
-   </div>
+   <details class="sgBasis">
+    <summary>
+     <span class="sgContext">Dự báo sơ bộ 26 tuần${s.asof?' · Ngày dữ liệu '+esc(fmtDate(s.asof)):''} · Chưa phải đề xuất vay.
+      ${detail&&s.kind!=='baseline'?'<span class="sgExpired">Bản nháp và tư vấn cũ đã hết hiệu lực.</span>':''}
+     </span>
+     <span class="sgToggle">Xem căn cứ${ic('ChevronDown',15)}</span>
+    </summary>
+    <dl>${prior?metric('Trước thay đổi',cash(s.previousNeed)):''}
+     ${metric('Thiếu trước đệm',cash(s.deficit))}${metric('Mức đệm',cash(s.buffer))}
+    </dl>
+    <p>Đệm trừ số dư thấp nhất, tối thiểu bằng 0, làm tròn lên đến triệu.</p>
+   </details>
    <div class="sgActions">${signalButton(c,true)}${detail?'':signalButton(c,false)}</div>
   </div>
  </section>`

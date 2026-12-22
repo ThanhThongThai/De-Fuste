@@ -99,11 +99,46 @@ test('change, source, undo and buffer-only signals preserve amounts and missing 
   assert.doesNotMatch(ui.alertStrip(first),/NaN|Infinity|%|Tuần âm đầu/)
   const stale=row('SME1000',{kind:'source',previousNeed:null,delta:null})
   assert.match(ui.alertStrip(stale),/Chưa có mốc đối chiếu/)
-  assert.doesNotMatch(ui.alertStrip(stale),/Mức thay đổi|Không đổi/)
+  assert.doesNotMatch(ui.alertStrip(stale),/Thay đổi nhu cầu|Không đổi/)
   assert.match(ui.alertStrip({...c,alert:{seen:false}}),/data-a="ack"/)
   assert.doesNotMatch(ui.alertStrip({...c,alert:{seen:true}}),/data-a="ack"/)
   assert.equal(ui.alertStrip({...c,consent:false}),'')
   assert.equal(ui.alertStrip({...c,intake:{locked:true}}),'')
+})
+
+test('case alert leads with the buffered estimate and timing, retaining evidence and safety notices',()=>{
+  const c=row('SME1091',{first:1,negative:26,week:1,amount:22000000000,
+    previousNeed:5035000000,need:27035000000,delta:22000000000,autoReview:{status:'pending'}})
+  const ui=setup([c])
+  const html=ui.alertStrip(c)
+  const [primary,evidence]=html.split('<details class="sgBasis">')
+  assert.doesNotMatch(primary,/Công ty|Dữ liệu đã thay đổi|5\.035\.000\.000/)
+  assert.match(primary,/Khoản chi mới · 22\.000\.000\.000 đ · Tuần 1/)
+  assert.match(primary,/Nhu cầu vốn gồm đệm<\/dt><dd>27\.035\.000\.000 đ/)
+  assert.match(primary,/Thay đổi nhu cầu<\/dt><dd>\+22\.000\.000\.000 đ \(\+436,94%\)/)
+  assert.match(primary,/Tuần âm đầu tiên<\/dt><dd>1<\/dd>/)
+  assert.match(primary,/Số tuần âm<\/dt><dd>26 \/ 26/)
+  assert.match(primary,/Đánh dấu đã xem/)
+  const summary=evidence.split('</summary>')[0]
+  assert.match(summary,/Dự báo sơ bộ 26 tuần · Ngày dữ liệu 03\/12\/2026 · Chưa phải đề xuất vay\./)
+  assert.match(summary,/Bản nháp và tư vấn cũ đã hết hiệu lực\./)
+  assert.match(evidence,/Trước thay đổi<\/dt><dd>5\.035\.000\.000 đ/)
+  assert.match(evidence,/Thiếu trước đệm[\s\S]+Mức đệm/)
+  assert.match(ui.radarChanges(),/Công ty &amp; &lt;Sample&gt;/)
+  assert.equal(ui.text('Dự báo sơ bộ 26 tuần · Ngày dữ liệu 03/12/2026 · Chưa phải đề xuất vay.'),
+    'Preliminary 26-week forecast · As of 03/12/2026 · No loan recommendation.')
+  assert.equal(ui.text('Nhu cầu vốn gồm đệm'),'Funding need incl. buffer')
+  assert.equal(ui.requests.length,0)
+})
+
+test('a closed gap keeps its decrease and does not suggest a negative week',()=>{
+  const c=row('SME1091',{kind:'income',entryKind:'income',first:null,negative:0,cat:'stable',
+    need:0,deficit:0,delta:-4035000000,amount:5000000000})
+  const html=setup([c]).alertStrip(c)
+  assert.match(html,/Nhu cầu vốn gồm đệm<\/dt><dd>0 đ/)
+  assert.match(html,/−4\.035\.000\.000 đ \(−100%\)/)
+  assert.match(html,/Dự báo không âm và đủ đệm/)
+  assert.doesNotMatch(html,/sgIncrease|Tuần âm đầu|Số tuần âm/)
 })
 
 test('Draft AI question opens the matching RM case, focuses an editable draft and never sends',async()=>{
@@ -150,6 +185,8 @@ test('the automatic review distinguishes a trial from today’s estimate in both
   assert.match(html,/4\.335\.000\.000/)
   assert.match(html,/8 tuần âm/)
   assert.match(html,/Cần xác minh ngày nào/)
+  assert.match(html,/<details class="sgTrial"><summary>[\s\S]+?before the week 4 entry[\s\S]+?View scenario[\s\S]+?<\/summary>\s*<p>If /)
+  assert.match(html,/<\/details>\s*<div class="sgQuestion"><b>Hỏi khách hàng/)
   assert.match(html,/role="status"/)
   assert.equal(ui.requests.length,0)
   review.questions.en='<script>alert(0)</script>'
