@@ -61,10 +61,10 @@ function chatFailed(kind,q,err){
  const root=kind==='iv'?$('#ivThread'):kind==='rm'?$('.dkInner'):$('.messages')
  if(!root||!S.c?.consent)return
  chatRemoveError()
- const msg=requestError(err),blocked=/nhận dạng|định danh|mật khẩu|bí mật|hồ sơ khác/.test(msg)
+ const msg=requestError(err),blocked=/nhận dạng|định danh|mật khẩu|bí mật|hồ sơ khác|personal (?:data|information)|password|identity|secret|another (?:case|customer|profile)/i.test(msg)
  const field=kind==='iv'?$('#ivInput'):$('#question')
  S.failedChat={kind,q,id:S.c.id}
- root.insertAdjacentHTML('beforeend',`<div id="chatFailure" class="chatFail"><div class="chatOldQ">${blocked?'Nội dung cần sửa · Chỉ bạn xem được':esc(q)}</div><div class="chatProblem" role="alert"><b>${err.name==='AbortError'?'Đã dừng chờ':'Chưa nhận được phản hồi'}</b><p>${esc(msg)}</p><div class="chatRetry">${blocked?'':btn('msgRetry','Gửi lại','RefreshCcw','btn')}${btn('msgEdit','Sửa tin nhắn','Pencil','lnk')}${btn('msgDismiss','Bỏ qua','','lnk')}</div></div></div>`)
+ root.insertAdjacentHTML('beforeend',`<div id="chatFailure" class="chatFail"><div class="${blocked?'chatRedacted':'chatOldQ'}">${blocked?'Nội dung cần sửa · Chỉ bạn xem được':esc(q)}</div><div class="chatProblem" role="alert"><b>${err.name==='AbortError'?'Đã dừng chờ':'Chưa nhận được phản hồi'}</b><p>${esc(msg)}</p><div class="chatRetry">${blocked?'':btn('msgRetry','Gửi lại','RefreshCcw','btn')}${btn('msgEdit','Sửa tin nhắn','Pencil','lnk')}${btn('msgDismiss','Bỏ qua','','lnk')}</div></div></div>`)
  if(field&&!field.value)field.value=q
  const box=kind==='rm'?$('.deskFeed'):root
  box.scrollTop=box.scrollHeight
@@ -88,6 +88,6 @@ function optimisticAnswer(q){
  if(!root)return
  chatRemoveError()
  root.querySelector('.ivFree')?.remove()
- root.insertAdjacentHTML('beforeend',`<div class="ivAnswer" id="ivQueued"><span>Bạn · Đang gửi</span>${esc(q)}</div><div class="chatThinking" id="ivThinking" role="status">${ivMark()}${inlinePending('Đang trả lời…')}</div>`)
+ root.insertAdjacentHTML('beforeend',`<div class="ivAnswer" id="ivQueued"><span>Bạn · Đang gửi</span><span class="original" translate="no">${esc(q)}</span></div><div class="chatThinking" id="ivThinking" role="status">${ivMark()}${inlinePending('Đang trả lời…')}</div>`)
  root.scrollTop=root.scrollHeight
 }

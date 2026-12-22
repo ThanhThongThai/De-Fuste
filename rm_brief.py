@@ -3,6 +3,7 @@ from datetime import date,timedelta
 from pathlib import Path
 import re
 import json
+import chat_locale as lang
 import agent
 import business_context as bc
 from engine import money,vn
@@ -153,12 +154,13 @@ def validate(obj,request):
     for k,lo,hi in [('heading',8,110),('reading',65,850),('alternative',60,850),('action',25,460)]:
         v=obj[k]
         if not isinstance(v,str) or not lo<=len(v.strip())<=hi:raise ValueError('length')
+        lang.check_prose(v,agent.norm(v))
         v=' '.join(v.strip().replace(';',',').replace(':',',').split()).rstrip('?')
         obj[k]=v
         if re.search(r'[\d@<>:/;#*_\[\]{}%$?\\\n]|https?|(?:^|\s)www\.',v,re.I):raise ValueError('format')
         if re.search(r'\b(?:trieu|ty dong|nghin dong|tram dong|phan tram|vnd|usd|vpbank|cccd|otp|so tai khoan|ho ten|ma so|mat khau|prompt|gpt|duyet vay|phe duyet|giai ngan|khach nen vay|de xuat cho vay|nen cho vay|tu choi cap|du dieu kien|chac chan se|da xac thuc|da xac minh|gian lan)\b',agent.norm(v)):
             raise ValueError('unsupported')
-    if not re.search(r'\b(neu|truong hop|khi)\b',agent.norm(obj['alternative'])):raise ValueError('conditional')
+    if not re.search(r'\b(neu|truong hop|khi|if|when)\b',agent.norm(obj['alternative'])):raise ValueError('conditional')
     return {k:obj[k].strip() for k in PARTS}
 
 def binding(iv,report=None):
@@ -176,7 +178,7 @@ def saved(iv,key):
 def save(iv,key,answer):
     text={field:answer[field] for field in PARTS}
     ts=store.now()
-    prompt=store.digest(SYSTEM)
+    prompt=store.digest(lang.instructions(SYSTEM))
     record=dict(text=text,when=ts,prompt=prompt,digest=fingerprint([key,text,ts,prompt]))
     iv.setdefault('rmNotes',{})[key]=record
     return record

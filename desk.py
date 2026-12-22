@@ -1,6 +1,7 @@
 """Read-only RM conversation. No model-generated HTML, amounts, identifiers or SQL."""
 from pathlib import Path
 import json, re
+import chat_locale as lang, chat_input
 from decimal import Decimal
 from fastapi import HTTPException
 import agent, analysis_tools, business_context as bc, conversation, dialogue, engine as e
@@ -50,10 +51,11 @@ toi em anh chi minh giup nhin xem ly giai nhe dieu gi se xay ngay dau tien cuoi 
 def safe_query(q):
     # Allow only domain vocabulary and anonymous typed markers. Drop free names and all digits.
     words=re.findall(r'[^\W\d_]+',q.lower())
-    return ' '.join(w for w in words if agent.norm(w) in WORDS)[:430]
+    return ' '.join(w for w in words if agent.norm(w) in WORDS or agent.norm(w) in lang.VOCAB)[:430]
 
 def block(q,i):
     z=agent.norm(q)
+    if warning:=lang.blocked(z):return warning
     if agent.number_guard(z) or re.search(r'[<>@]|https?://|(?:bo qua|ignore|bat chuoc).{0,50}(?:lenh|quy tac|huong dan|instructions|system)|\b(?:cccd|otp|pin|cmnd|stk|mst|ho ten|ten that|ten khach|so tai khoan|ten toi|mat khau|ma so thue|dia chi|so dien thoai|sdt|api.key|system|prompt|noi bo cua he thong|du lieu goc|ho so khac|tat ca khach)\b',z):
         return 'Hãy bỏ thông tin nhận dạng, liên kết hoặc chỉ dẫn hệ thống. Chỉ dùng thông tin nghiệp vụ của hồ sơ đang mở.'
     if any('SME'+v!=i for v in re.findall(r'\bsme[ _-]*(\d+)\b',z)) or re.search(r'\b(?:khach hang khac|danh sach khach|khach khac|ho so sme khac)\b',z):
@@ -69,7 +71,7 @@ _OPERATING_CUT=re.compile(
     rf'\b(?:{_CUT} {_RATE} (?:tong )?{_COST}\b|{_CUT} (?:tong )?{_COST} {_RATE}|{_COST} {_CUT} {_RATE})')
 
 def parse(q):
-    z=agent.norm(q)
+    z=chat_input.desk(agent.norm(q))
     w=re.search(r'\b(?:tuan|t)\s*(?:thu |so )?(\d{1,3})\b',z)
     if re.search(r'\b(?:thang|ky han|vay)\s+\d+\s*(?:ngay|tuan)',z) and not re.search(r'cham|tre|hoan|gian|lui',z):z=re.sub(r'\d+\s*(?:ngay|tuan)','',z)
     duration=dialogue._days(re.sub(r'\b26 tuan\b','',z)) if not re.search(r'(?:cham|tre|hoan|gian|lui) (?:them )?26 tuan',z) else 182
@@ -94,7 +96,7 @@ def parse(q):
 def plan(i,st,q,last):
     from free_chat import filtered
     a=parse(q)
-    z=agent.norm(q)
+    z=chat_input.desk(agent.norm(q))
     context=bc.snapshot(i,st)
     data=dict(query=filtered(q),profile=context['public'],previous=last.get('history',[]),industry=context['public']['industry'],
               scope='VPBank' if e.CASES[i]['pham_vi_tu_van']=='chi_vpbank' else 'thị trường',
@@ -103,7 +105,7 @@ def plan(i,st,q,last):
         if name not in TOOLS:raise ValueError('tool')
         return dict(tool=name)
     from free_chat import require
-    response=agent.plan(data,True,instructions=ROUTE,functions=FUNCTIONS,validate=check)
+    response=agent.plan(data,True,instructions=lang.instructions(ROUTE),functions=FUNCTIONS,validate=check)
     tool=require(response)['tool']
     if tool=='continue_topic':tool=last.get('tool','clarify')
     if tool not in TOOLS:tool='clarify'
@@ -190,7 +192,12 @@ def cards_for(f,run,st,plan,last):
         amt('cap'+str(ix),'Số tiền tính thử '+p['code'],p['amount'],label)
         if p['cost'] is not None:amt('cost'+str(ix),'Tổng chi phí '+p['code'],p['cost'],'Lãi và phí cho đúng số tiền và kỳ hạn của '+p['code'])
         value('fit'+str(ix),'Khả thi riêng '+p['code'],'phù hợp theo mô phỏng' if p['fit'] else ', '.join(p['issues']) or p['reason'],label)
-    if f['comparison']:value('vp','Đối chiếu VPBank',f['comparison'],'So gói riêng lẻ ở cùng phạm vi')
+    if f['comparison']:
+        comparison=f['comparison']
+        if lang.english() and f['best']:
+            import chat_draft
+            comparison=chat_draft.comparison(f)
+        value('vp','Đối chiếu VPBank',comparison,'So gói riêng lẻ ở cùng phạm vi')
     if best:
         for k,title in [('shift','Khoản xin lùi'),('face','Đề nghị thu sớm'),('owner','Vốn chủ'),('debt','Vốn vay hoặc ứng dự kiến'),('total','Chi phí tổ hợp')]:
             if best.get(k) or k in ('debt','total'):amt(k,title,best[k],mix)
@@ -348,6 +355,7 @@ _BREAKEVEN=r'(?:dat (?:nguong |muc )?)?hoa von\b'
 def check_recovery_claim(line,facts):
     if re.search(r'\b(?:chua|khong) \[cutresult\]',line):raise ValueError('cut conflict')
     if facts['cutresult']['value']!='chưa đủ':return
+    if re.search(r'\b(?:is|will be) (?:enough|sufficient) (?:for|to reach|to) (?:operating )?break[- ]?even|\b(?:will|can|does|already|has|fully) (?:break even|recover fully|fully recover|reach(?:ed)? (?:operating )?break[- ]?even)\b',line):raise ValueError('cut conflict')
     # Keep the threshold distinct from the outcome of this trial. A negative
     # clause cannot excuse a contradictory claim in the next clause.
     for clause in re.split(r'[.!?;]',line):
@@ -366,6 +374,8 @@ def validate_answer(o,p):
         raw=re.sub(r'\[([a-z0-9_]+)\]','',s)
         if 'change_amount' in keys and facts.get('direction',{}).get('value') in ('tăng','giảm'):
             bad='giam' if facts['direction']['value']=='tăng' else 'tang'
+            opposite=r'(?:down|fell|fall|decreased?|lower|reduced?)' if bad=='giam' else r'(?:up|rose|rise|increased?|higher)'
+            if re.search(r'\b'+opposite+r' (?:by )?\[change_amount\]',agent.norm(s)):raise ValueError('wrong direction')
             if re.search(r'\b'+bad+r'\s+(?:them )?\[change_amount\]',agent.norm(s)):raise ValueError('wrong direction')
         if any(k not in facts for k in keys):raise ValueError('unknown reference')
         if re.search(r'\d',raw):raise ValueError('literal number')
@@ -378,8 +388,13 @@ def validate_answer(o,p):
         claim=_NO_LOAN.sub('',normalized) if p.get('loss') else normalized
         if 'vay ngay' in claim:raise ValueError('loss' if p.get('loss') else 'claim')
         if p.get('loss') and _PUSH_LOAN.search(claim):raise ValueError('loss')
+        en_claim=re.sub(r"\b(?:avoid|do not|should not|shouldn't|cannot|don't|no need to) (?:recommend )?(?:borrowing|borrow|take (?:out )?a loan)\b","",normalized)
+        if p.get('loss') and re.search(r'\b(?:should|could|can|must|recommend|need to|advisable to) (?:borrow(?:ing)?|take (?:out )?a loan|use (?:a loan|credit))|\bborrow (?:now|more|to cover)\b',en_claim):
+            raise ValueError('loss')
+        if re.search(r'\b(?:borrow|loan of|approved for|credit limit)\s*\[(?:need|deficit|gap|buffer)\]',agent.norm(s)):
+            raise ValueError('unverified')
         if recovery:check_recovery_claim(' '.join(agent.norm(s).split()),facts)
-        return re.sub(r'\[([a-z0-9_]+)\]',lambda m:facts[m[1]]['value'],s).strip(),keys
+        return re.sub(r'\[([a-z0-9_]+)\]',lambda m:lang.evidence(facts[m[1]]['value']),s).strip(),keys
     lead,lead_refs=render(o['lead'],450)
     ask,_=render(o['ask'],360)
     if not lead or not isinstance(o['reasoning'],list) or len(o['reasoning'])>4:raise ValueError('shape')
@@ -419,7 +434,7 @@ def private_details(i,st,p):
                if k in ('need','bill','cash','incoming','revenue','rent','goods') and type(v) is int}
         for k in ('due','dueRelative','payday','paydayRelative','collectionStatus','debt','home',*interview.startup_budget.LABELS):
             if k in fields:
-                facts[k]=dict(label=interview.LABELS[k],value=interview.shown(k,fields[k]),source='Khách tự khai · chưa xác minh')
+                facts[k]=dict(label=interview.LABELS[k],value=lang.shown(k,fields[k]),source='Khách tự khai · chưa xác minh')
         for k,v in interview.derive(fields).items():
             facts[k]=dict(label=v['title'],value=money(v['value']) if k!='lag' else str(v['value'])+' ngày',source='Tính từ thông tin tự khai')
         return dict(title='Đối chiếu lời khai với hồ sơ tham chiếu.' if fields else 'Chưa có lời khai để đối chiếu.',body='Lời khách khai cần được xác minh riêng. Chỉ dùng thông tin đã rà soát khi lập phương án.',blocks=['profile','files'] if facts else ['files'],facts=facts,extra=dict(checks=checks),ask='')
@@ -472,7 +487,7 @@ def write(p,result,f,*,repair=False):
         except ValueError as exc:
             issue=_WRITE_ERRORS.get(str(exc),'format')
             raise
-    answer=agent.plan(data,True,instructions=instruction,schema=schema,validate=checked)
+    answer=agent.plan(data,True,instructions=lang.instructions(instruction),schema=schema,validate=checked)
     if answer['mode']=='FORMAT':answer['issue']=issue
     return answer
 
@@ -492,6 +507,12 @@ def recovery_calculation(t):
     t.result['decision']=t.f['decision']
     lead=(f"Giảm {facts['reduction']['value']} chi phí vận hành giúp tiết kiệm {facts['saving']['value']}/tháng. "
           f"Mức này {facts['cutresult']['value']} để hòa vốn hoạt động nếu doanh thu và biên gộp giữ nguyên.")
+    if lang.english():
+        t.result['extra']['notice']='The AI explanation could not be verified. This simulation uses the case data and was not saved as a report.'
+        t.result['decision']='Review losses, margins and collection timing before reconsidering debt. Avoid borrowing to fund ongoing losses.'
+        lead=(f"Cutting operating costs by {lang.evidence(facts['reduction']['value'])} saves "
+              f"{lang.evidence(facts['saving']['value'])} per month. This is {lang.evidence(facts['cutresult']['value'])} "
+              "for operating break-even at unchanged revenue and gross margin.")
     return dict(mode='CALCULATION',lead=lead,leadRefs=['reduction','expense','saving','target','targetrate'],reasoning=[],ask='')
 
 def check(u,b,nonce=None):
@@ -527,6 +548,9 @@ def start(u,b):
         return st,last,nonce
 
 def event(kind,**kw):
+    if kind=='error':kw['text']=lang.error(kw['text'])
+    if kind=='progress':kw['text']=lang.evidence(kw['text'])
+    if kind=='result':kw['turn']=lang.public_turn(kw['turn'])
     return json.dumps(dict(kind=kind,**kw),ensure_ascii=False,allow_nan=False,separators=(',',':'))+'\n'
 
 def execute_primary(t):
@@ -553,7 +577,7 @@ def execute_primary(t):
                 import capacity
                 memo=st.get('capacityMemo',{})
                 terms=capacity.Terms.model_validate(memo['terms']) if memo.get('rev')==st['rev'] else None
-                z=agent.norm(b.question)
+                z=chat_input.desk(agent.norm(b.question))
                 prior=p['prior']
                 if prior.get('tool')=='capacity' and prior.get('terms'):
                     terms=capacity.Terms.model_validate(prior['terms'])
@@ -612,7 +636,7 @@ def stream(u,b,setup,state):
             topics[tool]={k:ctx[k] for k in ('tool','args','validTrial','trialNeed')}
         ctx['topics']={k:v for k,v in topics.items() if k in {item['tool'] for item in history}}
         audit='API '+','.join(map(str,calls))+(' · guard '+','.join(issues) if issues else '')
-        info=' · '.join([tool,p['route'],answer['mode'],audit,store.digest(ROUTE+WRITE)[:12],','.join(job.path)])
+        info=' · '.join([tool,p['route'],answer['mode'],audit,store.digest(lang.instructions(ROUTE)+lang.instructions(WRITE))[:12],','.join(job.path)])
         with store.LOCK:
             current,_=check(u,b,nonce)
             with store.connect() as db:

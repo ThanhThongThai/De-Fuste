@@ -1,0 +1,24 @@
+.dfLocale{display:inline-flex;flex:0 0 auto;align-items:center;isolation:isolate;gap:2px;padding:3px;border:1px solid #bfd8cf;background:#f3faf7;border-radius:11px}
+.dfLocale button{display:grid;place-items:center;min-width:34px;min-height:30px;box-sizing:border-box;padding:4px 7px;border:0;background:transparent;color:#235447;font:600 13px/1.2 system-ui,sans-serif;border-radius:8px;cursor:pointer}
+.dfLocale button[aria-pressed=true]{background:#00634e;color:#fff;font-weight:800;box-shadow:0 1px 2px #073f3330}
+.dfLocale button:hover:not([aria-pressed=true]){background:#d5ebe2}
+.dfLocale button:focus-visible{outline:3px solid #186ccb;outline-offset:2px}
+.loginPanel .dfLocale{float:right;margin:0 0 10px 6px}
+.loginPanel h2{clear:both}
+html:lang(en) :is(.dkHead,.cltop,.dfTabs,.cpGrid,.dialogFoot,.tableTools,.ivActions,.dfHead){overflow-wrap:anywhere}
+html:lang(en) .legend button{text-align:left}
+html:lang(en) .row.crumb{min-width:0}
+html:lang(en) .row.crumb strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:700px){
+  .dfLocale button{min-width:30px;padding:4px}
+  .cltop>.row,.top .right{gap:3px}
+  .cltop>.row>.plain{width:30px;min-width:30px}
+  .top .right{flex-shrink:0}
+}
+@media(max-width:455px){
+  .cltop>.brand span{display:none}
+  .cltop{column-gap:2px}
+}
+@media print{.dfLocale{display:none!important}}
+
+:is(.ivAnswer,.ivQ,.xFrom,.xTo) .original{display:contents;font:inherit;color:inherit;text-transform:inherit;letter-spacing:inherit}

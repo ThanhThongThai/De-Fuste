@@ -12,7 +12,7 @@ function pageNums(n){
 function loginView(){
  document.title='De Fuste · Đăng nhập'
  $('#app').innerHTML=`<main class="loginWrap"><section class="loginGrid"><div class="loginArt">${radar()}<span class="loginBand">${ic('ShieldCheck',17)} Tư vấn vốn lưu động</span><h1>Chủ động<br>dòng vốn.</h1><p>Kể về việc kinh doanh của bạn. Cùng chuyên viên tìm cách xoay vốn đúng lúc.</p><div class="loginStats"><b>26 tuần</b> dự báo dòng tiền</div></div>
- <div class="loginPanel">${brand()}<h2>Đăng nhập</h2><p>Không gian tư vấn vốn lưu động</p><form id="loginForm">
+ <div class="loginPanel">${language.picker()}${brand()}<h2>Đăng nhập</h2><p>Không gian tư vấn vốn lưu động</p><form id="loginForm">
  <label>Tài khoản<input required id="account" name="login" autocomplete="username" placeholder="Tên đăng nhập"></label>
  <label>Mật khẩu<input required id="secret" type="password" autocomplete="current-password" placeholder="Mật khẩu"></label>
  <button type="submit" class="btn primary full">Tiếp tục ${ic('ArrowRight',18)}</button></form>
@@ -61,12 +61,12 @@ function shell(c,view){
  ${c.unlinked?'':c.intake?.locked?nav('intake','MessageCircle'):nav('chat','MessageCircle')+nav('lab','Sparkles')}
  <div class="sideend"><button class="safe" data-a="security">${ic('ShieldCheck',17)}Bảo vệ dữ liệu ${ic('Info',14)}</button>
  <button class="user" data-a="logout"><span class="ava">RM</span><div class="selnm"><b>${S.login.toUpperCase()}</b><small>Đăng xuất</small></div>${ic('ArrowRightLeft',17)}</button></div></aside>
- <div class="shell"><header class="between top"><div class="row crumb">${square('collapse','PanelLeft','Mở danh mục')}<span class="hr"></span><button data-a="home">Không gian RM</button>${ic('ChevronRight',14)}<strong>${S.page==='intake'||S.page==='ai'||S.page==='chat'?names[S.page]:inside?names.lab:names[S.page]}</strong></div><div class="row right">${liveMode()}${square('refresh','RefreshCcw','Cập nhật hồ sơ')}</div></header><main>${inside?caseHeader(c):''}${view}${foot()}</main></div>`
+ <div class="shell"><header class="between top"><div class="row crumb">${square('collapse','PanelLeft','Mở danh mục')}<span class="hr"></span><button data-a="home">Không gian RM</button>${ic('ChevronRight',14)}<strong>${S.page==='intake'||S.page==='ai'||S.page==='chat'?names[S.page]:inside?names.lab:names[S.page]}</strong></div><div class="row right">${language.picker()}${liveMode()}${square('refresh','RefreshCcw','Cập nhật hồ sơ')}</div></header><main>${inside?caseHeader(c):''}${view}${foot()}</main></div>`
 }
 function foot(){return '<div class="foot"><span>Dữ liệu tham chiếu ngày 03/12/2026</span></div>'}
 function portal(c,view){
  const tab=(p,t,i)=>btn(p,t,i,S.page===p?'active':'')
- return `<div class="client"><header><div class="between cltop">${brand()}<nav>${c.intake?tab('intake','Nhu cầu vốn','MessageCircle'):''}${c.intake?.locked?'':`${tab('detail','Tổng quan')}${tab('docs','Giấy tờ')}${tab('exchange',c.exchange?.active?'Trao đổi •':'Trao đổi')}${tab('chat','Chat với AI','Sparkles')}`}</nav><div class="row">${liveMode()}${square('security','ShieldCheck','Quyền dữ liệu')}${square('refresh','RefreshCcw','Cập nhật')}${square('logout','ArrowRightLeft','Đăng xuất')}</div></div></header><main>${view}${foot()}</main></div>`
+ return `<div class="client"><header><div class="between cltop">${brand()}<nav>${c.intake?tab('intake','Nhu cầu vốn','MessageCircle'):''}${c.intake?.locked?'':`${tab('detail','Tổng quan')}${tab('docs','Giấy tờ')}${tab('exchange',c.exchange?.active?'Trao đổi •':'Trao đổi')}${tab('chat','Chat với AI','Sparkles')}`}</nav><div class="row">${language.picker()}${liveMode()}${square('security','ShieldCheck','Quyền dữ liệu')}${square('refresh','RefreshCcw','Cập nhật')}${square('logout','ArrowRightLeft','Đăng xuất')}</div></div></header><main>${view}${foot()}</main></div>`
 }
 function snippet(c){
  if(!c.consent)return ''

@@ -1,0 +1,35 @@
+# Organizer materials stay outside the repository.
+ai-working-capital-financing/
+practice_set/
+*.csv
+!static/sao-ke-mau.csv
+*.zip
+*.sqlite*
+*.db
+*.db-*
+/data/*
+!/data/README.md
+!/data/README.vi.md
+!/data/SHA256SUMS
+manifest.json
+DATA_DICTIONARY.md
+vi_du_tinh_huong.md
+vpbank-public-snapshot.md
+recommendation-logic.md
+business-context.md
+queries.sql
+
+# Private demo accounts, settings and local state.
+.private/
+vonkip-private/
+pgdata/
+.env
+.env.*
+!.env.example
+tai-khoan-demo.txt
+postgres.json
+.pgpass
+*.log
+__pycache__/
+.pytest_cache/
+.venv/

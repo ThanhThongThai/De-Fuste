@@ -50,7 +50,7 @@ async function dfPreview(c){
  button.disabled=el.disabled=true
  note.innerHTML=inlinePending('Đang kiểm tra các cột, ngày và số dư')
  try{
-  const res=await fetch('/api/interview/statement',{method:'POST',headers:{'x-von-kip':'1','x-case-id':c.id,'x-case-rev':String(c.rev),'x-preview-consent':'1','x-statement-type':file.name.split('.').pop().toLowerCase(),'content-type':'application/octet-stream'},body:file})
+  const res=await fetch('/api/interview/statement',{method:'POST',headers:{'Accept-Language':language.code,'x-von-kip':'1','x-case-id':c.id,'x-case-rev':String(c.rev),'x-preview-consent':'1','x-statement-type':file.name.split('.').pop().toLowerCase(),'content-type':'application/octet-stream'},body:file})
   const data=await res.json()
   if(!res.ok)throw Error(data.detail||'Không đọc được tệp.')
   if(!el.isConnected||c.id!==S.c?.id||c.rev!==S.c?.rev){if(el.isConnected)note.textContent='Hồ sơ đã thay đổi. Vui lòng mở lại.';return}

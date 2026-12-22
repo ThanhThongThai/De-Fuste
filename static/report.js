@@ -75,7 +75,7 @@ function reportIntro(c,s){
  ${full}
  <div class="df-draft" id="dfDraft" ${s.editing?'':'hidden'}>
  <div class="df-line"><h3>Bản nháp hỏi khách</h3>${btn('reportClose','Đóng','','df-link','X')}</div>
- <label>Nội dung để RM kiểm tra<textarea id="dfQuestionDraft" maxlength="1500" rows="4">${esc(s.draft??story.draft)}</textarea></label>
+ <label>Nội dung để RM kiểm tra<textarea id="dfQuestionDraft" maxlength="1500" rows="4">${esc(s.draft??language.text(story.draft))}</textarea></label>
  <div class="df-line"><small>Bản nháp tạm trong phiên xem · Chưa gửi cho khách</small>${btn('reportCopy','Sao chép câu hỏi','ClipboardList','df-link')}</div>
  </div>`
 }

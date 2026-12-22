@@ -1,36 +1,41 @@
-# API Specification Doc
+# De Fuste · API specification
 
-**(De Fuste – Trợ lý vốn lưu động, MVP 7.1.0)**
+**Working capital advisory MVP 7.1.0** · [Tiếng Việt](API-SPEC.vi.md) · [Setup](README.md) · [OpenAPI](openapi.json)
 
-| Phiên bản | Ngày | Người soạn | Mô tả |
+| Version | Date | Author | Change |
 |---|---|---|---|
-| 1.1 | 21-Dec-2026 | Nhóm De Fuste | Làm rõ quyền chat, chuyển giả định và gửi phiếu trong v6 |
-| 1.0 | 20-Dec-2026 | Nhóm De Fuste | Bản đầu, đối chiếu `app.py` và `openapi.json` của MVP 7.1.0 |
+| English edition | 22 Dec 2026 | De Fuste | Request language and bilingual chat behavior |
+| 1.1 | 21 Dec 2026 | De Fuste | Clarified chat access, assumption transfer and intake submission in v6 |
+| 1.0 | 20 Dec 2026 | De Fuste | First edition checked against `app.py` and `openapi.json` for MVP 7.1.0 |
 
-## Mục lục
+## Contents
 
-1. Đăng nhập
-2. Mở hồ sơ
-3. Ghi nhận hoặc rút đồng ý
-4. Trò chuyện lập phiếu (Chức năng 1)
-5. Đọc trước sao kê (Chức năng 1)
-6. Phân tích từng bước (Chức năng 2)
-7. Thử kịch bản (Chức năng 2)
-8. Khả năng trả nợ theo ngày (Chức năng 2)
-9. Hỏi trợ lý RM (Chức năng 2)
-10. Tạo bản nháp tư vấn
-11. Duyệt và gửi tư vấn
-12. Các endpoint khác
-13. Quy ước
-14. Mã trạng thái
+1. [Sign in](#sign-in)
+2. [Open a case](#open)
+3. [Give or withdraw consent](#consent)
+4. [Conversational intake](#intake)
+5. [Preview a statement](#statement)
+6. [Run step-by-step analysis](#analysis)
+7. [Test a scenario](#scenario)
+8. [Check daily repayment capacity](#capacity)
+9. [Ask the RM assistant](#desk)
+10. [Draft advice](#draft)
+11. [Approve and send advice](#decision)
+12. [Other endpoints](#other)
+13. [Conventions](#conventions)
+14. [Status codes](#codes)
 
-Đặc tả máy đọc được của cả 33 endpoint nằm trong `openapi.json` của repo. Ví dụ trong tài liệu này lấy từ phản hồi thật của MVP trên dữ liệu giả lập, đã rút gọn các mảng dài.
+[openapi.json](openapi.json) lists all 33 application endpoints. Examples use MVP responses from synthetic cases. Long arrays are shortened. Descriptive strings are translated for readability. The [original examples](API-SPEC.vi.md) retain the source wording. Case names, identifiers, enums and machine-readable values stay unchanged.
 
-## Các phương thức
+Use `Accept-Language: en` or `Accept-Language: vi` to select the language of new chat replies. Vietnamese is the default. Existing messages, approved advice and evidence snapshots stay in their original form. Some stored labels and error strings may remain in Vietnamese.
 
-### 1. Đăng nhập
+## Methods
 
-Đăng nhập bằng tài khoản demo và nhận cookie phiên.
+<a id="sign-in"></a>
+
+### 1. Sign in
+
+Sign in with a demo account and receive a session cookie.
 
 **Request**
 
@@ -38,22 +43,22 @@
 |---|---|
 | POST | `/api/login` |
 
-| Loại | Tham số | Kiểu | Bắt buộc | Mô tả |
+| Location | Parameter | Type | Required | Description |
 |---|---|---|---|---|
-| Header | X-Von-Kip | string | Có | Luôn bằng `1`. |
-| Body | login | string (1–30) | Có | Tên tài khoản, ví dụ `rm`, `rm-vpb`, `sme1339`, `khachmoi`. |
-| Body | secret | string (1–128) | Có | Mật khẩu sinh riêng cho máy, xem `Tai-khoan.cmd`. |
+| Header | `X-Von-Kip` | string | Yes | Always `1`. |
+| Body | `login` | string (1–30) | Yes | Account name, e.g. `rm`, `rm-vpb`, `sme1339` or `khachmoi`. |
+| Body | `secret` | string (1–128) | Yes | Machine-specific password. See `Tai-khoan.cmd`. |
 
 **Response**
 
 | Status | Response |
 |---|---|
-| 200 | Thông tin người dùng. Đặt cookie `vk` (HttpOnly, SameSite=Strict, 8 giờ). |
-| 401 | Sai thông tin đăng nhập. |
-| 422 | Thiếu trường hoặc có trường lạ. |
-| 429 | Quá 18 lần đăng nhập trong một phút từ cùng máy. |
+| 200 | User information. Sets the `vk` cookie (HttpOnly, SameSite=Strict, 8 hours). |
+| 401 | Invalid credentials. |
+| 422 | Missing or unknown field. |
+| 429 | More than 18 login attempts per minute from the same machine. |
 
-Ví dụ 200:
+**Example 200**
 
 ```json
 {
@@ -65,23 +70,25 @@ Ví dụ 200:
 }
 ```
 
-Ví dụ 401:
+**Example 401**
 
 ```json
-{ "detail": "Sai thông tin đăng nhập." }
+{ "detail": "Invalid credentials." }
 ```
 
-| Trường | Kiểu | Bắt buộc | Mô tả |
+| Field | Type | Required | Meaning |
 |---|---|---|---|
-| login | string | Có | Tên tài khoản. |
-| role | string | Có | `rm` hoặc `sme`. |
-| active | string | Có | Mã hồ sơ đang mở, dạng `SME` + 4 chữ số. |
-| usage | object | Có | Lượt gọi AI đã dùng và trần `limit` (RM). Với khách chỉ có `configured`, `available`. `limit` bằng `null` khi không đặt trần. |
-| chatScope | string | Có | Mã tách bản chữ chat theo phiên. Không cấp quyền truy cập. |
+| login | string | Yes | Account name. |
+| role | string | Yes | `rm` or `sme`. |
+| active | string | Yes | Active case identifier, `SME` followed by four digits. |
+| usage | object | Yes | RM call usage and `limit`, which is `null` when uncapped. Customers receive only `configured` and `available`. |
+| chatScope | string | Yes | Separates chat transcripts by session. It grants no access rights. |
 
-### 2. Mở hồ sơ
+<a id="open"></a>
 
-Chọn hồ sơ làm việc và đọc trạng thái hiện tại. Mở hồ sơ không tự chạy dự báo.
+### 2. Open a case
+
+Select the working case and read its current state. Opening a case does not run a forecast.
 
 **Request**
 
@@ -89,51 +96,71 @@ Chọn hồ sơ làm việc và đọc trạng thái hiện tại. Mở hồ sơ
 |---|---|
 | POST | `/api/open` |
 
-| Loại | Tham số | Kiểu | Bắt buộc | Mô tả |
+| Location | Parameter | Type | Required | Description |
 |---|---|---|---|---|
-| Body | id | string, mẫu `^SME[0-9]{4}$` | Có | Mã hồ sơ. Khách mới dùng `SME0000`. |
+| Body | `id` | string matching `^SME[0-9]{4}$` | Yes | Case ID. New customers use `SME0000`. |
 
 **Response**
 
 | Status | Response |
 |---|---|
-| 200 | Trạng thái hồ sơ theo quyền của người gọi. |
-| 401 | Chưa đăng nhập hoặc phiên hết hạn. |
-| 404 | Không tìm thấy hồ sơ, hoặc hồ sơ ngoài phạm vi của người gọi. |
-| 422 | Mã hồ sơ sai định dạng. |
+| 200 | Case state within the caller’s permissions. |
+| 401 | No active session. |
+| 404 | Case missing or outside the caller’s scope. |
+| 422 | Invalid identifier format. |
 
-Ví dụ 200 (RM mở SME0009, rút gọn):
+**Example 200 · RM opens SME0009, abbreviated**
 
 ```json
 {
-  "id": "SME0009", "name": "Phân phối An Phát", "industry": "Phân phối hàng tiêu dùng",
-  "house": false, "scope": "thi_truong", "open": 679344000,
-  "asof": "2026-12-03", "date": "2026-12-25", "weeks": 26,
-  "rev": 1, "consent": true, "grantedBy": "[ĐẠI_DIỆN_01]",
-  "intake": { "status": "idle", "locked": false, "facts": {} },
-  "docs": [ { "code": "dk_kd", "name": "Giấy chứng nhận đăng ký doanh nghiệp" } ],
-  "run": null, "draft": null
+  "id": "SME0009",
+  "name": "Phân phối An Phát",
+  "industry": "Consumer goods distribution",
+  "house": false,
+  "scope": "thi_truong",
+  "open": 679344000,
+  "asof": "2026-12-03",
+  "date": "2026-12-25",
+  "weeks": 26,
+  "rev": 1,
+  "consent": true,
+  "grantedBy": "[ĐẠI_DIỆN_01]",
+  "intake": {
+    "status": "idle",
+    "locked": false,
+    "facts": {}
+  },
+  "docs": [
+    {
+      "code": "dk_kd",
+      "name": "Business registration certificate"
+    }
+  ],
+  "run": null,
+  "draft": null
 }
 ```
 
-| Trường | Kiểu | Bắt buộc | Mô tả |
+| Field | Type | Required | Meaning |
 |---|---|---|---|
-| id, name, industry | string | Có | Mã, tên giả lập và ngành. |
-| rev | integer | Có | Phiên bản hồ sơ. Gửi lại trong mọi thao tác ghi. |
-| consent | boolean | Có | Khách đã đồng ý dùng dữ liệu và tra CIC giả lập. |
-| scope | string | Không | `thi_truong` hoặc `chi_vpbank`. |
-| house | boolean | Không | Hộ kinh doanh. |
-| open | integer (đồng) | Không | Tiền khả dụng đầu kỳ. |
-| date | string (YYYY-MM-DD) | Không | Ngày phải chi quan trọng. |
-| intake | object | Không | Trạng thái phiếu phỏng vấn (mục 4). |
-| docs | array | Không | Chứng từ và trạng thái. |
-| run, draft | object hoặc null | Không | Lần phân tích còn hiệu lực và bản nháp tư vấn. |
+| id, name, industry | string | Yes* | Identifier, synthetic name and sector. |
+| rev | integer | Yes | Case revision. Include it in every case write. |
+| consent | boolean | Yes | Consent to use data and check simulated CIC records. |
+| scope | string | No | `thi_truong` or `chi_vpbank`. |
+| house | boolean | No | Household business indicator. |
+| open | integer (VND) | No | Opening usable funds. |
+| date | string (YYYY-MM-DD) | No | Critical payment date. |
+| intake | object | No | Intake form state (section 4). |
+| docs | array | No | Documents and their status. |
+| run, draft | object or null | No | Valid analysis and draft advice. |
 
-Khi hồ sơ chưa đồng ý, phản hồi chỉ có `id`, `rev`, `consent`, `grantedBy`, `grantedAt`. Khi phiếu chưa được RM rà soát, dữ liệu tài chính bị ẩn.
+* Without consent, the response contains only `id`, `rev`, `consent`, `grantedBy` and `grantedAt`. Financial data remain hidden while intake awaits RM review.
 
-### 3. Ghi nhận hoặc rút đồng ý
+<a id="consent"></a>
 
-Khách đồng ý hoặc rút đồng ý cho việc dùng dữ liệu và tra CIC giả lập.
+### 3. Give or withdraw consent
+
+The customer authorizes or withdraws consent for data use and simulated CIC checks.
 
 **Request**
 
@@ -141,24 +168,26 @@ Khách đồng ý hoặc rút đồng ý cho việc dùng dữ liệu và tra CI
 |---|---|
 | POST | `/api/consent` |
 
-| Loại | Tham số | Kiểu | Bắt buộc | Mô tả |
+| Location | Parameter | Type | Required | Description |
 |---|---|---|---|---|
-| Body | id | string | Có | Mã hồ sơ của khách. |
-| Body | rev | integer ≥ 1 | Có | Phiên bản hiện tại. |
-| Body | give | boolean | Có | `true` để đồng ý, `false` để rút. |
+| Body | `id` | string | Yes | Customer’s case ID. |
+| Body | `rev` | integer ≥ 1 | Yes | Current revision. |
+| Body | `give` | boolean | Yes | `true` to grant consent or `false` to withdraw it. |
 
 **Response**
 
 | Status | Response |
 |---|---|
-| 200 | Trạng thái hồ sơ mới. Khi rút, phân tích, bản nháp, bản đã gửi và phiếu bị xóa. |
-| 403 | Người gọi không phải chủ hồ sơ. |
-| 409 | Trạng thái đồng ý không đổi, hoặc `rev` cũ. |
-| 422 | Khách mới (`SME0000`) phải đồng ý ở màn hình phỏng vấn. |
+| 200 | Updated case state. Withdrawal clears the analysis, draft, delivered advice and intake form. |
+| 403 | The caller does not own the case. |
+| 409 | Consent is unchanged or `rev` is stale. |
+| 422 | New customers (`SME0000`) must give consent during intake. |
 
-### 4. Trò chuyện lập phiếu
+<a id="intake"></a>
 
-Chức năng 1. Khách kể bằng lời; Agent hỏi tiếp, tính thử và lập phiếu. RM chỉ dùng hai hành động `follow` và `review`.
+### 4. Conversational intake
+
+Function 1. Customers describe their situation. The assistant asks questions, tests figures and builds the form. RM actions are limited to `follow` and `review`.
 
 **Request**
 
@@ -166,63 +195,85 @@ Chức năng 1. Khách kể bằng lời; Agent hỏi tiếp, tính thử và l�
 |---|---|
 | POST | `/api/v6/interview` |
 
-| Loại | Tham số | Kiểu | Bắt buộc | Mô tả |
+| Location | Parameter | Type | Required | Description |
 |---|---|---|---|---|
-| Body | id, rev | string, integer | Có | Hồ sơ và phiên bản. |
-| Body | action | string | Có | Khách: `start`, `answer`, `stop`, `submit`, `edit`, `reset`, `resume`, `quick`, `statement`. RM: `follow`, `review`. |
-| Body | text | string (≤ 450) | Không | Lời khách, dùng với `answer`. |
-| Body | live | boolean | Không | Phải là `true` khi `answer`; ứng dụng không có chế độ trả lời theo kịch bản. |
-| Body | checked | boolean | Không | Khách xác nhận khi `start` và `submit`. |
-| Body | topic | string (≤ 32) | Không | Mục RM hỏi thêm khi `follow`. |
-| Body | reason | object | Không | Lý do RM hỏi thêm, chỉ dùng với `follow`. |
-| Body | receipt | string | Không | Biên nhận từ mục 5, dùng với `statement`. |
+| Body | `id, rev` | string, integer | Yes | Case identifier and current revision. |
+| Body | `action` | string | Yes | Customers may use `start`, `answer`, `stop`, `submit`, `edit`, `reset`, `resume`, `quick` and `statement`. RMs may use `follow` and `review`. |
+| Body | `text` | string (≤ 450) | No | Customer message for `answer`. |
+| Body | `live` | boolean | No | Must be `true` for `answer`. The app has no scripted chat mode. |
+| Body | `checked` | boolean | No | Customer confirmation for `start` and `submit`. |
+| Body | `topic` | string (≤ 32) | No | RM follow-up topic for `follow`. |
+| Body | `reason` | object | No | Reason for a follow-up, allowed only with `follow`. |
+| Body | `receipt` | string | No | Receipt from section 5 for `statement`. |
 
 **Response**
 
 | Status | Response |
 |---|---|
-| 200 | Trạng thái hồ sơ, trong đó `intake` là phiếu đang lập. |
-| 403 | Sai vai trò cho hành động. |
-| 404 | Chưa có tài khoản phỏng vấn cho hồ sơ. |
-| 409 | Chưa mở lượt trả lời, hoặc trạng thái cuộc trao đổi đã đổi. |
-| 422 | Thiếu `live`, sai định dạng, hoặc `reason` dùng ngoài `follow`. |
-| 503 | Dịch vụ AI lỗi, hết lượt hoặc chưa cấu hình. Lượt chưa được lưu; khách gửi lại được. |
+| 200 | Case state, including the current `intake` form. |
+| 403 | Role cannot perform the action. |
+| 404 | No intake account for this case. |
+| 409 | No open response turn or the conversation has changed. |
+| 422 | Missing `live`, invalid format or `reason` supplied outside `follow`. |
+| 503 | AI service unavailable, over budget or unconfigured. The turn is unsaved and the customer can retry. |
 
-Ví dụ 200 sau `start` (SME1339, rút gọn):
+**Example 200 · SME1339 after `start`, abbreviated**
 
 ```json
 {
-  "id": "SME1339", "rev": 2, "consent": true, "name": "Dịch vụ Bình Minh", "house": true, "scope": "chi_vpbank",
+  "id": "SME1339",
+  "rev": 2,
+  "consent": true,
+  "name": "Dịch vụ Bình Minh",
+  "house": true,
+  "scope": "chi_vpbank",
   "intake": {
-    "status": "active", "locked": true, "facts": {}, "canContinue": true,
-    "missing": ["Mục đích sử dụng vốn", "Phải thanh toán", "Ngày cần tiền", "Tiền sẵn có", "Số tiền muốn vay",
-                "Khoản thu dự kiến", "Ngày dự kiến thu", "Căn cứ khoản thu", "Nợ phải trả hằng tháng"],
+    "status": "active",
+    "locked": true,
+    "facts": {},
+    "canContinue": true,
+    "missing": [
+      "Purpose",
+      "Payment due",
+      "Payment date",
+      "Usable funds",
+      "Requested loan",
+      "Expected receipt",
+      "Collection date",
+      "Evidence for receipt",
+      "Existing monthly debt payments"
+    ],
     "attention": [],
-    "identity": { "kind": "Hộ kinh doanh", "industry": "Dịch vụ B2B" }
+    "identity": {
+      "kind": "Household business",
+      "industry": "B2B services"
+    }
   }
 }
 ```
 
-Ví dụ 503:
+**Example 503**
 
 ```json
-{ "detail": "Trợ lý đang tạm ngừng phục vụ. Chưa lưu lượt này. Bạn có thể gửi lại." }
+{ "detail": "The assistant is temporarily unavailable. This turn was not saved. You can retry." }
 ```
 
-| Trường của `intake` | Kiểu | Bắt buộc | Mô tả |
+| `intake` field | Type | Required | Meaning |
 |---|---|---|---|
-| status | string | Có | `idle`, `active`, `stopped`, `ready`, `submitted`, `reviewed`. |
-| locked | boolean | Có | `true` khi RM chưa rà soát, dữ liệu tài chính còn khóa. |
-| facts | object | Có | Dữ kiện đã ghi, mỗi mục kèm nguồn (tự khai, dữ liệu có sẵn, chứng từ). |
-| missing | array of string | Không | Mục chính còn thiếu. |
-| attention | array | Không | Cờ cần xác minh, ví dụ doanh thu lệch quá 10%. |
-| readiness | object | Không | Còn thiếu, cần xác minh, tạm dừng hay có thể gửi. |
+| status | string | Yes | `idle`, `active`, `stopped`, `ready`, `submitted` or `reviewed`. |
+| locked | boolean | Yes | `true` while awaiting RM review and financial data remain locked. |
+| facts | object | Yes | Facts with sources such as customer declarations, records and documents. |
+| missing | array of strings | No | Key fields still missing. |
+| attention | array | No | Verification flags, such as revenue discrepancies above 10%. |
+| readiness | object | No | Missing items, verification, pause or readiness to submit. |
 
-Lời khai được che tên và số tiền trước khi gửi mô hình. Mục chưa biết không bị ghi thành 0.
+The intake flow masks names and amounts before sending a statement to the model. Unknown values remain unknown.
 
-### 5. Đọc trước sao kê
+<a id="statement"></a>
 
-Khách tải sao kê để xem bản tổng hợp trước khi chia sẻ. Bản tổng hợp chỉ được ghi vào hồ sơ khi khách xác nhận bằng `statement` ở mục 4 trong 5 phút.
+### 5. Preview a statement
+
+Function 1. The customer previews a statement summary before sharing it. The app saves the summary to the case only when the customer confirms with `statement` in section 4 within five minutes.
 
 **Request**
 
@@ -230,27 +281,29 @@ Khách tải sao kê để xem bản tổng hợp trước khi chia sẻ. Bản 
 |---|---|
 | POST | `/api/interview/statement` |
 
-| Loại | Tham số | Kiểu | Bắt buộc | Mô tả |
+| Location | Parameter | Type | Required | Description |
 |---|---|---|---|---|
-| Header | X-Case-Id | string | Có | Mã hồ sơ. |
-| Header | X-Case-Rev | integer | Có | Phiên bản hiện tại. |
-| Header | X-Statement-Type | string | Có | `csv`, `xlsx` hoặc `pdf` (PDF có lớp chữ). |
-| Header | X-Preview-Consent | string | Có | Bằng `1`. |
-| Body | (tệp) | bytes | Có | Nội dung tệp, tối đa 2 MB. |
+| Header | `X-Case-Id` | string | Yes | Case identifier. |
+| Header | `X-Case-Rev` | integer | Yes | Current revision. |
+| Header | `X-Statement-Type` | string | Yes | `csv`, `xlsx` or text-based `pdf`. |
+| Header | `X-Preview-Consent` | string | Yes | Set to `1`. |
+| Body | `(file)` | bytes | Yes | Raw file contents, up to 2 MiB. |
 
 **Response**
 
 | Status | Response |
 |---|---|
-| 200 | `{ "summary": {...}, "receipt": "<chuỗi ký>" }` |
-| 409 | `rev` cũ. |
-| 413 | Tệp vượt 2 MB. |
-| 422 | Thiếu xác nhận, sai loại tệp hoặc bộ đọc không hoàn tất. |
-| 429 | Bộ đọc đang bận. |
+| 200 | `{ "summary": {...}, "receipt": "<signed string>" }` |
+| 409 | Stale `rev`. |
+| 413 | File exceeds 2 MiB. |
+| 422 | Missing consent, invalid file type or incomplete parsing. |
+| 429 | Statement reader busy. |
 
-### 6. Phân tích từng bước
+<a id="analysis"></a>
 
-Chức năng 2. RM chạy năm bước; mỗi bước trả `ticket` dùng cho bước sau.
+### 6. Run step-by-step analysis
+
+Function 2. The RM runs five steps. Each step returns a `ticket` to use in the next request.
 
 **Request**
 
@@ -258,55 +311,80 @@ Chức năng 2. RM chạy năm bước; mỗi bước trả `ticket` dùng cho b
 |---|---|
 | POST | `/api/analysis/step` |
 
-| Loại | Tham số | Kiểu | Bắt buộc | Mô tả |
+| Location | Parameter | Type | Required | Description |
 |---|---|---|---|---|
-| Body | id, rev | string, integer | Có | Hồ sơ và phiên bản. |
-| Body | step | integer 1–5 | Có | 1 dòng tiền 26 tuần · 2 sàng lọc sản phẩm · 3 tổ hợp vay và không vay · 4 phép thử tình huống xấu · 5 lưu kết quả. |
-| Body | ticket | string (32 ký tự hex) | Không | Bắt buộc từ bước 2. |
-| Body | live | boolean | Không | Cho phép Agent chọn phép thử ở bước 4. |
-| Body | limits | object | Không | `early` thu sớm tối đa (triệu, mặc định 2000), `discount` chiết khấu (phần vạn, mặc định 100), `owner` vốn chủ (triệu, mặc định 0), `defer` giãn chi (ngày, mặc định 30). |
+| Body | `id, rev` | string, integer | Yes | Case identifier and current revision. |
+| Body | `step` | integer 1–5 | Yes | 1. Forecast 26 weeks. 2. Screen products. 3. Combine borrowing and alternatives. 4. Stress-test the plan. 5. Save. |
+| Body | `ticket` | string (32 hex characters) | No | Required from step 2 onward. |
+| Body | `live` | boolean | No | Allow the agent to select the stress test at step 4. |
+| Body | `limits` | object | No | `early` maximum early collection (million VND, default 2000), `discount` (basis points, default 100), `owner` contribution (million VND, default 0), `defer` payment extension (days, default 30). |
 
 **Response**
 
 | Status | Response |
 |---|---|
-| 200 | `{ step, ms, ticket, data }`. Bước 5 có thêm `current` là trạng thái hồ sơ. |
-| 403 | Người gọi không phải RM. |
-| 409 | `rev` cũ, ticket hết hiệu lực, phiếu chưa được rà soát, hoặc khách mới chưa có dữ liệu nền. |
-| 429 | Quá nhiều lượt phân tích cùng lúc. |
+| 200 | `{ step, ms, ticket, data }`. Step 5 also returns `current` with the case state. |
+| 403 | RM access required. |
+| 409 | Stale `rev`, expired ticket, intake awaiting review or new customer without baseline data. |
+| 429 | Too many concurrent analyses. |
 
-Ví dụ 200, bước 2 trên SME0009 (rút gọn):
+**Example 200 · SME0009 at step 2, abbreviated**
 
 ```json
 {
-  "step": 2, "ms": 1.1, "ticket": "67fac1eb6a861d2b0b95e1e2f152e958",
+  "step": 2,
+  "ms": 1.1,
+  "ticket": "67fac1eb6a861d2b0b95e1e2f152e958",
   "data": {
-    "need": 5306000000, "loss": false, "grossMargin": 0.2282, "opexRatio": 0.148,
-    "comparison": "P-VPB-REV chênh 37.418.202 đ so với P-MB-WC. Cần giảm tổng chi phí nhiều hơn mức chênh để rẻ hơn, nếu các điều kiện còn lại giữ nguyên.",
+    "need": 5306000000,
+    "loss": false,
+    "grossMargin": 0.2282,
+    "opexRatio": 0.148,
+    "comparison": "P-VPB-REV costs VND 37,418,202 more than P-MB-WC. Its cost must fall by more than the difference to become cheaper, all else equal.",
     "products": [
-      { "code": "P-MB-WC", "bank": "MB", "ok": true, "fit": true, "issues": [], "cost": 238232132, "cap": 6064000000, "days": 130 },
-      { "code": "P-VPB-REV", "bank": "VPBank", "ok": true, "fit": true, "issues": [], "cost": 275650334, "cap": 8000000000, "days": 132 }
+      {
+        "code": "P-MB-WC",
+        "bank": "MB",
+        "ok": true,
+        "fit": true,
+        "issues": [],
+        "cost": 238232132,
+        "cap": 6064000000,
+        "days": 130
+      },
+      {
+        "code": "P-VPB-REV",
+        "bank": "VPBank",
+        "ok": true,
+        "fit": true,
+        "issues": [],
+        "cost": 275650334,
+        "cap": 8000000000,
+        "days": 132
+      }
     ]
   }
 }
 ```
 
-Trạng thái hồ sơ sau bước 5 có thêm các trường dự báo:
+After step 5 the case includes the following forecast fields.
 
-| Trường | Kiểu | Mô tả |
+| Field | Type | Meaning |
 |---|---|---|
-| cash | array of integer (26) | Số dư cuối mỗi tuần, đồng. |
-| first, negative, low, back | integer hoặc null | Tuần âm đầu tiên, số tuần âm, tuần thấp nhất, tuần hồi phục. |
-| minimum, deficit | integer | Số dư thấp nhất và mức thiếu thực tế. |
-| buffer, need | integer | Mức dự phòng và vốn cần chuẩn bị (làm tròn lên triệu). |
-| products | array | Sản phẩm trong phạm vi, `ok` là qua 10 điều kiện, `issues` là lý do loại. |
-| best, vp | object | Phương án đứng đầu và phương án VPBank đối chiếu. |
-| decision | string | Kết luận sơ bộ, ví dụ “Chưa chốt vay…”. |
-| loss | boolean | Cảnh báo vay để bù lỗ. |
+| cash | integer array (26) | Weekly closing balances in VND. |
+| first, negative, low, back | integer or null | First negative week, number of negative weeks, trough week and recovery week. |
+| minimum, deficit | integer | Lowest balance and raw shortfall. |
+| buffer, need | integer | Cash buffer and funding need rounded up to the next million VND. |
+| products | array | Products in scope. `ok` records whether all 10 rules passed. `issues` gives reasons for exclusion. |
+| best, vp | object | Leading option and VPBank comparison. |
+| decision | string | Preliminary finding, such as deferring a loan recommendation. |
+| loss | boolean | Warning about borrowing to cover operating losses. |
 
-### 7. Thử kịch bản
+<a id="scenario"></a>
 
-Dự báo lại theo một giả định, không ghi đè dự báo gốc.
+### 7. Test a scenario
+
+Function 2. Recalculate a forecast under one assumption while preserving the baseline.
 
 **Request**
 
@@ -314,26 +392,30 @@ Dự báo lại theo một giả định, không ghi đè dự báo gốc.
 |---|---|
 | POST | `/api/scenario` |
 
-| Loại | Tham số | Kiểu | Bắt buộc | Mô tả |
+| Location | Parameter | Type | Required | Description |
 |---|---|---|---|---|
-| Body | id, rev | string, integer | Có | Hồ sơ và phiên bản. |
-| Body | kind | string | Có | `extend` giãn khoản chi (ngày, 1–90) · `delay` khoản thu về trễ (tuần, 1–26) · `short` chỉ thu được (%, 0–100) · `owner` vốn chủ bổ sung (triệu). |
-| Body | value | integer 0–100000 | Có | Giá trị theo `kind`. |
+| Body | `id, rev` | string, integer | Yes | Case identifier and current revision. |
+| Body | `kind` | string | Yes | `extend` postpones payment by 1–90 days, `delay` moves collection back 1–26 weeks, `short` collects 0–100%, `owner` adds equity in million VND. |
+| Body | `value` | integer 0–100000 | Yes | Value in the units and range specified by `kind`. |
 
 **Response**
 
 | Status | Response |
 |---|---|
 | 200 | `{ cash, first, low, minimum, back, negative, deficit, need, description }` |
-| 403 | Người gọi không phải RM. |
-| 409 | `rev` cũ. |
-| 422 | Giá trị ngoài miền hoặc chưa có khoản phù hợp để mô phỏng. |
+| 403 | RM access required. |
+| 409 | Stale `rev`. |
+| 422 | Value outside its range or no applicable cash flow to simulate. |
 
-Ví dụ 200, SME0009 giãn chi 30 ngày (rút gọn): `{"first": 8, "negative": 13, "minimum": -4460055000, "need": 4806000000, "description": "Giãn 5.779.504.000 đ thêm 30 ngày, giả định không phí."}`
+**Example 200 · SME0009 with a 30-day payment extension, abbreviated**
 
-### 8. Khả năng trả nợ theo ngày
+`{"first": 8, "negative": 13, "minimum": -4460055000, "need": 4806000000, "description": "Defer VND 5,779,504,000 by 30 days at no fee."}`
 
-Kiểm tra tiền có trước lúc chi, lịch vay 1–6 kỳ, nợ cũ và chi gia đình.
+<a id="capacity"></a>
+
+### 8. Check daily repayment capacity
+
+Function 2. Check available cash before payment, a simulated loan schedule of one to six installments, existing debt and household expenses.
 
 **Request**
 
@@ -341,27 +423,31 @@ Kiểm tra tiền có trước lúc chi, lịch vay 1–6 kỳ, nợ cũ và chi
 |---|---|
 | POST | `/api/capacity` |
 
-| Loại | Tham số | Kiểu | Bắt buộc | Mô tả |
+| Location | Parameter | Type | Required | Description |
 |---|---|---|---|---|
-| Body | id, rev | string, integer | Có | Hồ sơ và phiên bản. |
-| Body | terms | object | Không | Bỏ trống để đọc giả định đã lưu. Gồm `amount`, `product`, `draw`, `repay` (YYYY-MM-DD), `periods` 1–6, `owner`, `old` (nợ cũ: `day`, `principal`, `interest`, `included`), `household`, `delay`, `shock`… |
-| Body | save | boolean | Không | Lưu giả định nội bộ, nhận `rev` mới. Không tự đưa vào bản tư vấn. |
-| Body | intakeOnly | boolean | Không | Chỉ xem thông tin phỏng vấn. |
+| Body | `id, rev` | string, integer | Yes | Case identifier and current revision. |
+| Body | `terms` | object | No | Omit to read saved assumptions. Fields include `amount`, `product`, `draw` and `repay` (YYYY-MM-DD), `periods` (integer 1–6), `owner`, `old` for existing debt (`day`, `principal`, `interest`, `included`), `household`, `delay` and `shock`. |
+| Body | `save` | boolean | No | Save internal assumptions and return a new `rev`. Saving does not add them to the advice automatically. |
+| Body | `intakeOnly` | boolean | No | Show intake information only. |
 
 **Response**
 
 | Status | Response |
 |---|---|
-| 200 | Kết quả theo ngày chi; `locked: true` khi chưa có dữ liệu nền. |
-| 403 | Người gọi không phải RM, hoặc chưa có đồng ý. |
-| 409 | `rev` cũ, gửi `terms` khi đang khóa, chưa có phương án để lưu, hoặc đang có bản nháp. |
-| 422 | Dữ liệu sai định dạng hoặc `save` mà chưa chạy mô phỏng. |
+| 200 | Results by payment date. `locked: true` indicates missing baseline data. |
+| 403 | RM access or customer consent missing. |
+| 409 | Stale `rev`, `terms` supplied while locked, no option to save or an existing draft. |
+| 422 | Invalid input or `save` requested without a simulation. An invalid installment count identifies `field` as `terms.periods`. |
 
-Ví dụ 200, SME1333 (rút gọn): `{"locked": false, "due": "2026-12-05", "open": 42156000, "critical": 437196000, "need": 362000000, "buffer": 30000000, "deficit": 331675000}`
+**Example 200 · SME1333, abbreviated**
 
-### 9. Hỏi trợ lý RM
+`{"locked": false, "due": "2026-12-05", "open": 42156000, "critical": 437196000, "need": 362000000, "buffer": 30000000, "deficit": 331675000}`
 
-RM hỏi bằng câu tự nhiên trên hồ sơ đang mở. Agent chọn công cụ tính toán; mọi con số lấy từ kết quả tính.
+<a id="desk"></a>
+
+### 9. Ask the RM assistant
+
+Function 2. The RM asks a question about the open case. The agent selects a tool. Financial figures come from the verified results.
 
 **Request**
 
@@ -369,28 +455,31 @@ RM hỏi bằng câu tự nhiên trên hồ sơ đang mở. Agent chọn công c
 |---|---|
 | POST | `/api/desk` |
 
-| Loại | Tham số | Kiểu | Bắt buộc | Mô tả |
+| Location | Parameter | Type | Required | Description |
 |---|---|---|---|---|
-| Body | id, rev | string, integer | Có | Hồ sơ và phiên bản. |
-| Body | question | string (1–450) | Có | Câu hỏi. |
-| Body | live | boolean | Có | Phải là `true`. |
-| Body | deep | boolean | Không | Cho phép thêm phép thử độc lập. |
-| Body | reset | boolean | Không | Bắt đầu ngữ cảnh mới. |
+| Body | `id, rev` | string, integer | Yes | Case identifier and current revision. |
+| Body | `question` | string (1–450) | Yes | RM question. |
+| Body | `live` | boolean | Yes | Must be `true`. |
+| Body | `deep` | boolean | No | Allow an additional independent check. |
+| Body | `reset` | boolean | No | Start a fresh context. |
 
 **Response**
 
 | Status | Response |
 |---|---|
-| 200 | Luồng `application/x-ndjson`, mỗi dòng là một sự kiện: công cụ đang chạy, kết quả, câu trả lời kèm `facts` và nguồn. Lỗi trong luồng có dạng `{"kind": "error", "status": 503, "text": "..."}`. |
-| 403 | Người gọi không phải RM. |
-| 409 | `rev` cũ hoặc phiếu chưa được rà soát. |
-| 422 | Thiếu `live` hoặc câu hỏi sai định dạng. |
+| 200 | An `application/x-ndjson` stream returns one event per line with progress, tool output and a reply with `facts` and sources. Stream errors take the form `{"kind":"error","status":503,"text":"..."}`. |
+| 403 | RM access required. |
+| 409 | Stale `rev` or intake awaiting review. |
+| 422 | Missing `live` or invalid question. |
+| 503 | AI service unavailable before streaming starts. |
 
-Cả RM và khách có thể gọi `POST /api/v6/chat` với `id`, `rev`, `question`, `live=true`. Phản hồi JSON trả một lần. Khách chỉ đọc số liệu của mình. RM truy vấn hồ sơ trong phạm vi được cấp. Giao diện RM dùng `/api/desk` để nhận từng sự kiện.
+Both roles can call `POST /api/v6/chat` with `id`, `rev`, `question` and `live=true` for a single JSON response. Customers may read their own figures. RMs can query authorized cases. The RM interface uses `/api/desk` for streamed events. Check that the final event has `kind=result` before treating the turn as successful.
 
-### 10. Tạo bản nháp tư vấn
+<a id="draft"></a>
 
-Soạn bản tư vấn từ kết quả phân tích còn hiệu lực. Bản nháp không được gửi cho khách.
+### 10. Draft advice
+
+Use a current analysis to draft advice. The customer cannot see the draft.
 
 **Request**
 
@@ -398,31 +487,33 @@ Soạn bản tư vấn từ kết quả phân tích còn hiệu lực. Bản nh�
 |---|---|
 | POST | `/api/draft` |
 
-| Loại | Tham số | Kiểu | Bắt buộc | Mô tả |
+| Location | Parameter | Type | Required | Description |
 |---|---|---|---|---|
-| Body | id, rev | string, integer | Có | Hồ sơ và phiên bản. |
-| Body | mix | boolean | Không | Dùng tổ hợp vay và không vay thay cho khoản vay đơn. |
-| Body | early | object | Không | Thu sớm: `amount` (triệu), `discount` (phần vạn), `upfront`. |
+| Body | `id, rev` | string, integer | Yes | Case identifier and current revision. |
+| Body | `mix` | boolean | No | Use a combination of financing and non-loan options in place of one loan. |
+| Body | `early` | object | No | Early collection terms include `amount` (million VND), `discount` (basis points) and `upfront`. |
 
 **Response**
 
 | Status | Response |
 |---|---|
-| 200 | Trạng thái hồ sơ, `draft.status` bằng `pending`. |
-| 403 | Người gọi không phải RM. |
-| 409 | Chưa rà soát phiếu, còn câu hỏi chưa xử lý, chưa chạy phân tích, hoặc mô phỏng khác điều khoản khách đã xác nhận. |
+| 200 | Case state with `draft.status` set to `pending`. |
+| 403 | RM access required. |
+| 409 | Intake awaiting review, unresolved question, missing analysis or simulation inconsistent with confirmed customer terms. |
 
-| Trường của `draft` | Kiểu | Mô tả |
+| `draft` field | Type | Meaning |
 |---|---|---|
-| text | string | Nội dung tư vấn, ghi rõ là tư vấn sơ bộ, không phải quyết định tín dụng. |
-| hash | string | Mã băm nội dung, dùng để chặn sửa sau khi duyệt. |
-| status | string | `pending`, `approved`, `rejected`, `sent`. |
-| mode | string | `GPT` hoặc `LOCAL`. |
-| reviewer, approved | string | Người duyệt và thời điểm, có sau khi duyệt. |
+| text | string | Preliminary advice. The bank alone decides whether to grant credit. |
+| hash | string | Content digest used to block changes after approval. |
+| status | string | `pending`, `approved`, `rejected` or `sent`. |
+| mode | string | `GPT` or `LOCAL`. |
+| reviewer, approved | string | Reviewer and approval timestamp, available after approval. |
 
-### 11. Duyệt và gửi tư vấn
+<a id="decision"></a>
 
-Điểm con người quyết định. Chỉ RM đã duyệt mới gửi được đúng bản đã duyệt.
+### 11. Approve and send advice
+
+The RM decides whether to approve the text. Only the approving RM can send that exact version.
 
 **Request**
 
@@ -430,77 +521,82 @@ Soạn bản tư vấn từ kết quả phân tích còn hiệu lực. Bản nh�
 |---|---|
 | POST | `/api/decision` |
 
-| Loại | Tham số | Kiểu | Bắt buộc | Mô tả |
+| Location | Parameter | Type | Required | Description |
 |---|---|---|---|---|
-| Body | id, rev | string, integer | Có | Hồ sơ và phiên bản. |
-| Body | action | string | Có | `approve`, `reject` hoặc `send`. |
-| Body | checked | boolean | Không | Bắt buộc `true` khi `approve`: RM xác nhận đã kiểm tra. |
+| Body | `id, rev` | string, integer | Yes | Case identifier and current revision. |
+| Body | `action` | string | Yes | `approve`, `reject` or `send`. |
+| Body | `checked` | boolean | No | Must be `true` for `approve` to confirm RM review. |
 
 **Response**
 
 | Status | Response |
 |---|---|
-| 200 | Trạng thái hồ sơ. Sau `send` có `sent: { text, when, hash }` và khách nhìn thấy nội dung. |
-| 403 | Người gọi không phải RM. |
-| 409 | Gửi khi chưa duyệt, người gửi khác người duyệt, bản nháp hoặc phiếu đã đổi, còn phản hồi cần kiểm tra. |
+| 200 | Updated case state. After `send` the customer can read the advice and the response includes `sent: { text, when, hash }`. |
+| 403 | RM access required. |
+| 409 | Missing approval, sender differs from reviewer, draft or intake changed, or a response still needs review. |
 
-Ví dụ 409:
+**Example 409**
 
 ```json
-{ "detail": "Cần kiểm tra và duyệt đúng phiên bản trước khi gửi." }
+{ "detail": "Review and approve the exact version before sending." }
 ```
 
-### 12. Các endpoint khác
+<a id="other"></a>
 
-| Method | URL | Ai gọi | Đầu vào | Đầu ra |
+### 12. Other endpoints
+
+| Method | URL | Caller | Input | Output |
 |---|---|---|---|---|
-| GET | `/` | Mọi người | — | Giao diện web. |
-| GET | `/api/status` | Mọi người | — | `{ app, ready, version, appVersion }` |
-| POST | `/api/logout` | Đã đăng nhập | — | `{ ok: true }`, xóa cookie. |
-| GET | `/api/me` | Đã đăng nhập | — | Như mục 1. |
-| GET | `/api/current` | Đã đăng nhập | — | Trạng thái hồ sơ đang mở, như mục 2. |
-| GET | `/api/portfolio` | RM | `group` = `all` hoặc `demo` | Hồ sơ đã đồng ý trong phạm vi: `id, name, cat, need, first, negative, rev, phase, waiting`. |
-| GET | `/api/updates` | RM | `group` | Bảng `id → rev` để làm mới danh sách. |
-| GET | `/api/export.csv` | RM | `group` | CSV đã che: mã, nhóm, tuần âm, số tuần âm, nhu cầu. |
-| GET | `/api/history` | RM | — | Nhật ký: người, thời điểm, sự kiện, mã băm. |
-| POST | `/api/interview/brief` | RM | `id, rev, live` | Nhận định AI về phiếu đã gửi. |
-| POST | `/api/interview/report` | RM | `id, rev, version, printing` | Bản tổng hợp phiếu theo phiên bản. |
-| POST | `/api/documents` | RM (`request`, `verify`), khách (`submit`) | `id, rev, code, action` | Chứng từ: thiếu → đã yêu cầu → đã nhận → đã kiểm tra. |
-| POST | `/api/review` | RM | `id, rev, live, limits` | Phân tích đầy đủ trong một lần gọi. |
-| GET | `/api/analysis/history` | RM | — | Các bản phân tích đã lưu. |
-| POST | `/api/analysis/restore` | RM | `id, rev` | Mở lại bản phân tích đã lưu. |
-| POST | `/api/analysis/cancel` | RM | `id, rev` | Dừng lượt phân tích. |
-| POST | `/api/early` | RM | `id, rev, early` | Chi phí và tác động của thu sớm. |
-| POST | `/api/adjust` | RM | `id, rev, kind` (`income`, `expense`, `undo`), `week` 1–26, `amount` | Điều chỉnh thử dòng tiền, có hoàn tác. |
-| POST | `/api/ack` | RM | `id, rev` | Đánh dấu đã xem cảnh báo biến động. |
-| POST | `/api/exchange` | RM, khách | `id, rev, action` (`ask`, `reply`, `attach`, `accept`, `return`, `cancel`), `topic` (`source`, `early`, `defer`, `owner`, `cut`) | Hỏi khách xác nhận giả định và nhận phản hồi. |
-| POST | `/api/v6/chat` | Cả hai | `id, rev, question, live=true` | Câu trả lời chỉ đọc, công cụ đã dùng, nguồn. |
-| POST | `/api/forward` | Khách | `id, rev` | Cần `transfer` đã có trong phiên, nếu thiếu trả 403. Chat v6 không tạo `transfer`. Khách gửi phiếu qua `/api/v6/interview` với `action=submit` và `checked=true`. |
+| GET | `/` | Public | — | Web interface |
+| GET | `/api/status` | Public | — | `{ app, ready, version, appVersion }` |
+| POST | `/api/logout` | Signed in | — | `{ ok: true }` and cookie cleared |
+| GET | `/api/me` | Signed in | — | Account details as in section 1 |
+| GET | `/api/current` | Signed in | — | Open case state as in section 2 |
+| GET | `/api/portfolio` | RM | `group` = `all` or `demo` | Consenting profiles in scope with `id, name, cat, need, first, negative, rev, phase, waiting` |
+| GET | `/api/updates` | RM | `group` | `id → rev` mapping to refresh the list |
+| GET | `/api/export.csv` | RM | `group` | Masked CSV containing ID, category, first negative week, negative week count and need |
+| GET | `/api/history` | RM | — | Activity log with actor, timestamp, event and digest |
+| POST | `/api/interview/brief` | RM | `id, rev, live` | AI assessment of a submitted intake or a notice |
+| POST | `/api/interview/report` | RM | `id, rev, version, printing` | Report for an intake version |
+| POST | `/api/documents` | RM (`request`, `verify`), customer (`submit`) | `id, rev, code, action` | Document state from missing to requested, received and checked |
+| POST | `/api/review` | RM | `id, rev, live, limits` | Full analysis in one request |
+| GET | `/api/analysis/history` | RM | — | Saved analyses |
+| POST | `/api/analysis/restore` | RM | `id, rev` | Reopened saved analysis |
+| POST | `/api/analysis/cancel` | RM | `id, rev` | Analysis stopped |
+| POST | `/api/early` | RM | `id, rev, early` | Cost and impact of early collection |
+| POST | `/api/adjust` | RM | `id, rev, kind` (`income`, `expense`, `undo`), `week` 1–26, `amount` | Reversible cash flow adjustment |
+| POST | `/api/ack` | RM | `id, rev` | Change alert acknowledged |
+| POST | `/api/exchange` | Both | `id, rev, action` (`ask`, `reply`, `attach`, `accept`, `return`, `cancel`), `topic` (`source`, `early`, `defer`, `owner`, `cut`), optional `reply` | Request and receive customer confirmation of assumptions |
+| POST | `/api/v6/chat` | Both | `id, rev, question, live=true` | Read-only answer, selected tool and sources |
+| POST | `/api/forward` | Customer | `id, rev` | Requires an existing session `transfer` or returns 403. Chat v6 creates no transfer. Submit the intake through `/api/v6/interview` with `action=submit` and `checked=true`. |
 
-## Quy ước
+<a id="conventions"></a>
 
-- **Client:** giao diện web trong thư mục `static/`, gọi API trên cùng máy chủ `http://127.0.0.1:8719`.
-- **Xác thực:** cookie `vk` từ mục 1. Mọi yêu cầu không phải GET phải có header `X-Von-Kip: 1` và cùng nguồn (Origin), nếu không trả 403.
-- **Vai trò:** `rm` (phạm vi toàn thị trường hoặc chỉ VPBank) và `sme` (chỉ hồ sơ của mình). Gọi sai vai trò trả 403.
-- **Phiên bản:** mọi thao tác ghi gửi `id` và `rev` hiện tại. Lệch `rev` trả 409; đọc lại bằng `GET /api/current` rồi gửi lại.
-- Mỗi yêu cầu chỉ nhận một trong các phản hồi đã liệt kê ở mục “Response”.
-- Dữ liệu vào và ra là JSON UTF-8, trừ `/api/export.csv` (CSV), `/api/desk` (NDJSON) và thân tệp của `/api/interview/statement`.
-- Cột “Bắt buộc” cho biết tham số nào phải gửi. Trường không khai báo bị từ chối (422).
-- Tên trường dùng `camelCase` như trong code. Tiền là số nguyên đồng; một số tham số ghi rõ đơn vị triệu đồng hoặc phần vạn. Ngày theo dạng YYYY-MM-DD; thời điểm theo ISO 8601 UTC. Tuần đánh số từ 1 đến 26, tuần 1 là 03–09/12/2026.
-- **Lỗi** có dạng `{ "detail": "<thông báo tiếng Việt>" }`, `Content-Type: application/json`. Ứng dụng chưa dùng định dạng Problem Details (RFC 9457).
-- Khóa OpenAI chỉ ở máy chủ. Câu trả lời của mô hình phải đúng lược đồ JSON; sai lược đồ thì bị bỏ và trả 503, không thay bằng văn bản mẫu.
+## 13. Conventions
 
-## Mã trạng thái
+- **Client.** The web interface in `static/` calls the same host, `http://127.0.0.1:8719`.
+- **Authentication.** Use the `vk` cookie from section 1. Every non-GET request requires `X-Von-Kip: 1`. If present, `Origin` must match the host and port. Failure returns 403.
+- **Roles.** An `rm` works within an all-provider or VPBank-only scope. An `sme` can use only their own case. An unauthorized role returns 403.
+- **Revision.** Include the current `id` and `rev` with case writes. A stale revision returns 409. Fetch `GET /api/current`, reconcile changes and then retry.
+- **Formats.** A request receives one HTTP response. Data use UTF-8 JSON except for the HTML interface, `/api/export.csv` (CSV), `/api/desk` (NDJSON) and the uploaded file body of `/api/interview/statement`.
+- **Required fields.** Send all required fields and any fields needed for the selected action. Undeclared fields return 422.
+- **Units.** Use the exact field names shown, including `camelCase`. Monetary amounts are integer VND unless marked in millions. Discounts may use basis points. Structured dates use YYYY-MM-DD. Chat accepts DD/MM/YYYY. Timestamps use ISO 8601 UTC. Weeks run from 1 to 26, with week 1 covering 3–9 December 2026.
+- **Errors.** JSON errors use `{ "detail": "<message>" }` with `Content-Type: application/json`. A field-specific error can include `field`. The app does not implement RFC 9457 Problem Details.
+- **Model output.** The OpenAI key stays on the server. Responses must satisfy the JSON schema and evidence checks. An unsupported turn fails after the allowed repair attempt. Only the verified recovery branch may return a labeled calculation preview after a rejected narrative. Rejected text is discarded.
 
-| Mã | Mô tả |
+<a id="codes"></a>
+
+## 14. Status codes
+
+| Code | Meaning |
 |---|---|
-| 200 | Thành công. |
-| 401 | Sai thông tin đăng nhập hoặc phiên hết hạn. |
-| 403 | Thiếu header `X-Von-Kip`, khác nguồn, sai vai trò, chưa có đồng ý (`CONSENT_REQUIRED`), hoặc chuyển trạng thái không hợp lệ. |
-| 404 | Không tìm thấy hồ sơ hoặc tài nguyên, kể cả hồ sơ ngoài phạm vi của người gọi. |
-| 409 | Xung đột trạng thái: `rev` cũ, đã đổi hồ sơ, phiếu chưa rà soát, gửi khi chưa duyệt, bản nháp đã đổi. |
-| 413 | Tệp vượt 2 MB. |
-| 422 | Dữ liệu sai định dạng, có trường lạ hoặc ngoài miền cho phép. |
-| 429 | Quá nhiều yêu cầu: đăng nhập, bộ đọc sao kê hoặc lượt phân tích. |
-| 500 | Lỗi máy chủ không lường trước. |
-| 503 | Nguồn dữ liệu đang thay đổi, hoặc dịch vụ AI lỗi, hết lượt hay chưa cấu hình. |
+| 200 | Success. Check stream events for `/api/desk`. |
+| 401 | Invalid credentials or expired session. |
+| 403 | Missing `X-Von-Kip`, origin mismatch, wrong role, missing consent (`CONSENT_REQUIRED`) or prohibited transition. |
+| 404 | Missing resource or a case outside the caller’s scope. |
+| 409 | Stale `rev`, switched case, unreviewed intake, unapproved delivery or changed draft. |
+| 413 | File larger than 2 MiB. |
+| 422 | Invalid format, unknown field or out-of-range value. |
+| 429 | Login, statement reader or analysis request limit reached. |
+| 500 | Unexpected server error. |
+| 503 | Source data changing or AI service unavailable, over budget or unconfigured. |

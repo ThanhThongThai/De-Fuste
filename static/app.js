@@ -20,7 +20,7 @@ function requestError(err){
  return err.message||'Chưa nhận được phản hồi.'
 }
 async function api(path,body,signal=AbortSignal.timeout(42000)){
- let r=await fetch('/api/'+path,{signal,method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-Von-Kip':'1'},body:body?JSON.stringify(body):undefined,cache:'no-store'})
+ let r=await fetch('/api/'+path,{signal,method:body?'POST':'GET',headers:{'Accept-Language':language.code,'Content-Type':'application/json','X-Von-Kip':'1'},body:body?JSON.stringify(body):undefined,cache:'no-store'})
  const data=await r.json().catch(()=>({}))
  if(!r.ok){
   if(r.status===401&&path!=='login'){clearUI();throw Error('Vui lòng đăng nhập.')}
@@ -224,7 +224,7 @@ async function act(el){
  if(Object.hasOwn(names,a))return go(a)
  if(['xAsk','xReply','xAttach','xAccept','xReturn','xCancel','xMore','xTopic','xKind','xPrefill'].includes(a))return exchangeAction(a,k,c)
  switch(a){
- case 'recoveryChat':await go('chat');$('#question').value='Nếu giảm chi phí 20% thì có hòa vốn không?';$('#question').focus();return
+ case 'recoveryChat':await go('chat');$('#question').value=language.text('Nếu giảm chi phí 20% thì có hòa vốn không?');$('#question').focus();return
  case 'logout':await api('logout',{});return clearUI()
  case 'collapse':document.body.classList.toggle(innerWidth<=960?'menuopen':'collapsed');return
  case 'refresh':closePanel();S.labError=null;return refresh()
@@ -285,7 +285,7 @@ async function act(el){
  case 'draftMix':return draftPanel(await mutate('draft',{mix:true}))
  case 'explainMix':
    await go('chat')
-   $('#question').value='Giải thích tổ hợp dẫn đầu và phương án dự phòng nếu giả định thất bại.'
+   $('#question').value=language.text('Giải thích tổ hợp dẫn đầu và phương án dự phòng nếu giả định thất bại.')
    $('#question').focus()
    return
  case 'draft':if(c.draft)return draftPanel(c)
@@ -296,7 +296,7 @@ async function act(el){
    if(k==='approve')return draftPanel(next)
    return toast(k==='send'?'Đã gửi vào cổng SME.':'Đã trả lại bản nháp.')
  }
- case 'myadvice':if(c.sent)show('Tư vấn đã nhận',`<div class="pre">${esc(c.sent.text)}</div>`,btn('close','Đóng'));return
+ case 'myadvice':if(c.sent)show('Tư vấn đã nhận',`<div class="pre" translate="no">${esc(c.sent.text)}</div>`,btn('close','Đóng'));return
  case 'request':case 'submit':case 'verify':{
    const d=c.docs.find(x=>x.code===k)
    return show(esc(d.name),note('Chỉ cập nhật trạng thái chứng từ. Không tải tệp chứa thông tin cá nhân.'),btn('confirmDoc:'+a+'_'+k,'Xác nhận','Check','btn primary'))
@@ -304,7 +304,7 @@ async function act(el){
  case 'confirmDoc':await mutate('documents',{action:k.split('_')[0],code:k.slice(k.indexOf('_')+1)});return toast('Đã cập nhật chứng từ.')
  case 'sendChat':return ask($('#question').value)
  case 'ask':return ask(el.textContent)
- case 'barWeek':return ask('Số dư tuần '+k+'?')
+ case 'barWeek':return ask(language.text('Số dư tuần '+k+'?'))
  case 'restart':clearConversation();await openCase(c.id);return go('chat')
  case 'forward':await mutate('forward',{});return toast('Đã chuyển tóm tắt cho RM.')
  }

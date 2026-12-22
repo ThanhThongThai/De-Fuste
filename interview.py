@@ -1,5 +1,6 @@
 """Collect self-reports separately from the consent-scoped reference profile."""
 import re, copy
+import chat_locale as lang
 from datetime import date
 from decimal import Decimal
 from fastapi import HTTPException
@@ -733,7 +734,7 @@ def view(i,st,rm):
     res.update({k:iv[k] for k in ('status','prompt','events','started','follow')})
     if iv.get('aside'):res['aside']=iv['aside']
     res['origin']=iv.get('origin','rm' if iv['follow'] else 'local')
-    res['facts']={k:dict(label=LABELS[k],display=shown(k,v)) for k,v in f.items()}
+    res['facts']={k:dict(label=lang.label(k,LABELS[k]),display=lang.shown(k,v)) for k,v in f.items()}
     if iv.get('follow') and iv.get('followReason'):
         res['followReason']=iv['followReason']
     if not rm and iv['status'] in ('active','ready','submitted'):

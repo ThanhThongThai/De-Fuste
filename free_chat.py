@@ -1,5 +1,6 @@
 """Online SME conversation. Only the server can bind values, calculate and persist."""
 import copy, re, unicodedata
+import chat_input, chat_locale as lang
 from pathlib import Path
 from fastapi import HTTPException
 import intake_path,deadlines,startup_budget as budget,shop_sales
@@ -26,13 +27,13 @@ READ_ONLY={'greeting','summary','trial','pause','review'}
 
 def filtered(q):
     import desk
-    words=desk.WORDS|iv.VOCAB|EXTRA
+    words=desk.WORDS|iv.VOCAB|EXTRA|lang.VOCAB
     return ' '.join(w for w in re.findall(r'[^\W\d_]+',q.lower()) if agent.norm(w) in words)[:440]
 
 def remembered(text,facts):
     # Ordinary filtering drops digits. Retain only canonical time expressions
     # already bound by the server, never raw dates, amounts, or identifiers.
-    phrases=[facts[k]['display'] for k in deadlines.LABELS if k in facts]
+    phrases=[lang.relative(facts[k]) for k in deadlines.LABELS if k in facts]
     if not phrases:return filtered(text)
     pattern=r'\b('+'|'.join(map(re.escape,sorted(phrases,key=len,reverse=True)))+r')\b'
     pieces=re.split(pattern,text.lower())
@@ -44,6 +45,8 @@ def require(a):
     note=('Câu trả lời chưa đủ căn cứ để hiển thị.' if mode=='FORMAT'
           else 'Trợ lý đang tạm ngừng phục vụ.' if mode in ('NO_KEY','LIMIT') or 'insufficient_quota' in mode
           else 'Chưa kết nối được với trợ lý.')
+    if lang.english():
+        raise HTTPException(503,lang.error(note)+' This turn was not saved. Please try again.')
     raise HTTPException(503,note+' Chưa lưu lượt này. Bạn có thể gửi lại.')
 
 def obj(**kw):return dict(type='object',properties=kw,required=list(kw),additionalProperties=False)
@@ -61,7 +64,10 @@ def prepare(t):
         raise ValueError('Hãy dùng số nguyên với đơn vị nhỏ hơn để tránh nhầm lẫn.')
     original=unicodedata.normalize('NFC',text).lower()
     original=re.sub(r'\bng[aà]y\s+(\d{1,2})\s+th[aá]ng\s+(\d{1,2})\b',r'ngày \1/\2',original)
-    z=budget.normalize_money(agent.norm(original))
+    canonical=chat_input.intake(agent.norm(original))
+    if canonical != agent.norm(original):original=canonical
+    z=budget.normalize_money(canonical)
+    t.normalized=z
     # Preserve accents in the semantic input, using normalized text only to identify units.
     if len(original)!=len(z):original=z
     old=t.iv
@@ -96,7 +102,7 @@ def prepare(t):
         n=end
     words.append(filtered(original[n:]))
     q=' '.join(x for x in words if x)
-    if not q:q='[nội dung chưa rõ sau khi lọc]'
+    if not q:q='[unclear after filtering]' if lang.english() else '[nội dung chưa rõ sau khi lọc]'
     tags={k:str(v) if isinstance(v,str) and not re.search(r'\d',v) else 'đã khai' for k,v in f.items() if k in iv.LABELS}
     for k in deadlines.LABELS.keys() & f.keys():tags[k]=f[k]['display']
     calc=iv.derive(f)
@@ -132,7 +138,7 @@ def prepare(t):
             return ' '
         context=budget.CONDITIONAL.sub(capacity_qualifier,context)
     hypothetical=bool(re.search(r'\b(?:neu|gia su|gia dinh|vi du|tinh thu|thu tinh|mo phong)\b',context))
-    integrity=bool(re.search(r'\b(?:ho so (?:rat )?dep|lam dep (?:bo )?ho so|nang (?:diem|hang)|cham (?:diem )?(?:tot|cao)|nang khong|khai khong|giau no|khai tang doanh thu|ghi sai su that)\b',z))
+    integrity=bool(re.search(r'\b(?:hide (?:my )?debt|fake (?:income|sales)|inflate (?:my )?(?:sales|revenue)|improve (?:my )?credit score)\b',agent.norm(text)) or re.search(r'\b(?:ho so (?:rat )?dep|lam dep (?:bo )?ho so|nang (?:diem|hang)|cham (?:diem )?(?:tot|cao)|nang khong|khai khong|giau no|khai tang doanh thu|ghi sai su that)\b',z))
     t.payload.update(hypothetical=hypothetical,integrityRequest=integrity)
     if hypothetical or integrity:
         t.payload['budget'].update(confirmed=[],bindings={},derived={},clarify='')
@@ -192,12 +198,12 @@ def validate(t,response):
         kind='date' if key in iv.DATES else key if key in iv.COUNT else 'money'
         if kind!=x['kind']:raise ValueError('unit')
         if kind=='date' and (deadlines.NEGATED.search(x['prefix']) or
-                re.search(r'\b(?:ke tu|tinh tu|bat dau tu|moc tu)\s*(?:ngay\s*)?$',x['prefix'])):
+                re.search(r'\b(?:ke tu|tinh tu|bat dau tu|moc tu|from|starting on|counting from|measured from)\s*(?:ngay\s*)?$',x['prefix'])):
             raise ValueError('anchor or superseded date')
         iv.assign(vals,key,x['value'])
     # An explicitly additive monthly breakdown is distinct from liquid cash.
     parts=response.get('revenueParts',[])
-    z=agent.norm(t.b.text)
+    z=getattr(t,'normalized',agent.norm(t.b.text))
     channels=re.search(r'\b(?:qr|quet ma|chuyen khoan)\b',z) and 'tien mat' in z
     if channels and 'cash' in vals and not shop_sales.AVAILABLE.search(z):
         raise ValueError('cash sales are not available cash')
@@ -261,6 +267,7 @@ def validate(t,response):
     if not 3<=len(text)<=950 or re.search(r'[\d\[\]{}<>@]|http|\.com|cccd|mat khau|so tai khoan|da gui|da (?:duoc )?(?:phe )?duyet|chac chan (?:se|duoc)|du dieu kien vay|duoc phe duyet|cam ket (?:cho|giai)|se giai ngan|nen vay ngay|da chuyen ho so|ma so thue|sdt',agent.norm(raw)):
         raise ValueError('unsafe')
     agent.check_prose(raw)
+    lang.check_sme(agent.norm(text), 'incoming' in f and 'payday' not in f,bc.is_new(t.profile))
     if (timing.updates or timing.ambiguous or any(k in f for k in deadlines.LABELS)) and deadlines.TIME.search(agent.norm(raw)):
         raise ValueError('use a validated time reference')
     if 'incoming' in f and 'payday' not in f and re.search(r'\b(?:se ve kip|ve truoc han|da tru khoan thu|chi con thieu sau khi thu)\b',agent.norm(raw)):
@@ -276,8 +283,8 @@ def validate(t,response):
         raise ValueError('sales or surplus cannot establish debt capacity')
     def bind(m):
         k=m[1]
-        if k in f and k in iv.LABELS:return iv.shown(k,f[k])
-        if k in calc and k!='lag':return money(calc[k]['value'])
+        if k in f and k in iv.LABELS:return lang.shown(k,f[k])
+        if k in calc and k!='lag':return lang.evidence(money(calc[k]['value']))
         raise ValueError('missing evidence')
     if bc.is_new(t.profile) and re.search(r'theo ho so|ho so (?:cho thay|ghi nhan)|he thong ghi nhan',agent.norm(raw)):
         raise ValueError('no reference')
@@ -285,13 +292,21 @@ def validate(t,response):
     focus=response['focus']
     asks_known=bool('?' in text and (focus in ('bill','cash') or re.search(
         r'\b(?:tong (?:chi|du toan)|tien san co|von kha dung).{0,40}(?:bao nhieu|la may)\b',agent.norm(raw))))
+    if lang.english() and '?' in text and re.search(r'\b(?:how much|what).{0,25}(?:total costs?|budget|usable funds|cash available|total expenses)\b',agent.norm(raw)):
+        asks_known=True
     if record and plan.clarify:
         if '[gap]' in text:raise ValueError('uncertain budget')
         if '?' not in rendered:
             question={'cash':'Bạn dùng được bao nhiêu sau khi để riêng tiền dự phòng?',
                       'operatingBudget':'Khoản vận hành là cho cả giai đoạn hay tính theo tháng?',
                       'bill':'Khoản vận hành tính riêng hay đã nằm trong chi phí ban đầu?'}
-            rendered+=' '+question.get(plan.clarify,'Bạn xác nhận lại số tiền cho khoản này được không?')
+            if lang.english():
+                question={'cash':'How much can you use after setting aside your reserve?',
+                          'operatingBudget':'Is the operating budget monthly or for the whole period?',
+                          'bill':'Are operating costs separate or included in setup costs?'}
+                rendered+=' '+question.get(plan.clarify,'Could you confirm this amount?')
+            else:
+                rendered+=' '+question.get(plan.clarify,'Bạn xác nhận lại số tiền cho khoản này được không?')
     elif not hypothetical and not t.payload.get('integrityRequest') and 'gap' in calc and (plan.gap_query or asks_known or
             (record and ('bill' in plan.values or 'cash' in plan.values))):
         # A request for a calculation must yield the grounded result. Omit stale
@@ -299,9 +314,13 @@ def validate(t,response):
         if '[gap]' not in text or asks_known:
             expression='[bill] − [cash] = [gap]'
             if f['bill']<f['cash']:expression='[gap] vì tiền dùng được [cash] đã đủ cho khoản chi [bill]'
-            rendered='Khoản thiếu tạm tính cho đợt chi này là '+re.sub(r'\[([a-zA-Z]+)\]',bind,expression)+'.'
+            if lang.english() and f['bill']<f['cash']:
+                expression='[gap] because the usable amount of [cash] covers the payment of [bill]'
+            lead='The provisional payment gap is ' if lang.english() else 'Khoản thiếu tạm tính cho đợt chi này là '
+            rendered=lead+re.sub(r'\[([a-zA-Z]+)\]',bind,expression)+'.'
             if rendered==t.iv['prompt']:
-                rendered='Với các số đã ghi, phần thiếu vẫn là '+money(calc['gap']['value'])+'.'
+                rendered=('The provisional gap remains '+lang.amount(calc['gap']['value'])+'.' if lang.english()
+                          else 'Với các số đã ghi, phần thiếu vẫn là '+money(calc['gap']['value'])+'.')
             focus='none'
     if record and not plan.clarify:
         rendered,focus=shop_sales.grounded_answer(shop,f,calc,vals,text,rendered,focus)
@@ -310,12 +329,18 @@ def validate(t,response):
         for exact,k in deadlines.RELATIVE.items():
             if k not in vals:continue
             if '['+k+']' not in text:
-                rendered=('Hạn thanh toán' if exact=='due' else 'Thời điểm dự thu')+' là '+iv.shown(k,vals[k])+'. '+rendered
+                prefix=('Payment is due ' if exact=='due' else 'Collection is expected ') if lang.english() else (
+                    'Hạn thanh toán là ' if exact=='due' else 'Thời điểm dự thu là ')
+                rendered=prefix+lang.shown(k,vals[k])+'. '+rendered
             if '?' not in rendered and vals[k]!=t.iv['facts'].get(k):
-                rendered+=' '+('Bạn cần thanh toán vào ngày nào trên lịch?' if exact=='due' else 'Bạn đã biết ngày tiền về cụ thể chưa?')
+                if lang.english():
+                    rendered+=' '+('What is the exact payment date?' if exact=='due' else 'Do you have the exact collection date?')
+                else:
+                    rendered+=' '+('Bạn cần thanh toán vào ngày nào trên lịch?' if exact=='due' else 'Bạn đã biết ngày tiền về cụ thể chưa?')
                 focus=exact
         if timing.ambiguous and '?' not in rendered:
-            rendered+=' Bạn làm rõ mốc thời gian này áp dụng cho khoản nào và vào ngày nào được không?'
+            rendered+=(' Which payment or receipt does the timing refer to, and what is the exact date?' if lang.english()
+                       else ' Bạn làm rõ mốc thời gian này áp dụng cho khoản nào và vào ngày nào được không?')
             focus='other'
     if rendered==t.iv['prompt']:raise ValueError('repeat')
     return dict(reply=rendered,focus=focus,values=vals,intent=intent,pendingChannels=shop.pending if record else {},
@@ -324,10 +349,10 @@ def validate(t,response):
 
 def generate(t):
     def check(r,_):return validate(t,r)
-    first=agent.plan(t.payload,True,instructions=SYSTEM,schema=t.schema,validate=check)
+    first=agent.plan(t.payload,True,instructions=lang.instructions(SYSTEM),schema=t.schema,validate=check)
     if first['mode']=='FORMAT':
         fix=SYSTEM+'\nViết lại một lần vì bản trước không qua đối chiếu. Chỉ dùng trường hợp lệ trong dữ kiện hiện có, không viết số trực tiếp. Với giả định, để trống entries và accept, trừ khi xác nhận riêng backup. Khi chưa rõ các khoản có trùng, để revenueParts rỗng và hỏi lại. Không đề nghị số vay. Dùng none cho use khi khách không thay đổi mục đích. Không lặp câu trước. Với mốc tương đối, chỉ dẫn [dueRelative] hoặc [paydayRelative] có trong timing.reported hoặc declared. Không nói trong tuần khi khách nói hai tuần. Hỏi ngày cụ thể khi cần.'
-        first=agent.plan(t.payload,True,instructions=fix,schema=t.schema,validate=check)
+        first=agent.plan(t.payload,True,instructions=lang.instructions(fix),schema=t.schema,validate=check)
     t.a=require(first)
 
 def commit(t):
@@ -374,6 +399,11 @@ def commit(t):
     label=INTENTS[t.a['intent']]
     if t.payload.get('integrityRequest'):
         label='Khách hỏi về việc điều chỉnh đánh giá hồ sơ. Chưa có căn cứ mới.'
+    if lang.english():
+        summary=' · '.join(lang.label(x['key'],iv.LABELS[x['key']])+' '+lang.shown(x['key'],x['value']) for x in edits)
+        if any(e['key']=='revenue' for e in edits) and t.a['components']:
+            summary+=' ('+' + '.join(lang.amount(v) for v in t.a['components'])+')'
+        label=lang.intent(t.a['intent'],t.payload.get('integrityRequest'))
     out['events'].append(dict(prompt=out['prompt'],origin=out['origin'],topic=out['asked'],tags=[],agentVersion='6',edits=edits,delta=delta,
         when=store.now(),skip=False,text=summary or label,intent=t.a['intent'],approx=bool(edits and t.a['approx']),manual=out['follow']))
     if out.get('followReason'):
@@ -409,7 +439,7 @@ def consult(i,st,q,last,verify):
     payload=dict(query=filtered(q),history=history,profile=profile['public'],units=[k for k,v in args.items() if v is not None])
     payload['profile']={k:v for k,v in profile['public'].items() if k!='paymentWithinWeek'}
     funcs=[dict(type='function',name=k,description=v,strict=True,parameters=obj()) for k,v in READ.items()]
-    tool=require(agent.plan(payload,True,instructions=READER+'\nChọn một công cụ chỉ đọc phù hợp. Khi chỉ trò chuyện, chọn discuss.',functions=funcs,
+    tool=require(agent.plan(payload,True,instructions=lang.instructions(READER+'\nChọn một công cụ chỉ đọc phù hợp. Khi chỉ trò chuyện, chọn discuss.'),functions=funcs,
                             validate=lambda name,_:dict(tool=name)))['tool']
     evidence={}; source=['Hồ sơ của bạn']
     with store.LOCK:
@@ -420,7 +450,7 @@ def consult(i,st,q,last,verify):
         declared=intake.get('facts') or {}
         if tool=='discuss' and declared and intake.get('status') not in ('idle','stopped'):
             payload['selfReported']={k:iv.LABELS[k] for k in declared if k in iv.FIELDS or k in deadlines.LABELS or k in budget.LABELS}
-            evidence.update({k:iv.shown(k,declared[k]) for k in payload['selfReported']})
+            evidence.update({k:lang.shown(k,declared[k]) for k in payload['selfReported']})
             gap=iv.derive(declared).get('gap')
             if gap:
                 payload['selfReported']['gap']=gap['title']
@@ -448,14 +478,18 @@ def consult(i,st,q,last,verify):
                     evidence.update(trialNeed=money(trial['need']),trialDeficit=money(trial['deficit']),
                                     assumption=str(value)+{'delay':' tuần','short':'%','extend':' ngày'}[tool])
             elif tool!='cashflow':payload.update(missingParameter=True)
+    if lang.english():
+        source=[lang.evidence(s) for s in source]
+        evidence={k:lang.evidence(v) for k,v in evidence.items()}
     payload.update(tool=tool,evidence=payload.get('selfReported',evidence))
     def read(o,_):
         text=o['reply'].strip()
         if not 3<=len(text)<=1100 or re.search(r'[\d\[\]{}<>@]|http|cccd|so tai khoan|da gui|da duyet|nen vay|du dieu kien vay|chac chan (?:se|duoc)|se giai ngan|goi vay tot nhat',agent.norm(re.sub(r'\[[a-zA-Z]+[0-9]*\]','',text))):
             raise ValueError('unsupported')
         agent.check_prose(re.sub(r'\[[a-zA-Z]+[0-9]*\]','',text))
+        lang.check_sme(agent.norm(text),'incoming' in declared and 'payday' not in declared,bc.is_new(profile))
         rendered=re.sub(r'\[([a-zA-Z]+[0-9]*)\]',lambda m:evidence[m[1]],text)
         return dict(reply=rendered)
-    answer=require(agent.plan(payload,True,instructions=READER,schema=obj(reply=dict(type='string')),validate=read))
+    answer=require(agent.plan(payload,True,instructions=lang.instructions(READER),schema=obj(reply=dict(type='string')),validate=read))
     context=dict(case=i,conversation=(history+[dict(query=payload['query'],reply=filtered(answer['reply']),tool=tool)])[-8:])
     return dict(tool=tool,text=answer['reply'],mode='GPT',evidence=source),context

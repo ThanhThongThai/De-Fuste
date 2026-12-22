@@ -3,6 +3,7 @@ function cpField(label,name,val,type='number',more=''){
 }
 function cpPeriodError(input,message,focus){
  const error=input.form.querySelector('#cpPeriodsError')
+ if(typeof language!=='undefined')message=language.text(message)
  input.setCustomValidity(message)
  input.setAttribute('aria-invalid',message?'true':'false')
  if(error.textContent!==message)error.textContent=message

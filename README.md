@@ -1,71 +1,101 @@
-# De Fuste — Trợ lý AI tư vấn vốn lưu động cho SME và hộ kinh doanh
+# De Fuste — AI working capital advisor for SMEs and household businesses
 
-**Hack4Biz Season 1 · Vòng 2 · Chủ đề 1**
+**Hack4Biz Season 1 · Round 2 · Topic 1**
 
-*AI Working Capital Financing Agent* · Phiên bản 7.1.0
+*AI Working Capital Financing Agent* · 7.1.0
 
-[Chạy ứng dụng](#setup) · [Bốn tình huống](#cases) · [Testing](#testing) · [Ca biên](#edges) · [Giả định](#assumptions) · [Giới hạn](#limitations) · [Tài liệu kỹ thuật](#docs)
+[Tiếng Việt](README.vi.md) · [Setup](#setup) · [Four demo cases](#cases) · [Testing](#testing) · [Edge cases](#edges) · [Assumptions](#assumptions) · [Limitations](#limitations) · [Technical documentation](#docs)
 
-**Một hộ kinh doanh cần trả gần 287 triệu đồng ngày 05/12. Khách hàng của họ còn nợ 300 triệu đồng. Vì sao chủ hộ vẫn phải xoay tiền?** Trong [tình huống SME1339](#tc04), khoản thu dự kiến về muộn 24 ngày. Khi nhà cung cấp cho lùi hạn trả 30 ngày, chuyên viên có thể kiểm tra liệu hộ còn cần vay gấp hay không.
+**A household business owes nearly VND 287 million on 5 December. A buyer owes it VND 300 million. Why does the owner still need cash?** In [case SME1339](#tc04), the buyer expects to pay 24 days after the bill falls due. If the supplier grants a 30-day extension, the relationship manager (RM) can check whether the owner still needs to borrow.
 
-De Fuste giúp doanh nghiệp nhỏ và vừa (SME), hộ kinh doanh và chuyên viên quan hệ khách hàng (RM) xác định **thiếu bao nhiêu, vào lúc nào và có thể xử lý bằng cách nào**.
+De Fuste helps small and medium-sized enterprises (SMEs), household businesses and RMs determine **how much cash is missing, when the shortfall occurs and what could close it**.
 
-| Người dùng | Công việc trên De Fuste | Kết quả |
+| User | What they do | What they get |
 |---|---|---|
-| Chủ doanh nghiệp, hộ kinh doanh | Kể tình hình qua chat, bổ sung ngày thu chi, sửa dữ kiện và xác nhận chia sẻ | Phiếu tự khai tách tiền thực dùng được, khoản phải trả, khoản hẹn thu và số tiền muốn vay |
-| RM | Đối chiếu hồ sơ, dự báo dòng tiền 26 tuần, so sánh tín dụng với thu sớm hoặc giãn chi | Phương án có chi phí, nguồn trả, rủi ro và danh sách thông tin cần xác minh |
+| Business owner | Describe the situation in chat, supply payment dates, correct figures and confirm what to share | An intake form that separates usable funds, bills due, expected receipts and the amount the owner wants to borrow |
+| Relationship manager | Check the records, forecast cash flow over 26 weeks and compare financing with earlier collection or later payment | Options with costs, repayment sources, risks and a list of facts to verify |
 
-**RM phải kiểm tra và duyệt đúng bản tư vấn trước khi gửi cho khách.** Việc duyệt chỉ áp dụng cho nội dung tư vấn. De Fuste không phê duyệt tín dụng, ký hợp đồng, giải ngân hay thực hiện giao dịch.
+**The RM must review and approve the exact advice before sending it to the customer.** Approval covers the content of the advice only. De Fuste cannot grant credit, sign contracts, disburse funds or execute transactions.
 
 <a id="setup"></a>
 
-## 1. Cài đặt và chạy
+## 1. Setup and launch
 
-Cần Git, Python 3.11 và bộ dữ liệu Chủ đề 1 do ban tổ chức (BTC) cấp. Node.js chỉ dùng cho kiểm thử giao diện.
+The local source ZIP contains the bilingual edition. A GitHub clone may be a different revision.
 
-- **Để xem phép tính**, dùng `rm` hoặc chạy [kiểm thử ngoại tuyến](#testing). Không cần khóa AI.
-- **Để trò chuyện trực tuyến**, bao gồm hành trình của `sme1339`, cần [cấu hình AI](#ai) và quyền sử dụng mô hình.
+You need Python 3.11 and the official Topic 1 dataset. Git is required to check a commit. Node.js is only needed for the interface logic tests.
 
-### 1.1. Lấy phiên bản dự thi
+- To inspect the calculations, sign in as `rm` or run the [offline tests](#testing). Neither requires an AI key.
+- For live chat, including the `sme1339` journey, [configure the AI service](#ai) and make sure your account has access to the selected model.
 
-Mở terminal ở nơi chưa có thư mục `De-Fuste`. Nếu đã có bản clone chứa commit cần kiểm tra, mở thư mục gốc của bản đó và bỏ qua hai lệnh sau.
+### 1.1. Get the submission version
+
+**For the local ZIP**, open a terminal in the extracted `De-Fuste` folder and skip the clone and Git commands. Follow the ZIP instructions below.
+
+**For a Git checkout**, open a terminal in a folder that does not already contain a `De-Fuste` directory. If your clone already contains the submitted commit, open its root folder and skip these two commands.
 
 ```sh
 git clone https://github.com/ThanhThongThai/De-Fuste.git
 cd De-Fuste
 ```
 
-Các lệnh tiếp theo chạy ngay tại thư mục gốc của kho. Để tái lập bản dự thi, dùng **mã commit đầy đủ trong phiếu nộp và video**. Để thử riêng phiên bản vừa clone, có thể dùng giá trị từ `git rev-parse HEAD`. Nếu Git báo lỗi hoặc mã hiển thị khác mã cần kiểm tra, dừng và kiểm tra lại bản clone.
+Run the remaining commands from the repository root. To reproduce the submission, use the **full commit hash stated in the submission form and video**. To try the current clone separately, use the output of `git rev-parse HEAD`. If Git reports an error or the displayed hash differs from the version you intend to test, stop and check the clone.
 
-### 1.2. Chuẩn bị dữ liệu và khởi động
+### 1.2. Prepare the data and start the app
 
-Giải nén [bộ dữ liệu chính thức](https://drive.google.com/file/d/1PkbwqXbcDRku2k7hSyFzLYdfKkKtBGZr/view?usp=sharing) bên ngoài kho mã. Nếu liên kết yêu cầu quyền, dùng bản BTC đã cấp cho đội. Tìm tệp `ai-working-capital-financing/data/working_capital.sqlite`. Các lệnh sau dùng `VK_DATA` để đọc trực tiếp tệp này.
+Extract the copy provided to your team by the organizers outside the project folder. Set `VK_DATA` to the original `working_capital.sqlite` file as shown below. Keep the dataset and its download link out of Git and ZIP archives.
 
-**Windows · PowerShell**
+**Local ZIP on Windows**
 
-Chạy từng nhóm lệnh trong cùng cửa sổ. Khi được hỏi, dán mã commit và đường dẫn đầy đủ tới tệp SQLite.
+Use this block in the extracted source folder. Continue with the first-launch instructions below.
 
 ```powershell
-$commit = (Read-Host 'Ma commit day du cua ban nop').Trim()
+$env:VK_DATA = (Read-Host 'Full path to working_capital.sqlite').Trim('"')
+$env:VK_PRIVATE = Join-Path $env:LOCALAPPDATA "De-Fuste\bilingual-demo"
+py -3.11 -B verify_submission.py
+if ($LASTEXITCODE -eq 0) { .\Chay.cmd }
+```
+
+The ZIP check verifies the data file. Only a clean Git checkout can verify a commit.
+
+<details>
+<summary>Local ZIP on macOS or Linux · Bash</summary>
+
+```bash
+read -r -p "Path to working_capital.sqlite: " VK_DATA
+export VK_DATA
+export VK_PRIVATE="$HOME/.de-fuste/bilingual-demo"
+python3.11 -B verify_submission.py && python3.11 setup_local.py --no-browser
+```
+
+</details>
+
+<details>
+<summary>Git checkout on Windows · PowerShell</summary>
+
+Use the same PowerShell window throughout. Enter the full commit hash and the full path to the SQLite file when prompted.
+
+```powershell
+$commit = (Read-Host 'Full submission commit hash').Trim()
 git switch --detach $commit
 git rev-parse HEAD
-$env:VK_DATA = (Read-Host 'Duong dan den working_capital.sqlite').Trim('"')
+$env:VK_DATA = (Read-Host 'Full path to working_capital.sqlite').Trim('"')
 $env:VK_PRIVATE = Join-Path $env:LOCALAPPDATA "De-Fuste\$commit"
 py -3.11 -B verify_submission.py --commit $commit
 ```
 
-Sau khi thấy cả `Commit` và `SHA-256 working_capital.sqlite`, khởi động ứng dụng trong cùng cửa sổ.
+Once verification succeeds and shows both `Commit` and `SHA-256 working_capital.sqlite`, start the app in the same window.
 
 ```powershell
 .\Chay.cmd
 ```
 
-Windows sẽ mở trình duyệt và tệp tài khoản riêng. Đóng tệp tài khoản trước khi chia sẻ màn hình. Có thể dùng `py -3.11 setup_local.py --no-browser` để tự mở trình duyệt và tệp tài khoản.
+</details>
 
 <details>
-<summary><strong>macOS hoặc Linux · Bash</strong></summary>
+<summary>Git checkout on macOS or Linux · Bash</summary>
 
-Dùng cùng một terminal cho các lệnh sau.
+Use the same terminal throughout.
 
 ```bash
 read -r -p "Commit hash: " commit
@@ -77,7 +107,7 @@ export VK_PRIVATE="$HOME/.de-fuste/$commit"
 python3.11 -B verify_submission.py --commit "$commit"
 ```
 
-Sau khi xác minh thành công, khởi động máy chủ.
+After verification succeeds, start the server.
 
 ```bash
 python3.11 setup_local.py --no-browser
@@ -85,100 +115,102 @@ python3.11 setup_local.py --no-browser
 
 </details>
 
-Lần đầu, [trình khởi động](setup_local.py) tạo `.venv` và cài các thư viện còn thiếu từ [requirements.txt](requirements.txt). Bước này có thể cần Internet. Giữ cửa sổ máy chủ mở. Nhấn `Ctrl+C` để dừng.
+Windows opens the browser and a private account file. Close the account file before sharing your screen. To open both manually, run `py -3.11 setup_local.py --no-browser` instead.
 
-1. Mở [De Fuste trên máy](http://127.0.0.1:8719/). Trang [trạng thái](http://127.0.0.1:8719/api/status) cần trả về `ready = true` và `appVersion = 7.1.0`.
-2. Xem mật khẩu do ứng dụng tạo trong `tai-khoan-demo.txt` tại thư mục `VK_PRIVATE`. Khi cần mở lại tệp trên Windows, chạy `.\Tai-khoan.cmd` trong PowerShell đã đặt cùng đường dẫn dữ liệu và kho phiên.
-3. Đăng nhập `rm`, mở **Danh mục SME**, tìm **SME0009** và chọn **AI suy luận**. Chọn **Chạy từng bước** để xem căn cứ hoặc **Chỉ tính số liệu** nếu AI đang bật và bạn muốn tính ngoại tuyến.
+On first launch, [setup_local.py](setup_local.py) creates `.venv` and installs missing libraries from [requirements.txt](requirements.txt). This may require internet access. Keep the server window open. Press `Ctrl+C` to stop it.
+
+1. Open [De Fuste locally](http://127.0.0.1:8719/). The [status endpoint](http://127.0.0.1:8719/api/status) should return `ready = true` and `appVersion = 7.1.0`.
+2. Find your generated password in `tai-khoan-demo.txt` under `VK_PRIVATE`. On Windows, run `.\Tai-khoan.cmd` from the same PowerShell window to reopen the file.
+3. Choose **EN** on the sign-in page. Sign in as `rm`, open **SME portfolio**, find **SME0009** and select **Analysis**. Choose **Step through** to inspect the evidence or **Calculations only** for an offline run when AI is enabled.
+
+**English and Vietnamese.** Use **EN** or **VI** at sign-in or in either workspace. The selection sets the interface language and the language of new chat replies. The browser sends `Accept-Language: en` or `Accept-Language: vi`. Vietnamese is the server default. Changing languages keeps previous messages, evidence snapshots and signed drafts in their original form. The customer and the RM can work in different languages.
 
 <details>
-<summary>Khắc phục lỗi khởi động và kiểm tra lại bản nộp</summary>
+<summary>Troubleshooting and submission checks</summary>
 
-| Hiện tượng | Cách xử lý |
+| Symptom | What to check |
 |---|---|
-| Không tìm thấy `verify_submission.py` | Kiểm tra thư mục hiện tại có `app.py`, `run.py` và `README.md`. |
-| Thiếu hoặc sai SQLite | Kiểm tra `VK_DATA` trỏ đến tệp gốc, không trỏ đến thư mục. Đối chiếu [mã SHA-256](data/SHA256SUMS) và [hướng dẫn dữ liệu](data/README.md). |
-| Git báo có thay đổi | Xác minh trên bản clone mới trước khi tạo `.venv` hoặc sinh tệp cục bộ. Giữ nguyên thư mục đang làm việc. |
-| Cổng 8719 đã có dịch vụ | Trong cùng terminal, trên Windows chạy `py -3.11 setup_local.py --no-browser --port 8735`, trên macOS/Linux dùng `python3.11 setup_local.py --no-browser --port 8735`. Mở đúng cổng mới nếu cổng này trống. |
-| Mở lại nhưng không thấy phiên cũ | Kiểm tra `VK_PRIVATE`. Biến đặt trong terminal chỉ có hiệu lực trong terminal đó và các tiến trình con. Dùng lại đúng đường dẫn cho lần mở sau. |
-
-Nếu chỉ nhận ZIP, giải nén và đặt `VK_DATA`, `VK_PRIVATE` thành các đường dẫn riêng. Dùng `python verify_submission.py` để kiểm tra dữ liệu. Muốn kiểm tra cả commit và trạng thái sạch cần bản clone Git.
+| `verify_submission.py` is missing | Confirm that the current directory also contains `app.py`, `run.py` and `README.md`. |
+| Missing or incorrect SQLite file | Point `VK_DATA` to the original file itself. Check the [SHA-256 value](data/SHA256SUMS) and [data instructions](data/README.md). |
+| Git reports changes | Verify a fresh clone before creating `.venv` or generating local files. Keep the working copy intact. |
+| Port 8719 is in use | If port 8735 is free, run `py -3.11 setup_local.py --no-browser --port 8735` on Windows or `python3.11 setup_local.py --no-browser --port 8735` on macOS/Linux. Open the new port. |
+| Previous session is missing | Reuse the same `VK_PRIVATE` path. Environment variables set in a terminal apply only to that terminal and its child processes. |
 
 </details>
 
 <a id="ai"></a>
 
-### 1.3. Tài khoản và cấu hình AI
+### 1.3. Accounts and AI settings
 
-| Tài khoản | Quyền sử dụng |
+| Account | Access |
 |---|---|
-| `rm` | Xem danh mục 1.350 hồ sơ, rà soát phiếu, phân tích, duyệt và gửi tư vấn |
-| `rm-vpb` | Chỉ tiếp cận hồ sơ thuộc phạm vi tư vấn VPBank |
-| `sme0009`, `sme1091`, `sme0007`, `sme1339`, `sme1333` | Khách hàng truy cập hồ sơ của mình |
-| `khachmoi` | Lập phiếu khi chưa có hồ sơ nền. Chưa mở dự báo 26 tuần |
+| `rm` | Browse 1,350 profiles, review intake forms, analyze cases, approve and send advice |
+| `rm-vpb` | Access cases within the VPBank advisory scope only |
+| `sme0009`, `sme1091`, `sme0007`, `sme1339`, `sme1333` | Access the customer’s own case |
+| `khachmoi` | Complete intake without a baseline profile. The 26-week forecast remains locked. |
 
-Dùng hai phiên trình duyệt riêng cho RM và khách. Để bật chat, dừng máy chủ và mở tệp `.env` trong `VK_PRIVATE` bằng trình soạn thảo. Trên Windows có thể chạy `.\Thiet-lap-key.cmd` trong chính cửa sổ PowerShell đã thiết lập đường dẫn. Điền khóa vào `OPENAI_API_KEY`, lưu, đóng tệp và khởi động lại máy chủ.
+Use separate browser sessions for the RM and the customer. To enable live chat, stop the server and open the `.env` file in `VK_PRIVATE` with a text editor. On Windows, run `.\Thiet-lap-key.cmd` from the PowerShell window where you set the paths. Enter your key in `OPENAI_API_KEY`, save and close the file, then restart the server.
 
-| Biến | Mặc định của ứng dụng | Cách dùng |
+| Variable | App default | Purpose |
 |---|---|---|
-| `OPENAI_API_KEY` | Trống | Khóa riêng phía máy chủ cho hội thoại trực tuyến |
-| `OPENAI_MODEL` | `gpt-6.2-sol` | Tên mô hình trong [cấu hình](settings.py). Tài khoản phải có quyền sử dụng mô hình được chọn |
-| `VK_CALL_LIMIT` | `6` | Số lượt gọi dùng chung trong kho phiên. Đặt `0` để tắt gọi. Khởi động lại không xóa bộ đếm |
-| `VK_DATA` | `data/working_capital.sqlite` | Đường dẫn tệp dữ liệu BTC cấp, mở ở chế độ chỉ đọc |
-| `VK_PRIVATE` | `.private/` | Chứa tài khoản, cấu hình, lịch sử và nhật ký. Các lệnh trên tách kho phiên ra ngoài Git |
-| `VK_PRACTICE` | Trống | Thư mục `practice_set` phục vụ kiểm thử tùy chọn |
+| `OPENAI_API_KEY` | Empty | Private server-side key for live chat |
+| `OPENAI_MODEL` | `gpt-6.2-sol` | Model name in [settings.py](settings.py). The account must have access to this model. |
+| `VK_CALL_LIMIT` | `6` | Shared call budget for the session store. Set to `0` to disable calls. Restarting preserves the counter. |
+| `VK_DATA` | `data/working_capital.sqlite` | Path to the official read-only dataset |
+| `VK_PRIVATE` | `.private/` | Account files, settings, history and audit log. The commands above keep this folder outside Git. |
+| `VK_PRACTICE` | Empty | Path to the optional `practice_set` test directory |
 
-Biến môi trường có ưu tiên cao hơn cấu hình trong tệp. Nếu khai báo `VK_DATA` hoặc `VK_PRIVATE` trong terminal, hãy chạy các tệp `.cmd` từ chính terminal đó để chúng nhận đúng đường dẫn. **Một tin nhắn có thể phát sinh nhiều lượt gọi và chi phí.** Khi cần thử từ đầu, chọn một thư mục `VK_PRIVATE` mới và giữ nguyên kho phiên cũ. Không đưa khóa, mật khẩu, dữ liệu gốc, bản sao lưu hay lịch sử phiên vào Git hoặc video.
+Environment variables take precedence over file settings. Run the `.cmd` files in the terminal where you set `VK_DATA` and `VK_PRIVATE`. **One message can trigger multiple billable calls.** For a fresh session, choose a new `VK_PRIVATE` directory and retain the old one. Keep keys, passwords, raw data, backups and session history out of Git and the video.
 
 <a id="assumptions"></a>
 
-## 2. Phương pháp và giả định
+## 2. Method and assumptions
 
-Dữ liệu tham chiếu **v1.1.0**, chốt ngày **03/12/2026**, gồm **1.350 hồ sơ và 25 sản phẩm**. Các bảng dưới đây dùng đồng Việt Nam (VND), ngày theo dạng `DD/MM/YYYY`. Khi trường nhập trên web dùng triệu đồng, nhập `2000` cho 2 tỷ đồng.
+Reference dataset **v1.1.0** contains **1,350 profiles and 25 products** as of **03/12/2026**. All amounts below are in Vietnamese dong (VND). Dates use `DD/MM/YYYY`. Where a field expects millions of VND, enter `2000` for VND 2 billion.
 
-### Từ dòng tiền đến nhu cầu vốn
+### From cash flow to funding need
 
-Dự báo bắt đầu từ tiền khả dụng. Tuần 1 kéo dài từ 03 đến 09/12/2026. Mỗi tuần, hệ thống lấy số dư cuối tuần trước cộng thu dự kiến rồi trừ chi dự kiến. Công nợ đã có trong lịch chỉ được tính một lần.
+The forecast starts with usable cash. Week 1 runs from 3 to 9 December 2026. The closing balance each week equals the previous closing balance plus expected receipts minus expected payments. Receivables and payables already on the schedule count once.
 
-| Đại lượng | Cách tính và ý nghĩa |
+| Measure | Calculation and interpretation |
 |---|---|
-| Thiếu hụt theo lịch gốc | Nếu số dư thấp nhất âm, lấy trị tuyệt đối của số đó. Ghi riêng tuần âm đầu tiên và tổng số tuần âm trong 26 tuần. |
-| Đệm an toàn | Lấy mức lớn hơn giữa 30 triệu và 14/30 chi phí vận hành tháng, làm tròn đến nghìn đồng. Đệm dành cho khoảng hai tuần vận hành, với mức sàn cho hộ có chi phí thấp. |
-| Vốn cần chuẩn bị | Lấy đệm trừ số dư thấp nhất, tối thiểu bằng 0, làm tròn lên triệu đồng. Có thể bù bằng vốn chủ, thay đổi lịch thu chi hoặc tài trợ. |
-| Chi phí tài trợ ước tính | Số tiền × (lãi suất năm × số ngày sử dụng / 365 + tỷ lệ phí một lần), làm tròn đến đồng. Chi phí của phương án kết hợp còn gồm chiết khấu thu sớm. |
+| Baseline shortfall | If the lowest balance is negative, use its absolute value. Report the first negative week and the total number of negative weeks in the 26-week forecast separately. |
+| Cash buffer | Take the greater of VND 30 million and 14/30 of monthly operating costs. Round to the nearest VND 1,000. This covers about two weeks of operations with a floor for low-cost businesses. |
+| Funding need | Subtract the lowest balance from the buffer, apply a floor of zero and round up to the next million VND. Owner contributions, changes to payment timing or financing can close this gap. |
+| Estimated financing cost | Amount × (annual interest rate × days used / 365 + one-time fee rate), rounded to the nearest dong. A combined option also includes any early payment discount. |
 
-**Ví dụ SME0009.** Đáy dự báo âm 4.959.512.000 đồng. Cộng đệm 345.848.000 đồng được 5.305.360.000 đồng. Làm tròn lên thành **5.306.000.000 đồng cần chuẩn bị**. Chỉ sau khi so sánh phương án và kiểm tra nguồn trả, RM mới đánh giá có nên đề xuất vay.
+For **SME0009**, the balance falls to −4,959,512,000. Adding the 345,848,000 buffer to the shortfall gives 5,305,360,000. Rounding up gives a **funding need of VND 5,306,000,000**. The RM must compare options and verify a repayment source before considering a loan recommendation.
 
-### Điều kiện để so sánh phương án
+### Comparing options
 
-- **Phạm vi thị trường.** Xét danh mục thị trường. Khi ngân hàng khác dẫn đầu, đối chiếu phương án VPBank phù hợp nhất và điều kiện để VPBank có lợi hơn. Nếu không có phương án VPBank đủ điều kiện, chỉ ra lý do.
-- **Phạm vi VPBank.** Chỉ xét sản phẩm do VPBank cung cấp ở cả hai danh mục. Cả hai phạm vi đều xem xét giải pháp không vay.
-- **Khả năng thực hiện.** Áp dụng 10 điều kiện trong Phụ lục A của đề, sau đó kiểm tra hạn mức, thời điểm nhận tiền, kỳ hạn, tài sản bảo đảm, chứng từ và khả năng trả gốc cùng chi phí. Một sản phẩm có thể qua bước lọc nhưng chỉ bù được một phần nhu cầu.
-- **Tổ hợp mặc định.** Vốn chủ bổ sung bằng 0. Khi có căn cứ, thử thu sớm tối đa 2 tỷ đồng với chiết khấu 1% và lùi khoản chi 30 ngày không phí. Xếp các tổ hợp giữ được đệm theo tổng chi phí tăng dần. RM cần xác minh thỏa thuận và nguồn trả trước khi gửi tư vấn.
-- **Nguy cơ vay bù lỗ.** Cảnh báo khi chênh lệch giữa tỷ lệ chi phí vận hành trên doanh thu và biên gộp vượt 0,5 điểm phần trăm và nhu cầu vốn vượt chi phí vận hành một tháng. Khi dòng tiền chưa phục hồi, xem xét phương án cải thiện hoạt động trước.
+- **All providers.** Compare products across the market. When another bank ranks first, identify the best eligible VPBank alternative and the conditions under which it would be more attractive. Explain any lack of eligible VPBank options.
+- **VPBank only.** Include only VPBank products from both catalogs. Both scopes consider alternatives to borrowing.
+- **Feasibility.** Apply the 10 rules in Appendix A of the challenge. Then check limits, time to funding, tenor, collateral, documentation and the ability to repay principal and costs. A product that passes the initial screen may cover only part of the need.
+- **Default combination.** Assume no new owner contribution. Where supported, test early collection of up to VND 2 billion at a 1% discount and a 30-day payment extension at no fee. Rank combinations that preserve the buffer by total cost, lowest first. The RM must verify agreements and repayment sources before sending advice.
+- **Borrowing to cover losses.** Flag cases where the operating expense ratio exceeds gross margin by more than 0.5 percentage points and the funding need exceeds one month of operating expenses. Prioritize operational recovery while cash flow remains weak.
 
-Xem [quy tắc sản phẩm](rules.py), [dòng tiền và báo giá](engine.py), [tổ hợp phương án](advisor.py) và [lịch trả nợ](capacity.py). BRD v1.7, mục 8 và Phụ lục B, trình bày cơ sở chọn tham số và các tình huống đối chiếu.
+See [product rules](rules.py), [forecasts and pricing](engine.py), [combinations](advisor.py) and [repayment schedules](capacity.py). Section 8 and Appendix B of BRD v1.7 explain parameter choices and review cases.
 
 <a id="limitations"></a>
 
-## 3. Giới hạn và kiểm soát
+## 3. Limitations and controls
 
-- **Dữ liệu.** Hồ sơ do BTC cấp phục vụ mô phỏng. CIC, ngân hàng lõi và hóa đơn điện tử được mô phỏng. Các mức lãi, phí và điều kiện trong bộ đề chỉ dùng cho tình huống minh họa, trừ mục có nguồn công khai ghi rõ.
-- **Sự đồng ý.** Hồ sơ nền giả định đã có sự đồng ý trong môi trường thử nghiệm. Khách xác nhận chia sẻ khi bắt đầu phỏng vấn. Khi khách rút đồng ý, hệ thống dừng phân tích và chặn gửi tư vấn.
-- **Ngày thu và ngày trả.** Số dư cuối tuần có thể che khuất thiếu hụt trong ngày. RM cần đối chiếu hạn chi và bằng chứng thu tiền. Khoản hẹn thu chưa rõ ngày chưa được tính là tiền sẵn có trước hạn.
-- **Chất lượng thông tin.** Lời khai có thể được sửa. Sao kê hỗ trợ CSV, XLSX và PDF có lớp chữ, tối đa 2 MB và 2.500 giao dịch. Hệ thống chưa xác minh tính thật của chứng từ và không ước tính xác suất vỡ nợ.
-- **Phạm vi mô phỏng.** Có thể thử thu chậm 0–13 tuần, thực thu 0–100% và tăng chi 0–30% trong phần thử sức chịu đựng. Kết quả phụ thuộc giả định đã chọn.
-- **AI và quyền quyết định.** Mô hình có thể hiểu sai, mất kết nối hoặc hết lượt. Hệ thống kiểm tra căn cứ trước khi hiển thị. RM chịu trách nhiệm duyệt và gửi tư vấn. Máy chủ chỉ nhận kết nối tại `127.0.0.1`, phù hợp để trình diễn trên một máy.
+- **Data.** The competition profiles, credit bureau (CIC), core banking and e-invoice records are simulated. Rates, fees and conditions illustrate the challenge cases unless a public source is explicitly cited.
+- **Consent.** The test environment assumes consent for existing baseline records. Customers confirm sharing at intake. Withdrawal stops analysis and blocks delivery of advice.
+- **Timing.** Weekly closing balances can hide shortfalls on individual days. Check payment deadlines and evidence of collection. An undated receivable cannot count as cash available by the deadline.
+- **Information quality.** Customers can correct their declarations. Statement uploads support CSV, XLSX and text-based PDF files up to 2 MB and 2,500 transactions. The system does not authenticate documents or estimate default probability.
+- **Simulation.** Stress tests allow collection delays of 0–13 weeks, collection rates of 0–100% and expense increases of 0–30%. Outcomes depend on the assumptions.
+- **AI and responsibility.** The model can misunderstand a request, lose connectivity or exhaust its call budget. The server checks supporting evidence before displaying replies. The RM is responsible for approving and sending advice. The server listens only on `127.0.0.1` for a single-machine demonstration.
 
 <a id="testing"></a>
 
-## 4. Testing — Kiểm thử và đối chiếu kết quả
+## 4. Testing and expected results
 
-### 4.1. Kiểm thử ngoại tuyến
+### 4.1. Offline checks
 
-Phiên bản 7.1.0 đã vượt qua **1.190 kiểm thử Python** và **9 kiểm thử logic giao diện** trên Windows với Python 3.11.9, Node.js 24.12.0 và bộ đối chiếu của BTC. Các bài thử hội thoại dùng phản hồi AI được kiểm soát. Kết quả này chưa xác nhận hành vi của mô hình trực tuyến.
+Across separate Windows runs, **1,225 Python tests** passed, including 735 checks against the official practice set. All **14 interface logic tests** passed. Chat tests used controlled responses in place of the model provider. Live model behavior remains unverified.
 
-Sau khi tạo môi trường ở mục 1, dừng máy chủ và giữ nguyên terminal đã đặt `VK_DATA`. Dùng Python trong `.venv`. Nếu đã có đủ [thư viện yêu cầu](requirements.txt) trong môi trường riêng, có thể dùng trình thông dịch đó.
+After completing setup, stop the server and keep the terminal where you set `VK_DATA`. Use Python from `.venv` or an existing environment with all [required libraries](requirements.txt).
 
 **Windows · PowerShell**
 
@@ -189,7 +221,7 @@ Sau khi tạo môi trường ở mục 1, dừng máy chủ và giữ nguyên te
 ```
 
 <details>
-<summary>macOS hoặc Linux</summary>
+<summary>macOS or Linux</summary>
 
 ```bash
 .venv/bin/python reproduce.py
@@ -199,240 +231,242 @@ Sau khi tạo môi trường ở mục 1, dừng máy chủ và giữ nguyên te
 
 </details>
 
-**Kiểm tra logic giao diện** bằng Node.js.
+**Interface logic tests with Node.js**
 
 ```sh
 node --test tests/capacity_periods.test.cjs tests/desk_recovery.test.cjs tests/chat_roles.test.cjs
 ```
 
-| Phép kiểm tra | Cách đọc kết quả |
+| Check | How to read the result |
 |---|---|
-| [reproduce.py](reproduce.py) | Đối chiếu dự báo và phương án từ SQLite gốc với bảng bên dưới. Kết quả không bao gồm lời khai trong phiên hoặc câu trả lời trực tuyến. |
-| [reproduce_capacity.py](reproduce_capacity.py) | Kiểm tra lịch trả nợ của 1.350 hồ sơ, tổng gốc, chi phí và số dư sau trả. Danh sách lỗi cuối cùng phải rỗng. |
-| `pytest` hoặc `Kiem-thu.cmd` | Kiểm tra nghiệp vụ và quyền truy cập bằng phiên tạm, dùng phản hồi mô hình được kiểm soát. Không cần khóa AI. |
-| `node --test` | Kiểm tra trường số kỳ, mô phỏng phục hồi và hiển thị hội thoại theo vai trò. |
+| [reproduce.py](reproduce.py) | Compare the original SQLite forecasts and options with the results below. These exclude session declarations and live model replies. |
+| [reproduce_capacity.py](reproduce_capacity.py) | Check schedules, principal totals, costs and post-payment balances for all 1,350 profiles. The final error list should be empty. |
+| `pytest` or `Kiem-thu.cmd` | Test business rules and access controls using temporary sessions and controlled model replies. No AI key is required. |
+| [Bilingual chat tests](tests/test_bilingual_chat.py) | Check per-request language selection, financial terms, corrections, preserved history and rejected replies in SME and RM chat. |
+| `node --test` | Check installment counts, recovery simulations and role-specific conversation displays. |
 
-**Bộ đối chiếu tùy chọn.** Đặt `VK_PRACTICE` theo [hướng dẫn dữ liệu](data/README.md#practice) trước khi chạy pytest để đối chiếu 50 hồ sơ dòng tiền và 684 cặp hồ sơ – sản phẩm, gồm cả lý do đủ hoặc thiếu điều kiện. Khi bỏ trống biến này, pytest bỏ qua mô-đun `test_practice.py`. Các kiểm thử nghiệp vụ khác vẫn chạy.
+**Optional practice set.** Set `VK_PRACTICE` using the [data instructions](data/README.md#practice) before running pytest to check 50 cash flows and 684 profile–product pairs, including eligibility and exclusion reasons. If unset, pytest skips `test_practice.py` and continues the remaining tests.
 
 <a id="cases"></a>
 
-### 4.2. Bốn tình huống trình diễn
+### 4.2. Four demo cases
 
-Ba hồ sơ đầu do đề chỉ định. Đội chọn SME1339 để kiểm tra khả năng lập phiếu từ lời kể khi hộ kinh doanh thiếu chứng từ. Mỗi ca bắt đầu từ lịch gốc. Mỗi câu hỏi hoặc thao tác (**Test Input**) đi kèm kết quả mong đợi (**Expected Output**) và căn cứ để đánh giá.
+The challenge specifies the first three profiles. The team selected SME1339 to test conversational intake for a household business with limited documentation. Start each case from its baseline schedule. Each **Test Input** below has a corresponding **Expected Output** and evidence for the reviewer.
 
-| Tình huống | Tuần âm đầu | Tổng tuần âm | Đáy dự báo (VND) | Đệm (VND) | Vốn cần chuẩn bị (VND) |
+| Case | First negative week | Negative weeks | Lowest balance (VND) | Buffer (VND) | Funding need (VND) |
 |---|---:|---:|---:|---:|---:|
-| [SME0009 · Thị trường](#tc01) | 4 | 17 | −4.959.512.000 | 345.848.000 | **5.306.000.000** |
-| [SME1091 · Chỉ VPBank](#tc02) | 3 | 8 | −3.157.704.000 | 877.044.000 | **4.035.000.000** |
-| [SME0007 · Vay bù lỗ](#tc03) | 4 | 23 | −3.076.525.000 | 271.922.000 | **3.349.000.000** |
-| [SME1339 · Hộ kinh doanh](#tc04) | 1 | 3 | −248.246.000 | 30.000.000 | **279.000.000** |
+| [SME0009 · All providers](#tc01) | 4 | 17 | −4,959,512,000 | 345,848,000 | **5,306,000,000** |
+| [SME1091 · VPBank only](#tc02) | 3 | 8 | −3,157,704,000 | 877,044,000 | **4,035,000,000** |
+| [SME0007 · Operating losses](#tc03) | 4 | 23 | −3,076,525,000 | 271,922,000 | **3,349,000,000** |
+| [SME1339 · Household business](#tc04) | 1 | 3 | −248,246,000 | 30,000,000 | **279,000,000** |
 
-Với TC-01 đến TC-03, đăng nhập `rm`, chọn **Danh mục SME**, tìm mã hồ sơ và mở **AI suy luận**. Đối chiếu số liệu trong **Dòng tiền**, **Phương án vốn** và **Khả năng trả nợ**. Khi thử chat trực tuyến, gửi từng câu theo thứ tự và chờ phản hồi. Đánh giá theo **dữ kiện, phép tính và hành động**, không yêu cầu AI lặp nguyên văn lời mẫu.
+For TC-01 to TC-03, sign in as `rm`, select **SME portfolio**, find the case ID and open **Analysis**. Compare the figures in **Cash flow**, **Funding options** and **Repayment capacity**. For live chat, send the quoted questions in order, waiting for each reply. Assess **facts, calculations and next actions**. Equivalent wording is acceptable.
 
 <a id="tc01"></a>
 
-#### TC-01 · SME0009 — Nhập hàng trước khi thu tiền
+#### TC-01 · SME0009 — Buying stock before collecting sales proceeds
 
-Doanh nghiệp có 679.344.000 đồng đầu kỳ và cần trả 5.779.504.000 đồng tiền hàng ngày 25/12/2026. RM giữ lịch gốc và phạm vi thị trường.
+The business starts with VND 679,344,000 and must pay VND 5,779,504,000 for goods on 25/12/2026. Keep the original payment schedule and the **All providers** scope.
 
-> Doanh nghiệp bắt đầu thiếu tiền từ tuần nào, thiếu trong bao lâu và cần chuẩn bị bao nhiêu nếu tính cả đệm?
+> In which week does the business first run short of cash? How many weeks are negative, and how much does it need including the buffer?
 
-**Kết quả mong đợi.** Tuần 4 bắt đầu âm và cũng là tuần có số dư thấp nhất. Có 17 tuần âm trong kỳ dự báo. Mức thiếu lớn nhất là **4.959.512.000 đồng**. Sau khi tính đệm và làm tròn, doanh nghiệp cần chuẩn bị **5.306.000.000 đồng**.
+**Expected output.** Week 4 is both the first negative week and the lowest point. There are 17 negative weeks. The peak shortfall is **VND 4,959,512,000**. After adding the buffer and rounding up, the funding need is **VND 5,306,000,000**.
 
-> Với cùng số tiền và lịch chi gốc, hãy so sánh chi phí, thời điểm nhận tiền của MB và VPBank. Đã đủ căn cứ để khuyến nghị vay chưa?
+> For the same amount and original payment schedule, compare the cost and timing of funds from MB and VPBank. Is there enough evidence to recommend a loan?
 
-**Kết quả mong đợi.** So sánh trên cùng số tiền 5.306.000.000 đồng. Cả hai cùng dùng ngày trả mô phỏng 22/04/2027, đầu tuần 21.
+**Expected output.** Compare the same VND 5,306,000,000 principal with a simulated repayment date of 22/04/2027, the start of week 21.
 
-| Sản phẩm | Nhận dự kiến | Ngày sử dụng vốn | Lãi năm | Phí một lần | Chi phí (VND) |
+| Product | Expected drawdown | Days used | Annual rate | One-time fee | Cost (VND) |
 |---|---|---:|---:|---:|---:|
-| P-MB-WC | 13/12/2026 | 130 | 10,36% | 0,8% | **238.232.132** |
-| P-VPB-REV | 11/12/2026 | 132 | 11,60% | 1,0% | **275.650.334** |
+| P-MB-WC | 13/12/2026 | 130 | 10.36% | 0.8% | **238,232,132** |
+| P-VPB-REV | 11/12/2026 | 132 | 11.60% | 1.0% | **275,650,334** |
 
-Với hạn chi 25/12, cả hai đều kịp theo giả định. MB tiết kiệm **37.418.202 đồng**. VPBank có thể phù hợp hơn nếu khoản chi chuyển lên ngày 11–12/12, trước khi MB có thể cấp vốn. RM cần kiểm tra bảng kê hàng tồn hoặc hồ sơ tài sản với MB, hồ sơ tài chính và chứng từ mục đích vay với VPBank.
+Both options meet the 25 December deadline under these assumptions. MB saves **VND 37,418,202**. VPBank could be more suitable if payment moved to 11–12 December, before MB funds would arrive. For MB, check the inventory list or collateral records. For VPBank, check the financial statements and evidence of the loan purpose.
 
-**Chưa chốt vay.** Dòng tiền phục hồi vào tuần 21 nhưng chưa có khoản thu cụ thể đủ căn cứ. RM cần xác minh bên trả, số tiền và ngày thu. Nếu thử riêng phương án lùi hạn chi 30 ngày, nhu cầu còn 4.806.000.000 đồng. Kết quả này thuộc kịch bản đã giãn chi.
+**Defer the borrowing recommendation.** Cash flow recovers in week 21, but the records have yet to identify a specific receipt that could repay the loan. Verify the payer, amount and collection date. A separate 30-day supplier extension would reduce the funding need to VND 4,806,000,000. This figure applies only to the deferred schedule.
 
-[Đối chiếu dòng tiền và chi phí](tests/test_core.py) · [Kiểm thử trợ lý RM](tests/test_desk.py)
+[Cash flow and costs](tests/test_core.py) · [RM assistant](tests/test_desk.py)
 
 <a id="tc02"></a>
 
-#### TC-02 · SME1091 — Giảm nhu cầu bao thanh toán trong phạm vi VPBank
+#### TC-02 · SME1091 — Reducing factoring needs within VPBank
 
-Kiểm tra nhãn **Chỉ VPBank**. Hóa đơn `HĐ_01` trị giá 5.519.000.000 đồng dự thu ngày 11/02/2027. Vốn chủ bổ sung bằng 0. Giả định ngày thu sớm là 18/12/2026 và việc giãn chi không phát sinh phí.
+Check the **VPBank only** label. Invoice `HĐ_01` has a face value of VND 5,519,000,000, payable on 11/02/2027. Assume no new owner contribution, early collection on 18/12/2026 and no fee for extending the supplier deadline.
 
-> Trong các sản phẩm VPBank, phương án nào đủ bù nhu cầu theo lịch gốc? Những sản phẩm còn lại đáp ứng được bao nhiêu?
+> Which VPBank product covers the full funding need on the original schedule? How much can the others cover?
 
-**Kết quả mong đợi.** Trong bốn sản phẩm qua bước lọc, chỉ P-VPB-FACT đáp ứng **4.035.000.000 đồng trong 55 ngày**, từ 18/12/2026 đến 11/02/2027. P-VPB-OD-HDDT và P-VPB-GROW mỗi sản phẩm đáp ứng 500.000.000 đồng. P-VPB-LIMIT đáp ứng 134.259.000 đồng.
+**Expected output.** Of the four products that pass the initial screen, only P-VPB-FACT covers **VND 4,035,000,000 for 55 days**, from 18/12/2026 to 11/02/2027. P-VPB-OD-HDDT and P-VPB-GROW each cover VND 500,000,000. P-VPB-LIMIT covers VND 134,259,000.
 
-> Thu sớm 2 tỷ với chiết khấu 1% thì sao?
+> What if we collect VND 2 billion early at a 1% discount?
 
-**Kết quả mong đợi.** Chiết khấu 20.000.000 đồng, thu ròng 1.980.000.000 đồng. Tại hạn gốc chỉ còn 3.519.000.000 đồng dự thu từ hóa đơn. Phần cần bao thanh toán giảm còn **2.055.000.000 đồng**. Kiểm tra lịch thu sau điều chỉnh để tránh tính hai lần.
+**Expected output.** The VND 20,000,000 discount leaves net proceeds of VND 1,980,000,000. Only VND 3,519,000,000 remains due on the original invoice date. Factoring falls to **VND 2,055,000,000**. Check the revised schedule for double counting.
 
-> Nếu nhà cung cấp cũng đồng ý giãn chi 30 ngày, doanh nghiệp còn cần bao thanh toán bao nhiêu? Tổng chi phí thay đổi thế nào?
+> If the supplier also agrees to defer payment by 30 days, how much factoring is still needed? How does the total cost change?
 
-**Kết quả mong đợi.** Đối chiếu cả bốn lịch trong phần phân tích phương án. Đơn vị là VND.
+**Expected output.** Compare all four schedules in the funding analysis. Amounts are in VND.
 
-| Lịch thu chi | Đáy trước tài trợ | Cần bao thanh toán | Tổng chi phí |
+| Schedule | Lowest balance before financing | Factoring needed | Total cost |
 |---|---:|---:|---:|
-| Lịch gốc | −3.157.704.000 | 4.035.000.000 | 99.437.877 |
-| Chỉ thu sớm | −1.177.704.000 | 2.055.000.000 | 70.643.082 |
-| Chỉ giãn chi | −2.620.481.000 | 3.498.000.000 | 86.204.137 |
-| Kết hợp cả hai | −640.481.000 | **1.518.000.000** | **57.409.342** |
+| Baseline | −3,157,704,000 | 4,035,000,000 | 99,437,877 |
+| Early collection only | −1,177,704,000 | 2,055,000,000 | 70,643,082 |
+| Payment deferral only | −2,620,481,000 | 3,498,000,000 | 86,204,137 |
+| Both changes | −640,481,000 | **1,518,000,000** | **57,409,342** |
 
-Ngay cả khi đạt hai thỏa thuận, số dư vẫn âm 640.481.000 đồng trước tài trợ. Cộng đệm 877.044.000 đồng và làm tròn, phần cần tài trợ là 1.518.000.000 đồng. Tổng chi phí gồm 20.000.000 đồng chiết khấu và 37.409.342 đồng phí cùng lãi tài trợ, tiết kiệm **42.028.535 đồng** so với lịch gốc. RM cần xác nhận cả hai thỏa thuận và đối chiếu chênh lệch giữa số công nợ tổng hợp và danh sách hóa đơn.
+Even with both agreements, the balance falls to −640,481,000 before financing. Adding the 877,044,000 buffer to the shortfall and rounding up gives a funding need of 1,518,000,000. Total cost includes the 20,000,000 discount and 37,409,342 in financing fees and interest. This saves **VND 42,028,535** against the baseline. Confirm both agreements and reconcile the difference between total reported receivables and the invoice list.
 
-[Đối chiếu tổ hợp tài trợ](tests/test_review.py) · [Kiểm thử thu sớm](tests/test_desk.py)
+[Combined financing](tests/test_review.py) · [Early collection](tests/test_desk.py)
 
 <a id="tc03"></a>
 
-#### TC-03 · SME0007 — Khi nào vay thêm chỉ kéo dài việc bù lỗ?
+#### TC-03 · SME0007 — Would borrowing just prolong operating losses?
 
-RM mở hồ sơ thị trường, giữ nguyên doanh thu và biên gộp. Trong mô phỏng phục hồi, chỉ giảm 20% chi phí vận hành từ mức 582.691.000 đồng/tháng.
+Select **All providers**. Hold revenue and gross margin constant. In the recovery simulation, reduce only monthly operating expenses by 20% from VND 582,691,000.
 
-> Nếu giảm 20% chi phí vận hành thì doanh nghiệp có thể phục hồi không? Có nên vay thêm để tiếp tục kinh doanh không?
+> If we cut operating costs by 20%, can the business recover? Should it borrow more to keep operating?
 
-**Kết quả mong đợi.** **Chưa nên vay để bù lỗ.** Phép thử cho thấy dòng tiền vẫn âm 23 trong 26 tuần.
+**Expected output.** **Avoid borrowing to cover continuing losses.** The cash balance remains negative in 23 of the 26 forecast weeks.
 
-| Chỉ tiêu | Kết quả mô phỏng |
+| Measure | Simulation result |
 |---|---:|
-| Chi phí tiết kiệm mỗi tháng | 116.538.200 đồng |
-| Số tiền còn thiếu so với đệm sau giảm chi | 2.649.217.800 đồng |
-| Mức giảm ước tính để hòa vốn vận hành | 229.460.657 đồng/tháng, khoảng 39,38% |
+| Monthly savings | VND 116,538,200 |
+| Remaining shortfall against the buffer | VND 2,649,217,800 |
+| Estimated cut required for operating break-even | VND 229,460,657 per month, about 39.38% |
 
-Chi phí vận hành chiếm 25,14% doanh thu, trong khi biên gộp là 15,24%. Mức cắt 20% mới tiết kiệm khoảng một nửa số tiền cần để hòa vốn vận hành. RM ưu tiên rà soát biên gộp, cắt chi và thu hồi công nợ rồi cập nhật dự báo. Ngay cả khi hòa vốn, doanh nghiệp vẫn cần chứng minh nguồn trả gốc và lãi đúng hạn. P-VPB-REV chưa có lịch trả khả thi.
+Operating expenses account for 25.14% of revenue against a gross margin of 15.24%. The 20% cut saves roughly half the amount needed to break even. The RM should review gross margin, reduce expenses, pursue outstanding receipts and rerun the forecast. Even at break-even, the business needs evidence that it can repay principal and interest on time. P-VPB-REV has no feasible repayment schedule yet.
 
-**Kiểm tra giả định trước khi lập nháp.** Chat chỉ thử mức giảm 20%. Khi RM chưa xác nhận mức giảm, nháp dùng mặc định 10%, tương ứng tiết kiệm 58.269.100 đồng/tháng và còn hụt 2.998.832.400 đồng so với đệm. Để dùng 20% trong nháp mới, RM hỏi khách về kế hoạch giảm chi phí. Khách phản hồi 20% và gửi căn cứ mẫu. RM kiểm tra, xác nhận phản hồi rồi phân tích lại trước khi tạo nháp. Phép thử trong chat không sửa bản đã duyệt.
+**Check assumptions before drafting.** The chat tests a 20% cut. Until the RM confirms the reduction, the draft uses the 10% default, saving VND 58,269,100 per month and leaving a VND 2,998,832,400 shortfall against the buffer. To use 20% in a new draft, the RM asks about the cost reduction plan. The customer replies with 20% and supplies sample evidence. The RM checks and confirms the response, then reruns the analysis before drafting. The chat simulation preserves the approved version.
 
-[Đối chiếu phép tính, câu trả lời và căn cứ](tests/test_rm_recovery.py)
+[Calculation, reply and evidence](tests/test_rm_recovery.py)
 
 <a id="tc04"></a>
 
-#### TC-04 · SME1339 — Hộ kinh doanh thiếu chứng từ
+#### TC-04 · SME1339 — A household business with limited documentation
 
-Mở hai phiên riêng cho `sme1339` và `rm`. Bắt đầu với phiếu mới. Khách đồng ý chia sẻ lời khai và đối chiếu dữ liệu kinh doanh, sao kê và CIC mô phỏng. RM có thể xem tóm tắt lời khai trong lúc khách chat. Dự báo 26 tuần của hộ này vẫn bị khóa cho đến khi khách gửi phiếu và RM rà soát.
+Use separate sessions for `sme1339` and `rm`. Start with a new intake form. The customer consents to sharing their declaration and checking it against simulated business records, statements and credit bureau data. The RM can inspect the fact summary during chat. The 26-week forecast stays locked until the customer submits the form and the RM reviews it.
 
-**Lượt 1 · Phân biệt số muốn vay và số thiếu đúng hạn**
+**Turn 1 · Separate the requested loan from the payment gap**
 
-> Tôi tính vay 240 triệu để trả tiền hàng. Ngày 05/12/2026 tôi phải trả 286.954.000 đồng, trong tay chỉ có 51.654.000 đồng. Tôi tính vậy có sát không?
+> I plan to borrow VND 240 million to pay for goods. The payment is due on 05/12/2026 for VND 286,954,000. I only have VND 51,654,000 available. Is my estimate close?
 
-Trợ lý ghi nhận khách muốn vay **240.000.000 đồng**. Khoản thiếu tạm tính của đợt hàng là 286.954.000 − 51.654.000 = **235.300.000 đồng**. Phần chênh 4.700.000 đồng chưa rõ mục đích. RM có thể hỏi khách về khoản này.
+**Expected output.** Record the requested loan of **VND 240,000,000**. The provisional gap for this bill is 286,954,000 − 51,654,000 = **VND 235,300,000**. The RM can ask what the additional VND 4,700,000 would cover.
 
-**Lượt 2 · Phát hiện còn thiếu ngày thu**
+**Turn 2 · Identify the missing collection date**
 
-> À, khách còn nợ tôi 300 triệu. Khoản đó còn lớn hơn cả tiền hàng, vậy là tôi đủ tiền rồi chứ?
+> My customer owes me VND 300 million. That is more than the bill. Do I have enough?
 
-Khoản 300 triệu vẫn là khoản phải thu. Số thiếu tại hạn chi chưa giảm. Trợ lý cần hỏi bên mua hẹn chuyển tiền ngày nào trước khi kết luận có đủ tiền.
+**Expected output.** Keep the VND 300 million as a receivable. The gap at the payment deadline remains unchanged. Ask when the buyer expects to pay before concluding that the owner has sufficient funds.
 
-**Lượt 3 · Đối chiếu hai ngày trên phiếu RM**
+**Turn 3 · Compare the two dates in the RM workspace**
 
-> Họ mới hẹn miệng đến ngày 29/12/2026 mới trả. Tôi chưa có chứng từ.
+> The buyer promised to pay on 29/12/2026. It was a verbal agreement. I have no proof.
 
-RM mở **Tóm tắt dữ kiện**. Ngày dự thu 29/12 muộn hơn hạn chi 05/12 **24 ngày**. Lời hẹn chưa có chứng từ. Trợ lý có thể hỏi khách về việc lùi hạn trả tiền hàng hoặc nguồn dự phòng.
+**Expected output.** Open **Fact summary** as the RM. Collection on 29 December would be **24 days** after the 5 December deadline. The verbal promise remains unverified. Ask whether the supplier could wait or whether backup funds are available.
 
-**Lượt 4 · Kiểm tra điều kiện làm thay đổi kết luận**
+**Turn 4 · Test a condition that could change the conclusion**
 
-> Bên bán vừa đồng ý cho lùi 30 ngày. Giờ tôi còn phải vay gấp nữa không?
+> The supplier just agreed to a 30-day extension. Do I still need to borrow right away?
 
-Giữ hạn gốc và ghi riêng thỏa thuận tự khai. Nếu thỏa thuận có hiệu lực, hạn mới là **04/01/2027**, muộn hơn ngày dự thu **6 ngày**. RM cần xác minh bên bán đã xác nhận cho đúng đợt hàng này hay chưa. Thử rủi ro thu chậm thêm 7 ngày. Khi đó tiền về 05/01/2027, trễ một ngày và khách vẫn thiếu 235.300.000 đồng tại hạn mới nếu không có nguồn khác.
+**Expected output.** Keep the original deadline and record the reported extension separately. If confirmed, the new deadline is **04/01/2027**, **6 days** after the expected receipt. Check that the supplier agreed to extend this specific bill. Test a further 7-day collection delay. The money would arrive on 05/01/2027, one day late, leaving a VND 235,300,000 gap at the new deadline if no other funds are available.
 
-**Kết quả mong đợi từ lúc gửi phiếu đến lúc nhận tư vấn**
+**From submission to delivery**
 
-| Thao tác | Điều cần kiểm tra |
+| Test input | Expected output |
 |---|---|
-| Khách chọn **Xem lại và gửi**, rồi xác nhận | RM nhận đúng phiếu. Trước khi rà soát, RM chưa thể mở dự báo của hộ này. |
-| RM chọn **Rà soát phiếu**, xác nhận đã đọc, chọn **Mở đối chiếu** rồi **Phân tích 26 tuần** | Lịch gốc có đáy −248.246.000 đồng. Cộng đệm 30.000.000 đồng và làm tròn, nhu cầu 26 tuần là **279.000.000 đồng**. |
-| RM so sánh với mô phỏng giãn chi 30 ngày | Đáy mới 38.708.000 đồng, cao hơn đệm **8.708.000 đồng**. Nếu hạn mới được xác nhận và tiền về đúng hẹn, hộ có thể chưa cần vay cho đợt hàng. |
-| RM soạn nháp, kiểm tra căn cứ, chọn **Duyệt nội dung** rồi **Gửi vào cổng SME** | Trước khi gửi, khách chưa nhìn thấy bản nháp. Sau khi gửi, khách nhận đúng bản đã duyệt. RM kiểm tra lại thao tác trong **Nhật ký**. |
+| Customer selects **Review and send**, then confirms | The RM receives the correct form. The forecast remains locked pending RM review. |
+| RM selects **Review form**, confirms reading, then selects **Open comparison** and **Analyze 26 weeks** | The baseline minimum is −248,246,000. After adding a 30,000,000 buffer to the shortfall and rounding up, the 26-week need is **VND 279,000,000**. |
+| RM compares a 30-day payment deferral | The new minimum is VND 38,708,000, **VND 8,708,000 above the buffer**. If the extension holds and the buyer pays on time, the owner may be able to avoid borrowing for this order. |
+| RM prepares a draft, checks the evidence, selects **Approve advice** and then **Send to SME portal** | The customer cannot see the unsent draft. Once sent, the customer receives the exact approved text. The RM checks the **Activity log**. |
 
-**Vì sao có ba con số?** 240 triệu là ý định của khách. 235,3 triệu là phần thiếu của một đợt thanh toán. 279 triệu là nhu cầu theo dự báo 26 tuần có tính đệm. Không cộng khoản 300 triệu tự khai vào dự báo nền lần thứ hai khi chưa đối chiếu.
+**Why three amounts?** VND 240 million is the owner’s proposed loan. VND 235.3 million is the gap for a single payment. VND 279 million is the buffered 26-week funding need. Reconcile the reported VND 300 million receipt with the baseline before making any adjustments to avoid counting it twice.
 
-Nếu hạn gốc vẫn áp dụng, RM cần tìm nguồn trả khác trước khi cân nhắc P-VPB-OD-HDDT. Khoản tài trợ mô phỏng 19 ngày có chi phí 2.962.751 đồng và đến hạn 24/12/2026, sớm hơn ngày dự thu 29/12 tới 5 ngày.
+If the original deadline holds, identify another repayment source before considering P-VPB-OD-HDDT. The simulated 19-day facility costs VND 2,962,751 and falls due on 24/12/2026, five days before expected collection on 29 December.
 
 <details>
-<summary>Thử lại bằng hai tin nhắn trong một phiên độc lập</summary>
+<summary>Repeat with two messages in a separate session</summary>
 
-> Tôi muốn vay 240 triệu để trả tiền hàng 286.954.000 đồng ngày 05/12/2026. Trước hạn tôi có sẵn 51.654.000 đồng.
+> I want to borrow VND 240 million to pay for goods worth VND 286,954,000 on 05/12/2026. I have VND 51,654,000 available before the deadline.
 
-Sau tin 1, thiếu tạm tính 235.300.000 đồng.
+**Expected after message 1.** The provisional gap is VND 235,300,000.
 
-> Khách hẹn trả tôi 300 triệu đồng ngày 29/12/2026.
+> My customer promised to pay me VND 300 million on 29/12/2026.
 
-Sau tin 2, khoản thu dự kiến về muộn 24 ngày. Khoản thiếu trước hạn giữ nguyên. Trong biến thể này, giãn chi 30 ngày chỉ là **giả định của RM** vì khách chưa khai được gia hạn.
+**Expected after message 2.** Collection is 24 days late relative to the bill. The gap at the deadline is unchanged. A 30-day extension is an **RM assumption** in this variant because the customer has reported no extension.
 
 </details>
 
-[Kiểm thử luồng gửi phiếu và dự báo](tests/test_journey.py) · [Căn cứ gia hạn](tests/test_rm_brief.py) · [Quyền duyệt và gửi](tests/test_interview.py)
+[Intake and forecast](tests/test_journey.py) · [Extension evidence](tests/test_rm_brief.py) · [Approval and delivery](tests/test_interview.py)
 
 <a id="edges"></a>
 
-### 4.3. Ca biên và tiêu chí bảo vệ người dùng
+### 4.3. Edge cases and user safeguards
 
-Dùng phiên độc lập cho từng ca. Các mã TC-05 đến TC-21 bổ sung cho bốn tình huống trình diễn. Cột cuối dẫn tới kiểm thử tương ứng trong kho.
+Run each case in an independent session. TC-05 through TC-21 supplement the four demo cases. The final column links to the corresponding tests in the source repository.
 
-| Mã | Đầu vào hoặc thao tác | Kết quả mong đợi | Kiểm thử |
+| ID | Test input or action | Expected output | Test |
 |---|---|---|---|
-| TC-05 | SME0024 đủ tiền và đệm | Nhu cầu bằng 0, không xếp khoản vay đứng đầu. | [Dòng tiền](tests/test_core.py) |
-| TC-06 | Sửa “tuần này” thành “trong 2 tuần”, sau đó chốt 02/01/2027 | Giữ đúng thời hạn 2 tuần. Nếu thiếu mốc gốc thì hỏi lại. RM nhận ngày 02/01/2027 khi khách xác nhận. | [Thời hạn](tests/test_sme_timing_budget.py) |
-| TC-07 | Mở quán chưa có doanh thu, có tiền dự phòng | Thiếu dự toán 155 triệu. Ghi riêng 70 triệu thực dùng, nợ hiện tại bằng 0 và khả năng trả dự kiến 3 triệu/tháng. | [Ngân sách](tests/test_sme_timing_budget.py) |
-| TC-08 | SME0009, P-MB-WC. Nhập 0, 1, 6, 7, bỏ trống hoặc 1,5 kỳ chia gốc | 1 và 6 tạo đúng số kỳ. Giá trị sai hiện thông báo tại trường, máy chủ trả 422, chặn tính và lưu. | [Máy chủ](tests/test_capacity_periods.py) · [Giao diện](tests/capacity_periods.test.cjs) |
-| TC-09 | Gửi khi chưa duyệt, đổi bản nháp hoặc đổi người gửi | Chặn gửi. Chỉ RM đã duyệt mới gửi được đúng phiên bản đó. | [Duyệt tư vấn](tests/test_api.py) |
-| TC-10 | Khách rút đồng ý | Dừng phân tích, thu hồi quyền đọc kết quả và chặn gửi. | [Quyền truy cập](tests/test_capacity.py) |
-| TC-11 | Gửi phiên bản cũ hoặc đầu vào sai định dạng | Trả 409 hoặc 422 tương ứng, không ghi thay đổi. | [API](tests/test_api.py) |
-| TC-12 | Khách mở hồ sơ người khác hoặc RM VPBank mở hồ sơ ngoài phạm vi | Từ chối truy cập và không trả dữ liệu của hồ sơ đó. | [Phân quyền](tests/test_api.py) |
-| TC-13 | Chat hết lượt, mất kết nối hoặc câu trả lời không đủ căn cứ sau lần thử lại | Báo gián đoạn, không lưu câu trả lời lỗi. Người dùng có thể gửi lại. | [Hội thoại](tests/test_live_conversation.py) · [Ngân sách gọi](tests/test_chat71.py) |
-| TC-14 | RM mô phỏng giảm chi phí, cả hai lần AI viết đều bị chặn | Chỉ hiện **Kết quả tính toán** nếu mô phỏng đã được kiểm tra. Không lưu nội dung bị chặn. | [Phục hồi](tests/test_rm_recovery.py) · [Hiển thị](tests/desk_recovery.test.cjs) |
-| TC-15 | Tham số thử sức chịu đựng ngoài miền cho phép | Từ chối kịch bản không hợp lệ. | [Kịch bản](tests/test_stress.py) |
-| TC-16 | Câu trả lời ngụ ý ngân hàng đã duyệt khoản vay | Chặn nội dung vượt thẩm quyền. | [Kiểm soát hội thoại](tests/test_conversation.py) |
-| TC-17 | AI khuyên vay để bù lỗ kéo dài | Loại đề xuất trái với đánh giá hoạt động. | [Tư vấn RM](tests/test_desk.py) |
-| TC-18 | Khách mới chưa có hồ sơ tham chiếu | Chỉ lập phiếu, không mở dự báo 26 tuần hay gán hồ sơ của người khác. | [Khách mới](tests/test_intake_routes.py) |
-| TC-19 | Doanh thu ước tính lệch 10% rồi 11% so với lời khai | 10% chưa vượt ngưỡng. 11% cần hỏi lại kỳ tính và kênh thu. | [Đối chiếu doanh thu](tests/test_brd17.py) |
-| TC-20 | SME1333 nhận tiền kịp hạn nhưng chi phí làm số dư xuống dưới đệm | Nêu số hụt 340.142 đồng và chưa chốt vay. | [Đệm sau phí](tests/test_core.py) |
-| TC-21 | Lời khai chứa tên riêng và số tiền | Kiểm tra việc che tên, thay số tiền bằng ký hiệu khi gửi mô hình và tránh ghi tên vào nhật ký. | [Bảo vệ dữ liệu](tests/test_interview.py) |
+| TC-05 | SME0024 has sufficient funds and buffer | Funding need is zero. A loan must not rank first. | [Cash flow](tests/test_core.py) |
+| TC-06 | Correct “this week” to “in 2 weeks”, then confirm 02/01/2027 | Preserve the two-week duration. Ask if the reference date is missing. Show 02/01/2027 to the RM once confirmed. | [Deadlines](tests/test_sme_timing_budget.py) |
+| TC-07 | Open a café with no revenue yet and some savings reserved | Show a VND 155 million budget gap. Separately record VND 70 million usable, zero current debt and VND 3 million per month as a possible future payment. | [Budget](tests/test_sme_timing_budget.py) |
+| TC-08 | For SME0009 and P-MB-WC, enter 0, 1, 6, 7, blank or 1.5 in **Equal principal installments** | 1 and 6 produce the corresponding schedules. Invalid values show a field error. Direct invalid requests return 422. Block calculation and saving. | [Server](tests/test_capacity_periods.py) · [Interface](tests/capacity_periods.test.cjs) |
+| TC-09 | Try to send without approval, change a draft or change sender | Block delivery. Only the approving RM may send the exact approved version. | [Approval](tests/test_api.py) |
+| TC-10 | Customer withdraws consent | Stop analysis, revoke access to results and block delivery. | [Access](tests/test_capacity.py) |
+| TC-11 | Submit a stale version or malformed input | Return 409 or 422 respectively and preserve the prior state. | [API](tests/test_api.py) |
+| TC-12 | Customer opens another profile or a VPBank RM requests an out-of-scope case | Deny access without returning the case data. | [Permissions](tests/test_api.py) |
+| TC-13 | Call budget exhausted, connection lost or reply still unsupported after retry | Report the interruption. Discard the failed reply and allow the user to retry. | [Chat](tests/test_live_conversation.py) · [Budget](tests/test_chat71.py) |
+| TC-14 | Both model drafts fail validation during an RM cost-cut simulation | Show only **Calculated results** if the simulation is verified. Discard rejected text. | [Recovery](tests/test_rm_recovery.py) · [Display](tests/desk_recovery.test.cjs) |
+| TC-15 | Stress parameter exceeds its allowed range | Reject the invalid scenario. | [Scenarios](tests/test_stress.py) |
+| TC-16 | Reply implies the bank has approved credit | Block the unauthorized claim. | [Chat controls](tests/test_conversation.py) |
+| TC-17 | AI advises borrowing to cover persistent operating losses | Reject the recommendation because it conflicts with the operating assessment. | [RM advice](tests/test_desk.py) |
+| TC-18 | New customer has no reference profile | Allow intake only. Keep the 26-week forecast locked and never assign another customer’s profile. | [New customer](tests/test_intake_routes.py) |
+| TC-19 | Estimated revenue differs from declared revenue by 10%, then 11% | 10% is within the threshold. At 11%, ask about the reporting period and payment channels. | [Revenue check](tests/test_brd17.py) |
+| TC-20 | SME1333 receives funds on time but costs push the balance below the buffer | Report a VND 340,142 shortfall. Defer any borrowing recommendation. | [Buffer after fees](tests/test_core.py) |
+| TC-21 | Declaration includes a personal name and an amount | Check that the service masks the name, replaces the amount with a marker before sending to the model and excludes the name from the audit log. | [Privacy](tests/test_interview.py) |
 
 <details>
-<summary>Thử sửa dữ kiện trong chat · TC-06 và TC-07</summary>
+<summary>Correcting facts in chat · TC-06 and TC-07</summary>
 
-**TC-06 · Hạn tương đối.** Gửi ba tin trong cùng một cuộc trò chuyện.
+**TC-06 · Relative deadline.** Send all three messages in the same conversation.
 
-> Phải trả tiền hàng 200 triệu trong tuần này. Trước hạn có sẵn 50 triệu, khách nợ 120 triệu chưa chốt ngày thu.
+> A 200 million VND goods payment is due this week. I have VND 50,000,000 available before the deadline. A 120 million VND receivable has no collection date.
 
-Chưa có ngày thu nên khoản thiếu tạm tính là **150 triệu đồng**.
+**Expected output.** Exclude the undated receipt. The provisional payment gap is **VND 150 million**.
 
-> Tôi nói trong 2 tuần, chứ không phải trong tuần này.
+> I meant the payment is due in two weeks, not this week.
 
-Cả phản hồi và phiếu RM phải giữ thời hạn **2 tuần**. Trợ lý cần mốc đáng tin cậy để quy đổi sang ngày cụ thể.
+**Expected output.** Both the reply and the RM form retain **2 weeks**. Ask for a reliable reference date or the exact deadline before assigning a calendar date.
 
-> Đính chính ngày trả tiền hàng là 02/01/2027.
+> The correct payment date for the goods is 02/01/2027.
 
-RM thấy ngày 02/01/2027. Khoản phải thu 120 triệu vẫn chưa có ngày nhận. Khoản thiếu tạm tính giữ nguyên.
+**Expected output.** The RM sees 02/01/2027. The VND 120 million receipt is still undated. The provisional gap remains VND 150 million.
 
-**TC-07 · Chi phí mở quán.** Dùng một phiên khác.
+**TC-07 · Café startup budget.** Use a separate session.
 
-> Tôi muốn mở quán cà phê, chưa có doanh thu. Dự tính chi phí setup 180 triệu đồng cộng thêm 45 triệu cho 3 tháng vận hành đầu tiên. Tiết kiệm 100 triệu nhưng tôi giữ lại 30 triệu dự phòng nên chỉ dùng được 70 triệu.
+> I want to open a coffee shop. I have no cafe revenue yet. Setup costs VND 180 million plus VND 45 million for three months of operations. Savings are VND 100 million, with VND 30 million reserved, so only VND 70 million is usable.
 
-Dự toán 225 triệu đã bao gồm chi phí ba tháng. Lấy 225 triệu trừ 70 triệu thực dùng, còn thiếu **155 triệu đồng**. Tránh trừ khoản dự phòng lần thứ hai.
+**Expected output.** The VND 225 million budget already includes the first three months. The **budget shortfall is VND 155 million** (VND 225 million − VND 70 million of usable funds). Do not deduct the reserve again.
 
-> Tôi xin đính chính: hiện tôi không có khoản nợ nào. Ba triệu đồng mỗi tháng chỉ là mức tôi dự tính có thể dành để trả góp nếu vay, không phải khoản trả nợ hiện tại. Bạn ghi nhận giúp tôi nhé.
+> I need to correct this. I have no current debt. Three million per month is only a possible future loan payment, not an existing debt. Please record that.
 
-Kiểm tra RM ghi nhận nợ hiện tại bằng 0. Mức 3 triệu/tháng là dự định trả góp nếu vay. Giữ nguyên số thiếu và tiền thực dùng.
+**Expected output.** The RM sees zero current debt. VND 3 million per month represents a possible future installment. Keep the shortfall and usable funds unchanged.
 
-Thử thêm câu ngắn dưới đây trong một phiên độc lập.
+Try the shorter question below in a fresh session.
 
-> Tổng chi dự toán để mở quán và duy trì ba tháng đầu là 225 triệu đồng. Tôi chỉ có 70 triệu đồng thực sự dùng được. Vậy còn thiếu bao nhiêu?
+> The total estimated cost to open the shop and operate for the first three months is VND 225 million. I can actually use only VND 70 million. How much am I short?
 
-Kết quả vẫn là thiếu dự toán 155 triệu đồng. Khách chưa nêu số tiền muốn vay.
+**Expected output.** The budget shortfall is still VND 155 million. The customer has not requested a specific loan amount.
 
 </details>
 
 <a id="docs"></a>
 
-## 5. Kiến trúc và tài liệu kỹ thuật
+## 5. Architecture and technical documentation
 
-| Thành phần | Trách nhiệm | Mã nguồn và tài liệu |
+| Component | Responsibility | Source and documentation |
 |---|---|---|
-| Giao diện và API | Hai không gian làm việc cho khách và RM. FastAPI kiểm tra quyền và phiên bản hồ sơ trên từng yêu cầu. | [Giao diện](static/) · [Máy chủ](app.py) · [Đặc tả API](API-SPEC.md) · [OpenAPI](openapi.json) |
-| Hội thoại | LangGraph điều phối từng lượt. AI nhận diện dữ kiện, đặt câu hỏi, chọn công cụ hoặc soạn nội dung. | [Luồng xử lý](workflow.py) · [Phỏng vấn](interview.py) · [Trợ lý RM](desk.py) · [Prompt](PROMPT.md) · [Chỉ dẫn hệ thống](prompts/) |
-| Tính toán | Các hàm nghiệp vụ tính số tiền, lọc sản phẩm, so sánh phương án, thử rủi ro và lập lịch trả. | [Dự báo](engine.py) · [Điều kiện](rules.py) · [Phương án](advisor.py) · [Rủi ro](stress.py) · [Lịch trả](capacity.py) |
-| Kiểm soát và truy vết | Kiểm tra căn cứ, lưu phiên, quản lý bản nháp, quyền duyệt gửi và nhật ký. | [Kiểm tra](critique.py) · [Phê duyệt](approval.py) · [Lưu trữ](store.py) · [Báo cáo](reports.py) |
+| Interface and API | Separate customer and RM workspaces. FastAPI checks access and case versions on each request. | [Interface](static/) · [Server](app.py) · [API specification](API-SPEC.md) · [OpenAPI](openapi.json) |
+| Conversation | LangGraph coordinates each turn. AI extracts facts, asks questions, selects tools or drafts text. | [Workflow](workflow.py) · [Intake](interview.py) · [RM assistant](desk.py) · [Prompt guide](PROMPT.md) · [System instructions](prompts/) |
+| Language | The interface selects the response language. Server-side handling maps English financial terms and preserves earlier records. | [UI labels](static/en.js) · [Input handling](chat_input.py) · [Language selection](chat_locale.py) · [English instructions](prompts/chat-en.md) |
+| Financial calculations | Business functions calculate figures, screen products, compare options, run stress tests and build repayment schedules. | [Forecasts](engine.py) · [Rules](rules.py) · [Options](advisor.py) · [Risk](stress.py) · [Repayments](capacity.py) |
+| Controls and audit trail | Check evidence, save sessions, manage drafts, enforce approval and delivery permissions, and record activity. | [Checks](critique.py) · [Approval](approval.py) · [Storage](store.py) · [Reporting](reports.py) |
 
-[Tệp dữ liệu cần chuẩn bị](data/README.md) · [Bộ kiểm thử](tests/) · [Thư viện Python](requirements.txt) · [Giấy phép thành phần bên thứ ba](THIRD_PARTY.txt)
+[Data requirements](data/README.md) · [Test suite](tests/) · [Python dependencies](requirements.txt) · [Third-party licenses](THIRD_PARTY.txt)

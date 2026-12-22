@@ -31,10 +31,10 @@ function exchangeTimeline(c){
  const rows=c.exchange.thread
  if(!rows.length)return ''
  return `<div class="xTimeline">${rows.slice().reverse().map((m,i)=>{
-   const pair=`<div class="xFrom"><small>${m.initiator==='rm'?'Chuyên viên':'Trợ lý hỏi theo hồ sơ'}</small>${esc(m.question)}</div>
-   ${m.text?`<div class="xTo"><small>Doanh nghiệp</small>${esc(m.text)}${m.proof?`<div>${ic('FileText',14)} ${esc(m.proof)} · ${m.sample?'Đã nộp mẫu':'Chưa nộp'}</div>`:''}</div>`:''}
+   const pair=`<div class="xFrom"><small>${m.initiator==='rm'?'Chuyên viên':'Trợ lý hỏi theo hồ sơ'}</small><span class="original" translate="no">${esc(m.question)}</span></div>
+   ${m.text?`<div class="xTo"><small>Doanh nghiệp</small><span class="original" translate="no">${esc(m.text)}</span>${m.proof?`<div>${ic('FileText',14)} ${esc(m.proof)} · ${m.sample?'Đã nộp mẫu':'Chưa nộp'}</div>`:''}</div>`:''}
    <div class="xState">${esc(inquiryStates[m.status])} · ${new Date(m.updated||m.when).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'})}</div>`
-   return i===0?pair:`<details><summary>${esc(m.question)}</summary>${pair}</details>`
+   return i===0?pair:`<details><summary><span class="original" translate="no">${esc(m.question)}</span></summary>${pair}</details>`
  }).join('')}</div>`
 }
 const inquiryFields={
@@ -98,14 +98,14 @@ function xChoice(kind){
 }
 function quickReply(){
  const t=$('.xCompose').dataset.topic, v=norm($('#replyQuick').value.trim()).toLowerCase()
- if(/@|\d{8,}|cccd|tai khoan|dien thoai|mat khau|otp/.test(v))return toast('Không nhập thông tin cá nhân.')
- if(/chua (ro|the|xac nhan)|khong (co|the|duoc|dong y)|tu choi/.test(v)){xChoice('none');return}
+ if(/@|\d{8,}|cccd|tai khoan|dien thoai|mat khau|otp|password|phone number|bank account/.test(v))return toast('Không nhập thông tin cá nhân.')
+ if(/chua (ro|the|xac nhan)|khong (co|the|duoc|dong y)|tu choi|\b(?:no|cannot|not sure|decline|can.t)\b/.test(v)){xChoice('none');return}
  if(/-\s*\d|\d+[.,]\d{3}\b/.test(v)&&!v.match(/\d{1,2}-\d{1,2}-\d{4}/))return toast('Hãy nhập số nguyên theo triệu trong ô bên dưới.')
- const values={}, kind=t==='source'?(/don hang|hop dong/.test(v)?'order':/hoa don/.test(v)?'invoice':''):t
- const amount=v.match(/(\d+(?:[,.]\d+)?)\s*(trieu|ty|ti)\b/), percent=v.match(/(\d+(?:[,.]\d+)?)\s*%/)
- const days=v.match(/(\d+)\s*ngay/), d=v.match(/(\d{1,2})[/-](\d{1,2})[/-](\d{4})/)
+ const values={}, kind=t==='source'?(/don hang|hop dong|order|contract/.test(v)?'order':/hoa don|invoice/.test(v)?'invoice':''):t
+ const amount=v.match(/(\d+(?:[,.]\d+)?)\s*(trieu|ty|ti|million|billion)\b/), percent=v.match(/(\d+(?:[,.]\d+)?)\s*%/)
+ const days=v.match(/(\d+)\s*(?:ngay|days?)/), d=v.match(/(\d{1,2})[/-](\d{1,2})[/-](\d{4})/)
  if(!kind)return toast('Chọn hóa đơn hoặc đơn hàng để kiểm tra.')
- if(amount)values.amount=Number(amount[1].replace(',','.'))*(amount[2]==='trieu'?1:1000)
+ if(amount)values.amount=Number(amount[1].replace(',','.'))*(['trieu','million'].includes(amount[2])?1:1000)
  if(d)values.date=d[3]+'-'+d[2].padStart(2,'0')+'-'+d[1].padStart(2,'0')
  if(days)values.days=+days[1]
  if(percent)values[t==='cut'?'percent':'discount']=Number(percent[1].replace(',','.'))

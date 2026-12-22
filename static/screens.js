@@ -13,7 +13,7 @@ function hero(){
  <button class="heroBtn" data-a="${byCount('urgent')?'cat:urgent':activeCases().some(x=>x.cat==='intake')?'open:SME1339':'queue'}" >${ic('BellRing',16)}${byCount('urgent')?byCount('urgent')+' doanh nghiệp cần chú ý ngay':activeCases().some(x=>x.cat==='intake')?'Mở phỏng vấn hộ kinh doanh':'Hồ sơ chờ xử lý'}${ic('ArrowRight',16)}</button></section>${ring()}</div>`
 }
 function filtered(){
- let arr=activeCases().slice().sort((x,y)=>Number(y.alert)-Number(x.alert)).filter(c=>(S.page!=='queue'||c.waiting)&&(S.cat==='all'||c.cat===S.cat)&&norm(c.id+' '+c.name+' '+c.industry).includes(norm(S.q.trim())))
+ let arr=activeCases().slice().sort((x,y)=>Number(y.alert)-Number(x.alert)).filter(c=>(S.page!=='queue'||c.waiting)&&(S.cat==='all'||c.cat===S.cat)&&norm(c.id+' '+c.name+' '+c.industry+' '+language.text(c.industry||'')).includes(norm(S.q.trim())))
  if(S.sort)arr.sort((a,b)=>Number(a.need==null)-Number(b.need==null)||S.sort*(b.need-a.need))
  return arr
 }
@@ -21,7 +21,7 @@ function tableContents(){
  const arr=filtered(),total=arr.length,per=10,pgs=Math.ceil(total/per)
  const offset=per*(S.pg-1), chunk=arr.slice(offset,offset+per)
  return `<table class="portfolio"><thead><tr><th>Doanh nghiệp</th><th class="riskColumn">Mức độ</th><th class="timecol">Bắt đầu thiếu</th><th class="amount"><button data-a="sort">Nhu cầu vốn ${ic(S.sort===0?'ArrowUpDown':S.sort>0?'ArrowDown':'ArrowUp',14)}</button></th><th class="sparkcol">Dòng tiền 26 tuần</th><th></th></tr></thead>
- <tbody>${chunk.map(c=>`<tr tabindex="0" data-a="open:${c.id}" aria-label="${c.name} ${c.id}"><td><div class="row co">${logo(c)}<div><b>${c.name}${c.cat!=='intake'&&['submitted','active','ready'].includes(c.phase)?` <small class="vkNew">${ivStatus[c.phase]}</small>`:''}${c.responded?' <small class="vkNew">Có phản hồi</small>':''}${c.alert?' <small class="vkNew">Vừa cập nhật</small>':''}</b><div class="codes">${c.id}<span>·</span><span>${esc(c.industry||(c.house?'Hộ kinh doanh':'Doanh nghiệp'))}</span></div></div></div></td>
+ <tbody>${chunk.map(c=>`<tr tabindex="0" data-a="open:${c.id}" aria-label="${esc(c.name)} ${c.id}"><td><div class="row co">${logo(c)}<div><b>${esc(c.name)}${c.cat!=='intake'&&['submitted','active','ready'].includes(c.phase)?` <small class="vkNew">${ivStatus[c.phase]}</small>`:''}${c.responded?' <small class="vkNew">Có phản hồi</small>':''}${c.alert?' <small class="vkNew">Vừa cập nhật</small>':''}</b><div class="codes">${c.id}<span>·</span><span>${esc(c.industry||(c.house?'Hộ kinh doanh':'Doanh nghiệp'))}</span></div></div></div></td>
  <td class="riskColumn">${c.cat==='intake'?`<span class="ivFlag">${ivStatus[c.phase]}</span>`:dots(c.cat)}</td><td class="timecol">${c.first?`Tuần ${c.first}`:'—'}</td><td class="amount">${c.need==null?'—':c.need?fm(c.need):'0 đồng'}<span class="mstatus mobileOnly">${c.need==null?(c.cat==='pending'?'Chưa phân tích':ivStatus[c.phase]):c.first?'Tuần '+c.first:'Ổn định'}</span></td><td class="sparkcol">${c.cat==='intake'?'<span class="ivJump">Mở phỏng vấn '+ic('ArrowRight',15)+'</span>':c.cat==='pending'?'<span class="ivJump">Mở chat '+ic('ArrowRight',15)+'</span>':spark(c)}</td><td>${ic('ChevronRight',18)}</td></tr>`).join('')}</tbody></table>
  ${total?'':`<div class="empty">${ic('Search',23)}${S.page==='queue'&&!cases.some(c=>c.waiting)?'Chưa có hồ sơ nào cần xử lý.':'Không tìm thấy doanh nghiệp phù hợp.'}${S.group==='demo'&&S.page!=='queue'?btn('group:all','Mở toàn bộ danh mục','','lnk'):btn('reset','Xem lại danh mục','','lnk')}</div>`}
  <div class="between pager"><span>${total?`${offset+1}–${offset+chunk.length} trong ${total} doanh nghiệp`:'0 kết quả'}</span><div class="row">${pgs>1?`<button class="sq" aria-label="Trang trước" data-a="pg:${S.pg-1}" ${S.pg===1?'disabled':''}>${ic('ChevronLeft',15)}</button>${pageNums(pgs)}<button class="sq" aria-label="Trang sau" data-a="pg:${S.pg+1}" ${S.pg===pgs?'disabled':''}>${ic('ChevronRight',15)}</button>`:''}</div></div>`
@@ -41,7 +41,7 @@ function chatSide(c){
  <p>Trợ lý chỉ kiểm tra khi bạn gửi câu hỏi.</p>${btn('docs','Mở hồ sơ','Sparkles','btn full')}</aside>`
  const peak=Math.max(...c.cash.map(Math.abs),1)
  const bars=c.cash.map((v,j)=>`<button data-a="barWeek:${j+1}" title="Tuần ${j+1} · ${cashLabel(v)}" aria-label="Hỏi số dư tuần ${j+1}"><i class="${v<0?'below':''}" style="height:${Math.max(2,46*Math.abs(v)/peak)}%"></i></button>`).join('')
- return `<aside class="chatSide stack"><div class="chatProfile card">${row(`<div class="row">${logo(c)}<div><b>${c.name}</b><small>${c.id} · Tên minh họa</small></div></div>`,'')}
+ return `<aside class="chatSide stack"><div class="chatProfile card">${row(`<div class="row">${logo(c)}<div><b>${esc(c.name)}</b><small>${c.id} · Tên minh họa</small></div></div>`,'')}
  <div class="balanceBox">Cần chuẩn bị gồm dự phòng<h2>${cashLabel(c.need)}</h2><div class="chatBars">${bars}</div>${row('<span>Tuần 1</span>','<span>Tuần 26</span>','small')}</div>
  ${askTable([['Số dư thấp nhất',fm(Math.min(...c.cash)),c.first?'bad':'good'],['Thời gian thiếu',c.negative+' tuần'],['Mức đệm',fm(c.buffer)]])}
  ${btn('detail','Xem dòng tiền','ChartSpline','btn full','ArrowRight')}</div>

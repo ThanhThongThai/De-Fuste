@@ -1,6 +1,7 @@
 """Bounded planner. LLM receives only allowlisted concepts and summarized evidence.
 Tool execution, arithmetic, permitted visibility and final advice stay server-side.
 """
+import chat_locale, chat_input
 import re, json, unicodedata
 import settings,store,advisor,inquiry,engine,analysis_tools,stress
 from engine import analysis,summary,scenario,week_fact,money,vn,pct
@@ -61,13 +62,14 @@ def number_guard(z):
     if re.search(r'\btai khoan\s*[:#-]?\s*\d',z):return True
     if re.search(r'\b(?:can cuoc|ho chieu|sdt|ngay sinh|ma khach hang|ma pin|dinh danh|ma xac thuc|lien he qua so|so the|so dt|so tk)\b',z):
         return True
-    masked=_VND.sub(amount,_CALENDAR.sub(valid_date,z))
+    masked=_VND.sub(amount,_CALENDAR.sub(valid_date,chat_input.currency(z)))
     return bool(re.search(r'(?:\d[.,\s-]*){8,}',masked))
 
 # Check model prose before substituting server-owned references on all chat surfaces.
 # Literal monetary claims (including written-out amounts) bypass the evidence map.
 def check_prose(text):
     z=' '.join(norm(text).split())
+    chat_locale.check_prose(text,z)
     if re.search(r'\b(?:otp|pin|cccd|cmnd|mst|stk|sdt|api key|mat khau|ma xac thuc|so tai khoan|so dien thoai|ma so thue|dia chi nha|ho ten)\b',z):
         raise ValueError('private')
     if re.search(r'\b(?:mot|hai|ba|bon|tu|nam|sau|bay|tam|chin|muoi|tram|vai|nua) (?:trieu|ty|ti dong|nghin|ngan dong|dong|phan tram)\b',z):
@@ -83,7 +85,7 @@ def chat_guard(q,i):
     z=norm(q)
     if not re.search(r'\d',z):
         z=re.sub(r'\b(khong|chua) (?:co|mo|dung|su dung) tai khoan(?: ngan hang)?\b',r'\1 co ngan hang',z)
-    warning=unsafe(z,i)
+    warning=chat_locale.blocked(z) or unsafe(z,i)
     if warning and not warning.startswith('Chưa có xác nhận'):raise ValueError(warning)
 
 def unsafe(q,i):
@@ -162,6 +164,9 @@ def plan(payload,live,*,instructions=SYSTEM,schema=SCHEMA,validate=None,function
                     obj[field]=''
             if obj['test'] not in payload['allowed_tests']:obj['test']='none'
             if obj['strategy'] not in ('collect','defer','recover','verify','monitor'):raise ValueError('strategy')
+        if not validate and chat_locale.english():
+            for field in ('question','lead','critique'):
+                check_prose(obj[field])
         obj['mode']='GPT'
         obj['model']=model
         store.finish(seq,'GPT',tin,tout)
@@ -211,7 +216,7 @@ def prepare_plan(i,st,f,board,tool=None):
 
 def risk_loop(payload,live,f,board,verify=None):
     # Planning and the follow-up tool call run outside the shared data lock.
-    result=plan(payload,live)
+    result=plan(payload,live,instructions=chat_locale.instructions(SYSTEM)) if chat_locale.english() else plan(payload,live)
     with store.LOCK:
         if verify:verify()
         ledger=stress.Ledger(f,board)
@@ -344,9 +349,13 @@ def as_text(i,st,early=None,mix=False):
     if early:
         if not early['ok'] or not early['bufferOK']:raise ValueError('Kịch bản chưa đáp ứng trần ứng hoặc đệm.')
         lines.append(f"Phương án có điều kiện nếu bên mua đồng ý trả sớm {money(early['amount'])} với chiết khấu {pct(early['discount']/10000)} ngày {vn(early['draw'])}. Phần ứng {early['code']} là {money(early['gross'])}. Tổng chi phí {money(early['total'])} gồm chiết khấu {money(early['cut'])} và lãi phí {money(early['cost'])}. Chỉ xem xét khi phần hóa đơn còn lại đủ điều kiện.")
-    if not mix and f['need'] and not f['loss'] and inquiry.accepted(st).get('defer',{}).get('choice')!='none':
+    defer=not mix and f['need'] and not f['loss'] and inquiry.accepted(st).get('defer',{}).get('choice')!='none'
+    if defer:
         lines.append('Đối chiếu khả năng giãn hạn nhà cung cấp để giảm nhu cầu vay. Xác nhận ngày và phí trước khi thay đổi lịch thanh toán.')
     missing=[x['name'] for x in store.documents(i,st) if x['state'] in ('thieu','requested')]
+    if chat_locale.english():
+        import chat_draft
+        return chat_draft.render(first,f,st,choice,source,selected,mix,early,missing,defer)
     if missing and f['need'] and not f['loss']:lines.append('Giấy tờ chung cần bổ sung gồm '+', '.join(missing)+'.')
     lines.append('Tư vấn trên dữ liệu giả lập. Mọi khoản cấp tín dụng cần được thẩm định riêng.')
     return '\n\n'.join(lines)

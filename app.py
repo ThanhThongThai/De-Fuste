@@ -1,4 +1,5 @@
 import json, time, csv, io
+import chat_locale as lang
 from collections import defaultdict,deque
 from typing import Literal
 from urllib.parse import urlsplit
@@ -35,7 +36,10 @@ async def headers(req:Request,call_next):
         origin=req.headers.get('origin')
         if req.headers.get('x-von-kip')!='1' or (origin and urlsplit(origin).netloc!=req.headers.get('host')):
             return JSONResponse({'detail':'Nguồn yêu cầu không hợp lệ.'},status_code=403)
-    res=await call_next(req)
+    # Context variables propagate to sync handlers, LangGraph and streaming workers.
+    # The selected language never becomes shared state on a customer profile.
+    with lang.request_language(req.headers.get('accept-language','')):
+        res=await call_next(req)
     res.headers.update({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
         'Content-Security-Policy':"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; form-action 'self'"})
     return res
@@ -44,11 +48,15 @@ async def invalid(req,exc):
     if req.url.path=='/api/capacity' and any(
             tuple(error['loc'])==('body','terms','periods') for error in exc.errors()):
         return JSONResponse({'field':'terms.periods',
-                             'detail':'Số kỳ chia đều gốc phải là số nguyên từ 1 đến 6.'},status_code=422)
-    return JSONResponse({'detail':'Dữ liệu không đúng định dạng.'},status_code=422)
+                             'detail':lang.error('Số kỳ chia đều gốc phải là số nguyên từ 1 đến 6.')},status_code=422)
+    return JSONResponse({'detail':lang.error('Dữ liệu không đúng định dạng.')},status_code=422)
 @app.exception_handler(ValueError)
 async def domain_error(req,exc):
-    return JSONResponse({'detail':str(exc) if type(exc) is ValueError else 'Không thể xử lý dữ liệu.'},status_code=422)
+    return JSONResponse({'detail':lang.error(str(exc)) if type(exc) is ValueError else 'Không thể xử lý dữ liệu.'},status_code=422)
+
+@app.exception_handler(HTTPException)
+async def http_error(req,exc):
+    return JSONResponse({'detail':lang.error(exc.detail)},status_code=exc.status_code,headers=exc.headers)
 
 class Input(BaseModel):
     model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
@@ -433,7 +441,7 @@ def write_brief(b:Review,u=Depends(rm)):
         rm_brief.RUNNING.add(key)
     try:
         with store.trace_calls() as calls:
-            answer=agent.plan(payload,True,instructions=rm_brief.SYSTEM,schema=rm_brief.SCHEMA,validate=rm_brief.validate)
+            answer=agent.plan(payload,True,instructions=lang.instructions(rm_brief.SYSTEM),schema=rm_brief.SCHEMA,validate=rm_brief.validate)
         with store.LOCK:
             monitor.require_current()
             s=store.ensure(u,b.id,b.rev)
@@ -441,7 +449,7 @@ def write_brief(b:Review,u=Depends(rm)):
             if reports.fingerprint(profile)!=reports.fingerprint(business_context.snapshot(b.id,s)):
                 raise HTTPException(409,'Dữ liệu đã thay đổi trong lúc viết. Vui lòng xem lại.')
             mode=answer['mode']
-            info=reports.stamp(iv)+' · API '+','.join(map(str,calls))+' · '+mode+' · Mẫu '+store.digest(rm_brief.SYSTEM)[:12]
+            info=reports.stamp(iv)+' · API '+','.join(map(str,calls))+' · '+mode+' · Mẫu '+store.digest(lang.instructions(rm_brief.SYSTEM))[:12]
             if mode=='GPT':
                 annotation=rm_brief.save(iv,key,answer)
                 with store.connect() as db:

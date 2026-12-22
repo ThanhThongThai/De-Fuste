@@ -2,6 +2,7 @@
 from dataclasses import dataclass, field
 import re
 from engine import money
+import chat_locale as lang
 
 LABELS = {
     'transferSales': 'Doanh thu qua QR hoặc chuyển khoản',
@@ -240,14 +241,26 @@ def detail(f, calc):
 
 def grounded_answer(out, f, calc, values, text, rendered, focus):
     """Enforce the material clarification or supply a missing calculation after validation."""
+    en = lang.english()
     if out.clarify=='channels':
+        if en:
+            return 'I have kept the two amounts separate. Are cash and transfer or QR sales for the same month, without overlap?', 'revenueCheck'
         return 'Mình chưa cộng hai khoản thu. Tiền mặt và tiền qua QR hoặc chuyển khoản có cùng tháng và tách riêng nhau không?', 'revenueCheck'
     if out.clarify=='equipment':
+        if en:
+            return 'How much do you expect to spend on equipment alone?', 'other'
         return 'Bạn cho biết tổng chi riêng cho các thiết bị dự tính mua được không?', 'other'
     if 'pendingRevenue' in values:
+        if en:
+            estimate = f"Estimated monthly revenue from sales volume is {lang.amount(calc['sales']['value'])}. " if 'sales' in calc else ''
+            return estimate+f"Does {lang.amount(f['pendingRevenue'])} cover the same month and include cash and transfers?", 'revenueCheck'
         estimate = 'Theo lượng bán, doanh thu ước tính là '+money(calc['sales']['value'])+'/tháng. ' if 'sales' in calc else ''
         return estimate+'Khoản '+money(f['pendingRevenue'])+' bạn vừa nêu là doanh thu cùng tháng, đã gồm cả tiền mặt và chuyển khoản chưa?', 'revenueCheck'
     if 'variance' in calc and (set(SALES+('revenue',)) & values.keys()):
+        if en:
+            return (f"Sales volume implies monthly revenue of {lang.amount(calc['sales']['value'])}. "
+                    f"That differs from the reported {lang.amount(f['revenue'])} by {lang.amount(calc['variance']['value'])}. "
+                    "Do both totals include cash and transfers for the same month?", 'revenueCheck')
         if ('[variance]' not in text or '[sales]' not in text or '[revenue]' not in text or '?' not in text
                 or not re.search(r'tiền mặt|chuyển khoản|quét mã|qr',text,re.I)
                 or not re.search(r'tháng|cùng kỳ|cùng kì',text,re.I)):
@@ -255,6 +268,8 @@ def grounded_answer(out, f, calc, values, text, rendered, focus):
                     money(calc['variance']['value'])+' so với '+money(f['revenue'])+' bạn khai. Hai số có cùng tháng và cùng gồm cả tiền mặt lẫn chuyển khoản không?', 'revenueCheck')
         return rendered,'revenueCheck'
     if out.balance_query and 'balance' not in calc and ('sales' in calc or 'revenue' in f):
+        if en:
+            return 'I need your expenses to estimate what remains. What do goods or materials cost each month?', 'goods'
         return 'Mình chưa có chi phí để tính phần còn lại. Tiền hàng hoặc nguyên liệu mỗi tháng khoảng bao nhiêu?', 'goods'
     if out.balance_query and 'balance' in calc:
         missing = [label for k,label in [('goods','tiền hàng'),('rent','mặt bằng'),('wages','lương'),
@@ -263,6 +278,20 @@ def grounded_answer(out, f, calc, values, text, rendered, focus):
         if not missing and '[balance]' in text and '?' not in text and '[operatingCosts]' in text and '[operatingBalance]' in text:
             return rendered,focus
         amount = calc['balance']['value']
+        if en:
+            source = 'reported monthly revenue' if 'revenue' in f else 'estimated monthly sales'
+            result = 'remaining balance' if amount>=0 else 'shortfall'
+            answer = f"Based on {source}, the {result} after reported expenses is {lang.amount(abs(amount))}."
+            if 'operatingBalance' in calc:
+                answer += (f" Operating costs are {lang.amount(calc['operatingCosts']['value'])}, "
+                           f"leaving an operating balance of {lang.amount(calc['operatingBalance']['value'])}.")
+            if missing:
+                costs = {'tiền hàng':'cost of goods','mặt bằng':'rent','lương':'payroll','chi khác':'other expenses',
+                         'sinh hoạt':'living costs','nợ cũ':'existing debt payments'}
+                answer += ' This excludes '+', '.join(costs[item] for item in missing)+'.'
+            if 'variance' in calc or 'pendingRevenue' in f:
+                answer += ' Revenue still needs to be checked.'
+            return answer+' This estimate alone cannot establish affordable repayments.', 'none'
         answer = ('Theo doanh thu tháng tự khai' if 'revenue' in f else 'Theo ước tính từ lượng bán')
         answer += ', sau các khoản đã khai '+('còn ' if amount>=0 else 'thiếu ')+money(abs(amount))+'.'
         if 'operatingBalance' in calc:
@@ -273,6 +302,9 @@ def grounded_answer(out, f, calc, values, text, rendered, focus):
             answer+=' Doanh thu vẫn cần đối chiếu.'
         return answer+' Chưa thể dùng số này để kết luận mức trả góp.', 'none'
     if 'cashSales' in values and not out.balance_query and ('[revenue]' not in text or '?' in text and focus in ('revenue','revenueCheck','other')):
+        if en:
+            return (f"Monthly sales are {lang.amount(f['revenue'])}, including {lang.amount(f['transferSales'])} "
+                    f"via QR or transfer and {lang.amount(f['cashSales'])} in cash. Usable funds are tracked separately.", 'none')
         return ('Tổng thu tháng là '+money(f['revenue'])+', gồm '+money(f['transferSales'])+
                 ' qua QR hoặc chuyển khoản và '+money(f['cashSales'])+' tiền mặt. Mình giữ riêng số tiền có thể dùng để thanh toán.', 'none')
     return rendered,focus

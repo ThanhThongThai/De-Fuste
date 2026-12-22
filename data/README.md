@@ -1,12 +1,14 @@
-# Dữ liệu đầu vào
+# Input data
 
-[Dataset chính thức của Hack4Biz · Vòng 2 · Chủ đề 1](https://drive.google.com/file/d/1PkbwqXbcDRku2k7hSyFzLYdfKkKtBGZr/view?usp=sharing) chứa dữ liệu giả lập v1.1.0 chốt ngày 03/12/2026. Dùng gói BTC cấp cho đội. Giải nén bên ngoài kho mã.
+[Tiếng Việt](README.vi.md) · [Application setup](../README.md#setup)
 
-## Tệp cần để chạy ứng dụng
+Use the copy supplied directly to your team by the organizers. Extract it outside the repository. Keep the original data, practice set and download links out of Git and submission archives.
 
-Lấy `ai-working-capital-financing/data/working_capital.sqlite` (73.723.904 byte, 1.350 hồ sơ và 25 sản phẩm). Chép tệp đó vào thư mục này hoặc đặt biến môi trường `VK_DATA` trỏ tới tệp gốc. Nếu có cả hai, ứng dụng ưu tiên `VK_DATA`.
+## Required application file
 
-Ví dụ trong PowerShell, tại thư mục có `app.py`, dùng Python 3.11 trở lên và thay đường dẫn mẫu bằng thư mục đã giải nén.
+Set `VK_DATA` to the full path of `working_capital.sqlite` in the extracted data folder. The application opens this file read-only.
+
+From the folder containing `app.py`, use Python 3.11 or later. Replace the sample path below with your extraction directory.
 
 ```powershell
 $dataset = 'D:\Hack4Biz\ai-working-capital-financing'
@@ -14,30 +16,30 @@ $env:VK_DATA = Join-Path $dataset 'data\working_capital.sqlite'
 python verify_submission.py
 ```
 
-Trên macOS/Linux có thể dùng `export VK_DATA="/path/to/ai-working-capital-financing/data/working_capital.sqlite"` trong terminal khởi chạy. Nếu đặt biến ở terminal thì chạy ứng dụng trong cùng terminal đó.
+On macOS or Linux, run `export VK_DATA="/path/to/ai-working-capital-financing/data/working_capital.sqlite"`. Start the application from the same terminal.
 
-Bộ kiểm tra chỉ đọc tệp và đối chiếu [SHA-256](SHA256SUMS). Nếu thiếu hoặc sai tệp, kiểm tra lại đường dẫn và lấy lại bản gốc. Không sửa mã đối chiếu. Ứng dụng không ghi vào SQLite đầu vào. Để chạy với kho phiên mới, đặt `VK_PRIVATE` trỏ tới thư mục trống riêng trước khi khởi động.
+The verifier reads the file and checks its [SHA-256 value](SHA256SUMS). If the file is missing or does not match, check the path and recover the original file. Leave the reference checksum unchanged. The application opens the input database read-only. For a new session store, point `VK_PRIVATE` to a separate empty directory before starting the server.
 
 <a id="practice"></a>
-## Tập luyện tập tùy chọn
 
-BTC cung cấp hai CSV để đội tự đối chiếu. Giữ chúng trong thư mục `practice_set` gốc. Không chép vào `tests/`, đưa vào Git hay đóng gói cùng bài nộp.
+## Optional practice set
 
-Sau khi thiết lập môi trường Python theo [README chính](../README.md#testing), có thể kiểm tra thêm trong cùng cửa sổ PowerShell.
+The organizers provide two CSV files for verification. Keep them in the original `practice_set` directory. Do not copy them into `tests/`, commit them or include them in the submission.
+
+After [setting up the Python environment](../README.md#testing), run these commands in the same PowerShell window.
 
 ```powershell
 $env:VK_PRACTICE = Join-Path $dataset 'practice_set'
 python -m pytest -q tests/test_practice.py
 ```
 
-Trên macOS/Linux dùng `VK_PRACTICE="/path/to/ai-working-capital-financing/practice_set" python -m pytest -q tests/test_practice.py`.
+On macOS or Linux, run `VK_PRACTICE="/path/to/ai-working-capital-financing/practice_set" python -m pytest -q tests/test_practice.py`.
 
-| Tệp trong thư mục đã chọn | Đối chiếu |
-| --- | --- |
-| `practice_t1_cashflow.csv` | 50 hồ sơ với số dư thấp nhất, tuần đáy và tuần âm đầu tiên |
-| `practice_t1_eligibility.csv` | 684 cặp hồ sơ – sản phẩm với kết quả và lý do đủ điều kiện |
+| File | Checks |
+|---|---|
+| `practice_t1_cashflow.csv` | Lowest balance, trough week and first negative week for 50 profiles |
+| `practice_t1_eligibility.csv` | Eligibility result and reasons for 684 profile–product pairs |
 
-Khi không đặt biến, `python -m pytest -q -rs` bỏ qua mô-đun này. Khi đã đặt biến, đường dẫn sai, thiếu tệp hoặc tập tham chiếu không đầy đủ sẽ báo lỗi. Đặt `$env:VK_PRACTICE = ''` trong PowerShell hoặc `unset VK_PRACTICE` trên macOS/Linux để trở lại chế độ mặc định.
+If the variable is unset, `python -m pytest -q -rs` skips the practice module. Once it is set, an incorrect path, missing file or incomplete reference set causes a test failure. Restore the default by running `$env:VK_PRACTICE = ''` in PowerShell or `unset VK_PRACTICE` on macOS/Linux.
 
-Chỉ chia sẻ mã, tài liệu hướng dẫn và mã đối chiếu. Giữ riêng dữ liệu gốc, khóa, tài khoản, lịch sử, nhật ký và bản sao lưu của từng môi trường.
-
+Share only code, documentation and verification checksums. Keep the original data, keys, accounts, history, logs and backups private to each environment.

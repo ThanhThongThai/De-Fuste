@@ -85,13 +85,13 @@ function ivChatFigures(i){
 }
 function ivThread(i,rm=false){
  const turns=i.events.map((x,id)=>{
-  const msg=!x.prompt?``:`<div class="ivQ"><span>${ivSource(x)}${rm?' · Lượt '+(id+1):''}</span>${emphasis(x.prompt)}${x.followReason?`<p>Lý do · ${esc(x.followReason)}</p>`:'' }</div>`
+  const msg=!x.prompt?``:`<div class="ivQ"><span>${ivSource(x)}${rm?' · Lượt '+(id+1):''}</span><span class="original" translate="no">${emphasis(x.prompt)}</span>${x.followReason?`<p>Lý do · <span class="original" translate="no">${esc(x.followReason)}</span></p>`:'' }</div>`
   const own=!rm&&S.ivOwn?.session===i.started&&S.ivOwn?.turns[id]
   const changed=x.edits.some(e=>e.old!=null&&e.value!==e.old)
-  return msg+`<div class="ivAnswer"><span>${rm?(x.edits.length?'Khách cung cấp':'Khách'):'Bạn'}${x.approx&&x.edits.length?' · Ước tính':''}${changed?' · Có sửa':''} · ${ivTime(x.when)}</span>${emphasis(own||x.text)}</div>`
+  return msg+`<div class="ivAnswer"><span>${rm?(x.edits.length?'Khách cung cấp':'Khách'):'Bạn'}${x.approx&&x.edits.length?' · Ước tính':''}${changed?' · Có sửa':''} · ${ivTime(x.when)}</span><span class="original" translate="no">${emphasis(own||x.text)}</span></div>`
    +(rm?x.delta.filter(v=>v.old!=null).map(d=>`<div class="ivChange">${esc(d.title)}<b>${fm(d.old)} → ${fm(d.value)}</b></div>`).join(''):'')
  }).join('')
- const prompt=(i.status==='active'||i.status==='ready'&&i.origin==='online')&&i.prompt?`<div class="ivQ ivLatest"><span>${ivSource(i)}</span>${emphasis(i.prompt)}${i.followReason?`<p>Lý do · ${esc(i.followReason)}</p>`:''}</div>`:''
+ const prompt=(i.status==='active'||i.status==='ready'&&i.origin==='online')&&i.prompt?`<div class="ivQ ivLatest"><span>${ivSource(i)}</span><span class="original" translate="no">${emphasis(i.prompt)}</span>${i.followReason?`<p>Lý do · <span class="original" translate="no">${esc(i.followReason)}</span></p>`:''}</div>`:''
  return `<div id="ivThread" class="ivThread" aria-live="polite">${!i.prompt&&!turns&&!rm?`<div class="ivFree">${ic('MessageCircle',24)}<b>Bạn muốn trao đổi điều gì?</b><span>Nhắn theo cách của bạn. Có thể hỏi trước, bổ sung số liệu sau.</span></div>`:''}${turns}${prompt}${rm?'':ivChatFigures(i)}${rm?'':ivGuide(i)}</div>`
 }
 function ivPending(i){
@@ -183,7 +183,7 @@ function ivRM(c,i){
  ${!rationale&&has&&i.status!=='active'&&i.questions?.length?`<section class="ivNext"><b>${ic('MessageCircle',16)} Cần làm rõ</b><p>${esc(i.questions[0].text)}</p></section>`:''}`}
  </div></div></div>`
 }
-function interviewPage(c){return isCustomer()?ivClient(c,c.intake):ivRM(c,c.intake)}
+function interviewPage(c){const view=language.intakeView(c.intake);return isCustomer()?ivClient(c,view):ivRM(c,view)}
 async function intakeAction(a,k,c){
  if(loading||!c.intake)return
  const i=c.intake
@@ -195,7 +195,7 @@ async function intakeAction(a,k,c){
  if(a==='ivReopen')return show('Bổ sung phiếu đã gửi?', '<p>Chuyên viên sẽ chờ bạn gửi lại. Bản đã gửi vẫn được giữ để đối chiếu. Bạn có thể tiếp tục với các thông tin đã khai.</p>',btn('close','Quay lại')+btn('ivReopenYes','Tiếp tục trao đổi','MessageCircle','btn primary'))
  if(a==='ivStop')return show('Dừng phỏng vấn?','<p>Phiếu tự khai của phiên này sẽ được xóa khỏi hai màn hình. Nhật ký chỉ giữ loại thao tác. Bạn có thể bắt đầu lại sau khi đồng ý chia sẻ.</p>',btn('close','Quay lại')+btn('ivStopYes','Dừng và xóa','','btn primary'))
  if(a==='ivAgain')return show('Mở phiên mới?','<p>Các bản tổng hợp của phiên này sẽ bị xóa trong ứng dụng. Tư vấn hiện tại hết hiệu lực. Bạn cần đồng ý lại trước khi chia sẻ.</p>',btn('close','Hủy')+btn('ivAgainYes','Tiếp tục','','btn primary'))
- if(a==='ivSubmit')return show('Xác nhận thông tin',ivPending(i)+ivMonthly(i)+(i.attention||[]).map(t=>`<p class='ivAttention'>${emphasis(t)}</p>`).join('')+ivFacts({...i,confirming:true})+dfSummary(i.statement)+'<p>Khi bạn gửi, hệ thống sẽ tổng hợp các khoản tự khai cho chuyên viên kiểm tra. Đây chưa phải quyết định tín dụng.</p>',btn('close','Quay lại')+btn('ivSubmitYes','Gửi chuyên viên','Send','btn primary'))
+ if(a==='ivSubmit')return show('Xác nhận thông tin',ivPending(i)+ivMonthly(i)+(i.attention||[]).map(t=>`<p class='ivAttention'>${emphasis(t)}</p>`).join('')+ivFacts({...language.intakeView(i),confirming:true})+dfSummary(i.statement)+'<p>Khi bạn gửi, hệ thống sẽ tổng hợp các khoản tự khai cho chuyên viên kiểm tra. Đây chưa phải quyết định tín dụng.</p>',btn('close','Quay lại')+btn('ivSubmitYes','Gửi chuyên viên','Send','btn primary'))
  if(a==='ivReview'&&c.unlinked)return show('Rà soát phiếu khách mới',ivFacts(i)+'<p>Phiếu này gồm thông tin do khách chia sẻ. Chưa có hồ sơ tham chiếu để dự báo dòng tiền hay đề xuất khoản vay.</p><label class="ivConsent"><input type="checkbox" id="ivChecked">Tôi đã đọc phiếu và các điểm cần xác minh.</label>',btn('close','Quay lại')+btn('ivReviewYes','Hoàn tất rà soát','FileCheck2','btn primary'))
  if(a==='ivReview')return show('Rà soát phiếu tự khai',ivReference(i)+ivFacts(i)+'<p>Mở dữ liệu tham chiếu để đối chiếu. Dự báo 26 tuần chỉ chạy khi bạn bắt đầu suy luận. Lời khai được giữ riêng. Thao tác này chưa duyệt tư vấn hay khoản vay.</p><label class="ivConsent"><input type="checkbox" id="ivChecked">Tôi đã đọc phiếu và các điểm cần xác minh.</label>',btn('close','Quay lại')+btn('ivReviewYes','Mở đối chiếu','ScanSearch','btn primary'))
  if(a==='ivPrompt'){
