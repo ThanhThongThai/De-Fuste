@@ -44,7 +44,7 @@ function ring(){
  const frac=count(k)/Math.max(1,rated)*100
  const v=`<circle cx="68" cy="68" r="57" fill="none" stroke="${cats[k][1]}" stroke-width="15" stroke-dasharray="${Math.max(0,frac-1.2)} 100" stroke-dashoffset="${-d}" pathLength="100" transform="rotate(-90 68 68)" data-a="cat:${k}" />`
  d+=frac;return v}).join('')}</svg><div><b>${rated}</b><span>Đã phân loại</span></div></div>
- <div class="legend">${['urgent','soon','loss','stable'].map(k=>`<button class="between" data-a="cat:${k}"><span class="row"><i class="dot" style="background:${cats[k][1]}"></i>${cats[k][0]}</span><b>${count(k)}</b></button>`).join('')}</div>
+ <div class="legend">${['urgent','soon','loss','stable'].map(k=>`<button class="between" data-a="cat:${k}" aria-controls="tableBody" aria-pressed="${S.cat===k}"><span class="row"><i class="dot" style="background:${cats[k][1]}"></i>${cats[k][0]}</span><b>${count(k)}</b></button>`).join('')}</div>
  </div></section>`
 }
 const byCount=k=>activeCases().filter(c=>c.cat===k).length

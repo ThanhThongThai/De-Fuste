@@ -2,7 +2,9 @@
 function alertStrip(c){
  if(isCustomer()||!c.consent||c.intake?.locked||c.unlinked)return ''
  const a=c.alert
- if(c.pendingAnalysis&&c.signal&&(c.signal.need>0||a))return signalPanel(c)
+ if(c.pendingAnalysis&&radarStage(c)==='review')return signalPanel(c)
+ if(c.pendingAnalysis&&radarStage(c)==='watch')
+   return `<div class="sgWatch">${ic('Radar',18)}<b>Theo dõi</b> Sàng lọc 26 tuần cho thấy số dư đủ đệm.</div>`
  if(!a||a.seen)return ''
  return `<section class="changeStrip"><div><b>${ic('RefreshCcw',16)} Dữ liệu đã thay đổi · ${esc(a.reason)}</b>
  <p>Hãy bắt đầu suy luận để kiểm tra số liệu mới. Bản nháp và tư vấn cũ đã hết hiệu lực.</p></div>

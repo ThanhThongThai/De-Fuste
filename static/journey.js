@@ -38,13 +38,16 @@ function toolInsight(tool){
 }
 function labStart(c){
  const input=(icon,label,value)=>`<div>${ic(icon,19)}<div><small>${label}</small><b>${value}</b></div></div>`
- const headline=c.house?'Hộ kinh doanh cần<br>chuẩn bị bao nhiêu vốn?':'Doanh nghiệp cần<br>chuẩn bị bao nhiêu vốn?'
+ const headline=c.canRestore?'Đã có bản phân tích còn hiệu lực':c.signal?'Phân tích phương án vốn':c.house?'Hộ kinh doanh cần<br>chuẩn bị bao nhiêu vốn?':'Doanh nghiệp cần<br>chuẩn bị bao nhiêu vốn?'
+ const launch=(c.canRestore?btn('labRestore','Mở bản đã lưu','History','btn dfGo'):'')+
+   btn('labAuto',c.canRestore?'Phân tích lại':c.run?'Suy luận lại':'Bắt đầu suy luận','Sparkles',c.canRestore?'btn dfStep':'btn dfGo')+
+   btn('labStart','Chạy từng bước','ListChecks','btn dfStep')
  const guide=[['ChartSpline','Dự báo dòng tiền','Tìm tuần thiếu hụt và mức dự phòng'],['Layers','So sánh phương án vốn','Đối chiếu sản phẩm và chi phí'],['ShieldCheck','Kiểm tra rủi ro','Thử tình huống bất lợi trước khi đề xuất']]
  return `<section class="jIntro">
  <div class="jHero"><div><div class="jKicker">${ic('ShieldCheck',16)} Dữ liệu đầu vào · ${fmtDate(c.asof)}</div>
  <h2>${headline}</h2>
- <div class="dfLaunch">${btn('labAuto',c.run?'Suy luận lại':'Bắt đầu suy luận','Sparkles','btn dfGo')+btn('labStart','Chạy từng bước','ListChecks','btn dfStep')}</div>
- <small class="dfNotice">${S.live?'Tối đa 3 lượt AI có phí.':'Tính trực tiếp từ hồ sơ.'} ${c.hasDraft?'Kết quả mới sẽ thay bản nháp.':''}</small>
+ <div class="dfLaunch">${launch}</div>
+ <small class="dfNotice">${c.canRestore?'Mở bản đã lưu không gọi AI. ':''}${S.live?'Tối đa 3 lượt AI có phí.':'Tính trực tiếp từ hồ sơ.'} ${c.hasDraft?'Kết quả mới sẽ thay bản nháp.':''}</small>
  </div><div class="dfGuide">${guide.map(([icon,title,copy])=>`<div><i>${ic(icon,20)}</i><div><b>${title}</b><small>${copy}</small></div></div>`).join('')}</div></div>
  <div class="jSources">
  ${input('Wallet','Tiền sẵn có',cash(c.open))}

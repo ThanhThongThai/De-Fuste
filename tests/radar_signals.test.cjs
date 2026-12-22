@@ -24,7 +24,7 @@ function setup(rows, locale='en') {
     go=async page=>{S.page=page}
     api=async (path,body)=>{requests.push({path,id:body.id});return detail}
     toast=msg=>notices.push(msg)
-    ;({S,alertStrip,radarChanges,hero,filtered,signalChange,signalEvent,
+    ;({S,alertStrip,radarChanges,radarOverview,radarStage,signalCases,caseStatus,hero,filtered,tableContents,signalChange,signalEvent,
        text:language.text,act:(a,rev=2)=>act({dataset:{a,rev:String(rev)}})})
   `].join('\n'),ctx)
   return {...ui,ctx,field,requests}
@@ -46,9 +46,9 @@ test('RM radar separates eligible previews from saved totals and preserves queue
     {...row('SME0024',{kind:'baseline',need:0}),alert:false,waiting:false}]
   const ui=setup(rows)
   const before=JSON.stringify(rows)
-  assert.match(ui.radarChanges(),/Đã sàng lọc · 3 \/ 4/)
+  assert.match(ui.radarOverview(),/Đã sàng lọc · 3 \/ 4/)
   assert.match(ui.radarChanges(),/signalAsk:SME0009/)
-  assert.match(ui.hero(),/Chọn doanh nghiệp để bắt đầu phân tích/)
+  assert.match(ui.hero(),/Chưa có bản phân tích còn hiệu lực/)
   assert.doesNotMatch(ui.hero(),/4\.335/)
   assert.equal(JSON.stringify(rows),before)
   ui.S.page='queue'
@@ -64,7 +64,7 @@ test('RM radar separates eligible previews from saved totals and preserves queue
   assert.equal(ui.alertStrip(row()),'')
 })
 
-test('unread changes win over earlier baseline gaps and seen alerts leave the preview',()=>{
+test('unread changes win over earlier gaps, acknowledged changes still appear in review',()=>{
   const base={...row('SME0009',{first:1,kind:'baseline'}),alert:false}
   const older=row('SME0100',{first:4})
   const edited=row('SME1091',{first:3,kind:'source'})
@@ -77,8 +77,70 @@ test('unread changes win over earlier baseline gaps and seen alerts leave the pr
   assert.match(ui.radarChanges(),/signalReview:SME0100/)
   older.alert=false
   assert.match(ui.radarChanges(),/signalReview:SME0009/)
+  assert.deepEqual(Array.from(ui.signalCases().priority,c=>c.id),['SME0009','SME1091','SME0100'])
   ui.S.page='queue'
   assert.equal(ui.radarChanges(),'')
+})
+
+test('Radar partitions the portfolio and never flags a current saved result as a new warning',()=>{
+  const baseline={...row('SME1091',{kind:'baseline'}),alert:false,waiting:false}
+  const watch={...baseline,id:'SME0024',signal:{...baseline.signal,need:0,first:null,negative:0}}
+  const saved={...baseline,id:'SME0009',cat:'soon',need:4335000000}
+  const savedZero={...watch,id:'SME0010',cat:'stable',need:0}
+  const held={...baseline,id:'SME1339',cat:'intake',signal:null}
+  const ui=setup([savedZero,held,saved,baseline,watch])
+  assert.deepEqual({...ui.signalCases().counts},{review:1,watch:1,saved:2,held:1})
+  assert.match(ui.radarOverview(),/Đã sàng lọc · 4 \/ 5/)
+  assert.match(ui.hero(),/2 \/ 5 hồ sơ đã phân tích/)
+  assert.deepEqual(Array.from(ui.signalCases().priority,c=>c.id),['SME1091'])
+  assert.equal(ui.alertStrip({...baseline,canRestore:true}),'')
+  assert.match(ui.alertStrip(watch),/Theo dõi/)
+  assert.equal(ui.radarStage({...baseline,consent:false}),'held')
+  assert.equal(ui.radarStage({...baseline,intake:{locked:true}}),'held')
+  ui.S.stage='saved'
+  assert.deepEqual(Array.from(ui.filtered(),c=>c.id),['SME0010','SME0009'])
+  ui.S.page='list'
+  assert.equal(ui.filtered().length,5)
+  assert.equal(ui.requests.length,0)
+})
+
+test('marking a changed case seen, including a zero need, does not complete its analysis',()=>{
+  const c=row('SME1091',{kind:'income',need:0,negative:0,first:null})
+  const ui=setup([c])
+  for(const status of ['pending','unavailable','budget','ready']){
+    c.signal.autoReview={status}
+    assert.equal(ui.radarStage(c),'review')
+  }
+  delete c.signal.autoReview
+  c.alert=false
+  c.waiting=false
+  assert.match(ui.radarChanges(),/Đã xem · Chờ phân tích/)
+  assert.match(ui.caseStatus(c),/Đã xem · Chờ phân tích/)
+  ui.S.stage='review'
+  assert.equal(ui.filtered().length,1)
+  c.cat='stable';c.need=0;c.signal.kind='baseline'
+  assert.equal(ui.filtered().length,0)
+  assert.equal(ui.radarChanges(),'')
+  assert.equal(ui.radarStage(c),'saved')
+})
+
+test('screening filters keep changed cases separate from baseline windows and never fill saved columns',()=>{
+  const clean=(id,signal)=>({...row(id,{kind:'baseline',...signal}),alert:false})
+  const rows=[clean('SME0001',{first:1}),clean('SME0002',{first:4}),
+    clean('SME0003',{first:null,negative:0}),row('SME0004',{first:1}),clean('SME0005',{first:null,negative:0,need:0})]
+  const ui=setup(rows)
+  ui.S.stage='review'
+  for(const [bucket,id] of Object.entries({first:'SME0001',later:'SME0002',buffer:'SME0003',changed:'SME0004'})){
+    ui.S.bucket=bucket
+    assert.deepEqual(Array.from(ui.filtered(),x=>x.id),[id])
+  }
+  assert.match(ui.tableContents(),/Nhu cầu sơ bộ/)
+  assert.match(ui.tableContents(),/signalReview:SME0004/)
+  assert.match(ui.tableContents(),/4,335 tỷ/)
+  ui.S.page='list'
+  assert.match(ui.tableContents(),/Nhu cầu đã lưu/)
+  assert.doesNotMatch(ui.tableContents(),/4,335 tỷ/)
+  assert.equal(ui.filtered().length,5)
 })
 
 test('change, source, undo and buffer-only signals preserve amounts and missing evidence',()=>{

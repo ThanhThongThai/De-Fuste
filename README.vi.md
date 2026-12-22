@@ -158,7 +158,18 @@ Dự báo bắt đầu từ tiền khả dụng. Tuần 1 kéo dài từ 03 đ�
 
 **Cảnh báo dòng tiền** giúp RM nhận ra nguy cơ thiếu vốn trước khi khách hỏi. Khi nạp dữ liệu, máy chủ sàng lọc dòng tiền 26 tuần tại máy. RM chỉ thấy các hồ sơ đã đồng ý trong phạm vi phụ trách. Hệ thống bỏ qua khách mới chưa có dữ liệu liên kết và hồ sơ còn chờ rà soát phiếu bắt buộc.
 
-Radar ưu tiên thay đổi chưa xem, sau đó đến tuần âm sớm hơn và nhu cầu lớn hơn. Hồ sơ **Chưa phân tích** vẫn có thể có ước tính sơ bộ. Tổng nhu cầu trên danh mục chỉ tính các lượt phân tích đã lưu còn hiệu lực. Khi số liệu thay đổi, Radar cập nhật ước tính và so với mức trước đó nếu có. Sàng lọc không gọi AI hay gửi tin nhắn. [Thử thay đổi số liệu của SME1091](#radar-check).
+**Sàng lọc** tính số dư cuối mỗi tuần từ tiền sẵn có, lịch thu chi và điều chỉnh đã lưu. Thao tác này không gọi AI hay gửi tin nhắn. **Phân tích đầy đủ** do RM khởi chạy để kiểm tra dòng tiền, so sánh phương án và thử rủi ro. Chỉ kết quả hoàn tất còn hiệu lực mới được cộng vào tổng.
+
+| Nhóm trên Radar | RM làm gì tiếp theo |
+|---|---|
+| Chưa sàng lọc | Kiểm tra điều kiện mở dữ liệu. Với SME1339, chờ khách gửi phiếu rồi rà soát. Không coi dữ liệu thiếu là nhu cầu bằng 0. |
+| Theo dõi | Số dư đủ đệm, chưa có biến động chờ xử lý hoặc bản phân tích còn hiệu lực. Kiểm tra lại khi số liệu đổi. |
+| Cần rà soát | Mở tín hiệu và kiểm tra khoản thu chi. Nhóm **Có biến động** gồm cả thay đổi đã xem. Các hồ sơ còn lại được chia theo tuần âm đầu hoặc chỉ hụt đệm. |
+| Đã phân tích | Mở kết quả còn hiệu lực, kể cả nhu cầu bằng 0. RM kiểm tra căn cứ trước khi duyệt và gửi nội dung tư vấn. |
+
+Radar ưu tiên cập nhật chưa xem, sau đó đến tuần âm sớm hơn và nhu cầu lớn hơn. **Đánh dấu đã xem** tắt thông báo trong **Chờ xem xét**. Hồ sơ vẫn nằm trong **Cần rà soát** cho đến khi có phân tích mới. Các việc khác trong hàng chờ được giữ độc lập. Bộ lọc **Chưa phân tích** trong danh mục bao gồm các hồ sơ đã sàng lọc nhưng chưa có phân tích còn hiệu lực. [Thử thay đổi số liệu của SME1091](#radar-check).
+
+Khi dữ liệu đổi, ước tính được tính lại và so với mốc trước nếu có. Kết quả cũ bị loại khỏi tổng và cần phân tích lại trước khi tư vấn. Trạng thái **Đã phân tích** không chứng nhận đủ điều kiện vay. Bản thử theo dõi dữ liệu nguồn cục bộ và các khoản nhập trong ứng dụng. Việc kết nối sự kiện ngân hàng, phân công người xử lý và theo dõi hạn phản hồi thuộc phạm vi triển khai tiếp theo.
 
 #### Tùy chọn để AI chủ động kiểm tra biến động
 

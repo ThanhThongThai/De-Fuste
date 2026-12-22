@@ -1,4 +1,53 @@
 /* Cash radar and the RM workspace share the same screening summary. */
+.sgOverview { margin:0 0 18px }
+.sgScope,.sgScope span,.sgStages button,.sgWatch {
+  display:flex; align-items:center; gap:8px;
+}
+.sgScope { gap:5px 18px; flex-wrap:wrap; margin-bottom:9px; color:#375751; font-size:13px }
+.sgScope span { font-weight:650; color:var(--deep) }
+.sgScope button { margin-left:auto; min-height:32px; color:var(--deep) }
+.sgStages { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px }
+.sgStages button {
+  border:1px solid #cdded9; padding:10px 12px; background:white; border-radius:12px;
+  font-size:13px; font-weight:560; line-height:1.3; color:#385751; text-align:left;
+}
+.sgStages b { font-size:20px; font-variant-numeric:tabular-nums; color:var(--deep); margin-left:auto }
+.sgStages [data-a="signalStage:review"] b { color:#914909 }
+.sgStages .icon { color:#5a726d }
+.sgStages button:hover,.sgStages [aria-pressed=true],.legend button[aria-pressed=true] {
+  background:#e6f7f0; box-shadow:inset 0 0 0 1px #00725c; color:var(--deep);
+}
+.sgOverview button:focus-visible,.sgOpen:focus-visible,.sgFilter button:focus-visible { outline:3px solid #125bba; outline-offset:2px }
+.sgStage,.sgSeen,.sgFilter button { display:inline-block; background:#e7f6f0; color:#075e4b; font-weight:620; font-size:12px; padding:4px 9px; border-radius:7px }
+.sgStage.review,.sgSeen { color:#864608; background:#fff3e0 }
+.sgStage.held { background:#eef3f4; color:#395653 }
+.sgFilter,.sgEmpty { display:flex; align-items:center; flex-wrap:wrap; gap:8px }
+.sgFilter { padding:0 18px 8px }
+.sgFilter button { display:inline-flex; min-height:34px; color:#345950; background:#f0f5f3; border:1px solid transparent }
+.sgFilter button:hover { border-color:#81afa1 }
+.sgFilter [aria-pressed=true] { color:white; background:#00634e }
+.sgExplain { margin:0 18px 12px; font-size:13px; color:#465f59 }
+.sgEmpty { margin:0 0 18px; padding:10px 16px; background:#e5efec; border-radius:12px; color:#35564f; font-size:13px }
+.sgEmpty span { flex:1 1 280px }
+.sgEmpty button { min-height:32px; color:var(--deep) }
+.sgWatch { padding:12px 16px; color:#005846; background:#e5f6ed; margin-bottom:16px; border-radius:12px; flex-wrap:wrap }
+.sgOpen { min-height:34px; color:var(--deep) }
+.tbl { scroll-margin-top:78px }
+@media(max-width:1140px) {
+  .sgStages { gap:7px }
+  .sgStages button { padding:9px; gap:5px }
+  .sgStages b { font-size:17px }
+}
+@media(max-width:790px) {
+  .sgStages { grid-template-columns:1fr 1fr }
+  .sgStages button { min-height:44px }
+  .sgScope button { margin-left:0 }
+  .sgStage { max-width:122px; white-space:normal; text-align:left; font-size:11px }
+}
+@media(max-width:400px) {
+  .sgStages button { font-size:12px }
+  .sgStages .icon { display:none }
+}
 .sgPanel {
   --sg-accent:#00664f;
   --sg-pad:20px;

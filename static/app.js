@@ -43,7 +43,7 @@ async function changeGroup(group){
  loading=true
  try{
    const next=await api(groupPath('portfolio',group))
-   Object.assign(S,{group,pg:1,q:'',cat:'all',sort:0})
+   Object.assign(S,{group,pg:1,q:'',cat:'all',stage:null,sort:0})
    cases=next
    if(modal)picker()
    else render()
@@ -102,7 +102,7 @@ async function go(p){
  closePanel()
  document.body.classList.remove('menuopen')
  if(['home','list','queue'].includes(p)){
-   cases=await api(groupPath('portfolio'));Object.assign(S,{pg:1,q:'',cat:'all',sort:0})
+   cases=await api(groupPath('portfolio'));Object.assign(S,{pg:1,q:'',cat:'all',stage:null,sort:0})
  }
  if(p==='chat'&&S.page!=='chat')S.chatFrom=S.page
  S.page=p;S.sim=null;S.scenario='base';render();scrollTo(0,0)
@@ -241,7 +241,7 @@ async function act(el){
  case 'reset':return go('list')
  case 'distribution':case 'filter':return show('Lọc theo mức độ',pickrow('cat:all',ic('Users'),'Tất cả','Bỏ lọc')+Object.entries(cats).map(([j,[t,col]])=>pickrow('cat:'+j,`<i class="dot" style="background:${col}"></i>`,t,byCount(j)+' hồ sơ')).join('')+note('Ưu tiên nguy cơ cơ cấu hoặc không phục hồi, sau đó âm tuần đầu, các ca còn cần vốn và nhóm không cần vốn.'))
  case 'totals':return show('Nhu cầu sau đệm',Object.entries(cats).filter(([v])=>v!=='pending').map(([v,[n]])=>item(n,cash(cases.filter(x=>x.cat===v).reduce((s,x)=>x+s.need,0)))).join('')+note('Chỉ gồm kết quả đã lưu còn hiệu lực. Nhu cầu vốn chưa phải số tiền đề xuất vay.'))
- case 'cat':closePanel();S.cat=k;S.pg=1;render();return $('.tbl').scrollIntoView()
+ case 'cat':closePanel();S.cat=k;S.stage=null;S.pg=1;render();return $('.tbl').scrollIntoView()
  case 'sort':S.sort=S.sort===1?-1:1;S.pg=1;return updateTable()
  case 'pg':S.pg=+k;updateTable();return $('.tbl').scrollIntoView()
  case 'export':return location.assign(groupPath('/api/export.csv'))
@@ -286,7 +286,7 @@ async function act(el){
    try{await mutate('adjust',entry);await go('lab');toast('Đã lưu. Bắt đầu suy luận để tính lại.')}finally{loading=false}
    return
  }
- case 'ack':await mutate('ack',{});return toast('Đã ghi nhận xem biến động.')
+ case 'ack':await mutate('ack',{});return toast('Đã xem. Hồ sơ vẫn ở mục Cần rà soát trên Radar.')
  case 'draftMix':return draftPanel(await mutate('draft',{mix:true}))
  case 'explainMix':
    await go('chat')

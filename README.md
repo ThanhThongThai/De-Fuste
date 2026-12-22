@@ -186,7 +186,18 @@ For **SME0009**, the balance falls to −4,959,512,000. Adding the 345,848,000 b
 
 **Cash flow alerts** help the RM spot potential shortfalls before customers ask. When the source loads, the server screens 26 weeks of cash flows locally. Each RM sees only consenting cases within their scope. Screening skips unlinked customers and cases awaiting mandatory intake review.
 
-Radar prioritizes unread changes, then earlier shortfalls and larger needs. A case can show **Not analyzed** and still have a preliminary estimate. Only saved, current analyses count toward the portfolio total. When inputs change, Radar updates the estimate and compares it with the preceding need if available. Screening uses no AI calls and sends no messages. [Try a change in SME1091](#radar-check).
+**Screening** calculates weekly closing balances from opening cash, forecast receipts and payments, and saved adjustments. It makes no AI calls and sends no messages. The RM starts a **full analysis** to reconcile cash flows, compare funding options and test risks. Only current completed analyses count toward the portfolio total.
+
+| Radar group | Next RM action |
+|---|---|
+| Not screened | Check access and intake requirements. For SME1339, wait for submission and review the intake first. Missing information never implies zero need. |
+| Monitor | Balances cover the buffer. There is no outstanding change or current saved analysis. Recheck when inputs change. |
+| Needs review | Open the signal and verify the underlying cash flows. **Changed data** includes seen updates. Other cases are grouped by first negative week or a buffer shortfall alone. |
+| Analyzed | Open the current result, including zero need. Check evidence before approving and sending advice. |
+
+Radar ranks unread changes first, then earlier shortfalls and larger needs. **Mark as seen** clears the notification from **Review queue**. The case stays in **Needs review** until a new analysis completes. Other inbox tasks remain independent. The **Not analyzed** catalog filter includes screened cases without a current analysis. [Try a change in SME1091](#radar-check).
+
+When inputs change, Radar recalculates the estimate, compares it with the preceding need where available, and removes the previous result from totals. The RM must analyze again before advising. **Analyzed** does not establish credit eligibility. The pilot monitors local source data and in-app entries. Bank event integration, assignment of individual work items and response deadlines remain future work.
 
 #### Optional AI review of a change
 
