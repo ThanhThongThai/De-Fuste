@@ -7,7 +7,7 @@ const assert = require('node:assert/strict')
 const bundle = ['en.js','language.js'].map(file =>
   fs.readFileSync(path.resolve(__dirname, '../static', file), 'utf8')).join('\n')
 
-function setup(saved) {
+function setup(saved,activeCase) {
   let click, mutated
   const attrs = {}
   const node = (data,protectedText=false) => ({
@@ -28,7 +28,7 @@ function setup(saved) {
     querySelector:sel=>sel==='title'?el(caption):null
   }
   const context = {
-    document:doc,localStorage:{getItem:()=>saved,setItem:(k,v)=>saved=v},
+    document:doc,S:{c:activeCase},localStorage:{getItem:()=>saved,setItem:(k,v)=>saved=v},
     MutationObserver:class {constructor(f){mutated=f} observe(){}}
   }
   const lang=vm.runInNewContext(bundle+'\nlanguage',context)
@@ -102,6 +102,71 @@ test('Switching an open advisory translates the rule, checks and deadline withou
   select('vi')
   assert.deepEqual(advice.map(n=>n.data),parts)
   assert.equal(check.data,'Nhu cầu nếu thu muộn 2 tuần')
+})
+
+test('TC-18 translates the unlinked case label and RM brief but preserves names and original messages',()=>{
+  const name='Khách mới'
+  const {doc,node,select,insert,lang}=setup('en',{unlinked:true,name})
+  const question='Anh/chị đang kinh doanh gì? Một ngày thường bán được bao nhiêu đơn và giá mỗi đơn khoảng bao nhiêu?'
+  const copy=[name,'Đang trao đổi · Khách mới','Cần phân biệt khoản phải chi với số muốn vay',
+    'RM cần xác định phần tiền phải thực trả vào ngày đến hạn. Cùng một khoản chi, nhu cầu ứng trước sẽ khác nếu khách đã có tiền hoặc sắp thu được tiền trước hạn.',
+    'Nếu tiền về kịp, cần tính lại phần còn thiếu sau khi trừ khoản thu có thể sử dụng. Nếu tiền về muộn, hãy làm rõ khách có thể thương lượng hạn chi hay phải tìm nguồn bù cho thời gian chờ.',
+    'Cần thêm thông tin để xác định nhu cầu và khả năng hoàn trả.',question]
+  const labels=copy.map(s=>node(s)), original=node(question,true)
+  doc.body.childNodes.push(...labels,original)
+  labels.forEach(insert)
+  insert(original)
+  const english=labels.map(n=>n.data)
+  assert.equal(english[0],'New customer')
+  assert.equal(english[1],'In discussion · New customer')
+  assert.match(english[3],/deadline/)
+  assert.match(english[4],/supplier/)
+  assert.match(english[6],/average order value/)
+  assert.doesNotMatch(english.join(' '),/[À-ỹ]/u)
+  assert.equal(original.data,question)
+  select('vi')
+  assert.deepEqual(labels.map(n=>n.data),copy)
+  select('en')
+  assert.deepEqual(labels.map(n=>n.data),english)
+  assert.equal(lang.text(name),'New customer')
+  assert.equal(setup('en',{name}).lang.text(name),name)
+})
+
+test('TC-18 localizes changing checklists and the corrected gap without losing the deadline',()=>{
+  const {lang,doc,node,insert,select}=setup('en')
+  const pending=node('Cần làm rõ thêm về hoạt động kinh doanh, khoản cần chi, hạn thanh toán, tiền có thể dùng, nghĩa vụ trả nợ mỗi tháng, số tiền dự kiến thu, ngày tiền về, căn cứ khoản thu.')
+  doc.body.childNodes.push(pending)
+  insert(pending)
+  assert.match(pending.data,/Payment deadline · Usable cash/)
+  pending.data='Cần làm rõ thêm về nghĩa vụ trả nợ mỗi tháng, hoạt động kinh doanh.'
+  insert(pending)
+  assert.equal(pending.data,'Clarify · Monthly debt payments · Business activity')
+  const missing=lang.text('Còn thiếu · Hoạt động · Mục đích sử dụng vốn · Ngày cần tiền · Tiền sẵn có · Số tiền muốn vay · Khoản thu dự kiến · Ngày dự kiến thu · Căn cứ khoản thu · Nợ phải trả hằng tháng')
+  assert.match(missing,/Use of funds .*Monthly debt payments$/)
+  assert.equal(lang.text('Với mốc tuần sau, anh/chị phải thanh toán vào ngày nào trên lịch?'),'You mentioned “next week”. What is the exact payment date?')
+  assert.match(lang.text('Với mốc trong 2 tuần, anh/chị dự kiến nhận tiền vào ngày nào trên lịch?'),/within 2 weeks.*receive/)
+  const render=parts=>parts.map(s=>lang.text(s)).join('')
+  assert.equal(render(['Khoản chi ','60.000.000 đ',' còn thiếu ','35.000.000 đ',' sau khi trừ tiền sẵn có.']),
+    'Payment 60,000,000 VND leaves a gap of 35,000,000 VND after deducting available cash.')
+  assert.equal(render(['Khoản phải trả ','60.000.000 đ',' vào ','10/12/2026','. Còn thiếu ','40.000.000 đ',' sau khi trừ ','20.000.000 đ',' sẵn có.']),
+    'Amount due 60,000,000 VND on 10/12/2026. Remaining gap 40,000,000 VND after deducting 20,000,000 VND available.')
+  assert.equal(lang.text('Max(0, 60.000.000 đ − 20.000.000 đ). Chưa tính đệm và các khoản khác.'),
+    'Max(0, 60,000,000 VND − 20,000,000 VND). Excludes the buffer and other payments.')
+  select('vi')
+  assert.equal(pending.data,'Cần làm rõ thêm về nghĩa vụ trả nợ mỗi tháng, hoạt động kinh doanh.')
+})
+
+test('TC-18 localizes questions chosen by the RM while chat originals remain protected',()=>{
+  const {lang}=setup('en')
+  const interview=fs.readFileSync(path.resolve(__dirname,'../static/interview.js'),'utf8')
+  const question=vm.runInNewContext(interview+'\nivQuestion',{esc:s=>s,emphasis:s=>s})
+  const text='Bên mình thường thu tiền ngay hay để khách trả sau ạ?'
+  assert.equal(lang.text(question(text,true)),'Do customers usually pay immediately or pay later?')
+  assert.equal(question(text,false),`<span class="original" translate="no">${text}</span>`)
+  assert.equal(lang.text('Có thể đối chiếu thêm với đơn hàng, sổ bán hàng hoặc sao kê đã che định danh.'),
+    'Cross-check orders, sales ledgers or redacted bank statements.')
+  assert.equal(lang.text('Khách muốn dùng vốn cho tiền hàng. Mức khách đề nghị chỉ là điểm xuất phát.'),
+    'The customer plans to pay for goods. The requested amount is a starting point.')
 })
 
 test('English intake fields can switch back without mutating the server response',()=>{

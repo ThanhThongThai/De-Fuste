@@ -83,15 +83,20 @@ function ivChatFigures(i){
  const check=i.facts.pendingRevenue||i.monthly?.variance?' · Cần đối chiếu doanh thu':''
  return `<details class="ivChatFigures"><summary>Xem cách tính${note}${check}</summary>${ivPreview(i)}${monthly}</details>`
 }
+// An RM follow-up selects a system question by topic. Only its label is localizable.
+// The free-text reason, model answers and customer messages retain their original wording.
+function ivQuestion(text,fromMenu){
+ return fromMenu?esc(text):`<span class="original" translate="no">${emphasis(text)}</span>`
+}
 function ivThread(i,rm=false){
  const turns=i.events.map((x,id)=>{
-  const msg=!x.prompt?``:`<div class="ivQ"><span>${ivSource(x)}${rm?' · Lượt '+(id+1):''}</span><span class="original" translate="no">${emphasis(x.prompt)}</span>${x.followReason?`<p>Lý do · <span class="original" translate="no">${esc(x.followReason)}</span></p>`:'' }</div>`
+  const msg=!x.prompt?``:`<div class="ivQ"><span>${ivSource(x)}${rm?' · Lượt '+(id+1):''}</span>${ivQuestion(x.prompt,x.manual)}${x.followReason?`<p>Lý do · <span class="original" translate="no">${esc(x.followReason)}</span></p>`:'' }</div>`
   const own=!rm&&S.ivOwn?.session===i.started&&S.ivOwn?.turns[id]
   const changed=x.edits.some(e=>e.old!=null&&e.value!==e.old)
   return msg+`<div class="ivAnswer"><span>${rm?(x.edits.length?'Khách cung cấp':'Khách'):'Bạn'}${x.approx&&x.edits.length?' · Ước tính':''}${changed?' · Có sửa':''} · ${ivTime(x.when)}</span><span class="original" translate="no">${emphasis(own||x.text)}</span></div>`
    +(rm?x.delta.filter(v=>v.old!=null).map(d=>`<div class="ivChange">${esc(d.title)}<b>${fm(d.old)} → ${fm(d.value)}</b></div>`).join(''):'')
  }).join('')
- const prompt=(i.status==='active'||i.status==='ready'&&i.origin==='online')&&i.prompt?`<div class="ivQ ivLatest"><span>${ivSource(i)}</span><span class="original" translate="no">${emphasis(i.prompt)}</span>${i.followReason?`<p>Lý do · <span class="original" translate="no">${esc(i.followReason)}</span></p>`:''}</div>`:''
+ const prompt=(i.status==='active'||i.status==='ready'&&i.origin==='online')&&i.prompt?`<div class="ivQ ivLatest"><span>${ivSource(i)}</span>${ivQuestion(i.prompt,i.follow)}${i.followReason?`<p>Lý do · <span class="original" translate="no">${esc(i.followReason)}</span></p>`:''}</div>`:''
  return `<div id="ivThread" class="ivThread" aria-live="polite">${!i.prompt&&!turns&&!rm?`<div class="ivFree">${ic('MessageCircle',24)}<b>Bạn muốn trao đổi điều gì?</b><span>Nhắn theo cách của bạn. Có thể hỏi trước, bổ sung số liệu sau.</span></div>`:''}${turns}${prompt}${rm?'':ivChatFigures(i)}${rm?'':ivGuide(i)}</div>`
 }
 function ivPending(i){

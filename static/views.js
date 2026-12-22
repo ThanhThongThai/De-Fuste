@@ -57,7 +57,7 @@ function shell(c,view){
  return `<div class="shade" data-a="collapse"></div><aside class="sidebar">${brand()}<div class="eyebrow">Không gian RM</div>${nav('home','Radar')}${nav('list','Users')}${nav('queue','Inbox')}
  ${S.login==='rm'?btn('open:SME0000','Khách mới','Users','nav '+(inside&&c.unlinked?'on':'')):''}
  <div class="eyebrow">Hồ sơ đang xem</div>
- <button class="selector" data-a="picker">${logo(c,true)}<span class="selnm"><b>${esc(c.name||'Tạm khóa')}</b><small>${c.id}</small></span>${ic('ChevronsUpDown',15)}</button>
+ <button class="selector" data-a="picker">${logo(c,true)}<span class="selnm"><b${c.unlinked?' data-ui-label':''}>${esc(c.name||'Tạm khóa')}</b><small>${c.id}</small></span>${ic('ChevronsUpDown',15)}</button>
  ${!c.profileCheck?'':nav('chat','MessageCircle')+nav('lab','Sparkles')}
  <div class="sideend"><button class="safe" data-a="security">${ic('ShieldCheck',17)}Bảo vệ dữ liệu ${ic('Info',14)}</button>
  <button class="user" data-a="logout"><span class="ava">RM</span><div class="selnm"><b>${S.login.toUpperCase()}</b><small>Đăng xuất</small></div>${ic('ArrowRightLeft',17)}</button></div></aside>

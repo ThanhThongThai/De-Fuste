@@ -8,7 +8,7 @@ const language = (() => {
     '[translate="no"]','script','style','code','pre','textarea','[contenteditable=true]',
     '.queryBubble','.dkBubble','.chatOldQ','.chatOldA','.reviewCopy','.keyAnswer','.detailFacts',
     '.moreFacts p','.dfArgument','.observation p','.dkLead','.dkPara','.df-live','.ivLogEvent > p:first-of-type',
-    '.co b','.dkWho b','.selnm b','.titleCo h1','.chatSub','.chatProfile > .row b'
+    '.co b','.dkWho b','.selnm b:not([data-ui-label])','.titleCo h1','.chatSub','.chatProfile > .row b'
   ].join(',')
   // Longest match first for composed labels such as "Tuần 4 · 30.000.000 đ".
   const quote = s=>s.replace(/[.*+?^$(){}|[\]\\]/g,'\\$&')
@@ -21,11 +21,29 @@ const language = (() => {
   function toEnglish(value) {
     const copy = value.trim()
     if (!copy) return value
-    if (typeof S !== 'undefined' && S?.c?.name && copy.includes(S.c.name)) {
+    // Only linked cases have a registered name. The unlinked form uses a UI label.
+    if (typeof S !== 'undefined' && S?.c?.name && !S.c.unlinked && copy.includes(S.c.name)) {
       const name=S.c.name
       return value.split(name).map(toEnglish).join(name)
     }
     const clean = copy.replace(/\s+/g,' ')
+    // The checklist can contain any subset of fields, in priority order.
+    const list=/^(Cần làm rõ thêm về|Có thể bổ sung sau về) (.+)\.$/.exec(clean)
+    if (list) {
+      const items=list[2].split(', ').map(s=>englishUI[s.charAt(0).toUpperCase()+s.slice(1)])
+      if (items.every(Boolean)) {
+        const prefix=list[1]==='Cần làm rõ thêm về'?'Clarify':'You can provide these details later'
+        return value.replace(copy,()=>prefix+' · '+items.join(' · '))
+      }
+    }
+    const dateQuestion=/^Với mốc ([^,]+), anh\/chị (phải thanh toán|dự kiến nhận tiền) vào ngày nào trên lịch\?$/.exec(clean)
+    if (dateQuestion) {
+      const when=toEnglish(dateQuestion[1])
+      if (when!==dateQuestion[1]) {
+        const question=dateQuestion[2]==='phải thanh toán'?'What is the exact payment date?':'On what date do you expect to receive the money?'
+        return value.replace(copy,()=>`You mentioned “${when}”. ${question}`)
+      }
+    }
     const relative=/^(?:(trong|sau) )?(\d{1,3}) (ngày|tuần|tháng)( nữa| tới| sau| kế tiếp)?$/.exec(clean)
     if (relative && (relative[1] || relative[4])) {
       const unit={'ngày':'day','tuần':'week','tháng':'month'}[relative[3]]
