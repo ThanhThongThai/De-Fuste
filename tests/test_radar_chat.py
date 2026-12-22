@@ -5,8 +5,8 @@ import pytest
 from test_review import sandbox, act
 from test_rm_recovery import open_rm, provider, send
 from test_bilingual_chat import assert_english_evidence
-import desk
-import store
+from chat import desk
+from database import store
 
 
 @pytest.mark.parametrize('language',['en','vi'])

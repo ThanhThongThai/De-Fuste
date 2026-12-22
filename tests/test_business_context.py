@@ -6,7 +6,10 @@ from test_review import sandbox,act
 from test_exchange import pair
 from test_interview import perform,answer
 from test_interview_ai import mock_model
-import interview as iv, business_context as bc, interview_ai as ai, engine, store, agent
+from intake import interview as iv, business_context as bc, interview_ai as ai
+from finance import engine
+from database import store
+from agents import agent
 
 PROOF=json.loads((Path(__file__).resolve().parents[1]/'docs'/'kiem-thu-api-43.json').read_text(encoding='utf8'))
 

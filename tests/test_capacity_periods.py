@@ -1,8 +1,8 @@
 """BR-10b. Exercise the production endpoint against a disposable SME0009 record."""
 import pytest
 
-import capacity
-import store
+from finance import capacity
+from database import store
 from test_exchange import pair
 from test_live_conversation import production
 from test_review import act, sandbox

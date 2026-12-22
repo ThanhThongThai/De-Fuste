@@ -2,7 +2,9 @@
 import json
 from types import SimpleNamespace
 import pytest, openai
-import settings,store,agent
+import settings
+from database import store
+from agents import agent
 
 @pytest.fixture
 def fake_api(monkeypatch,tmp_path):

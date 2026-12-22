@@ -4,7 +4,9 @@ from test_review import sandbox,act
 from test_exchange import pair
 from test_agent6 import chat,packet
 from test_live_conversation import provider,production
-import store,deadlines,agent
+from database import store
+from intake import deadlines
+from agents import agent
 
 def fixture(sandbox):
     r,s=map(production,pair(sandbox,'SME1339'))

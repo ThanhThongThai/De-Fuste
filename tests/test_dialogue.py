@@ -1,8 +1,11 @@
 """Regression checks for dynamic data, multi-turn binding and chat output safety."""
 import json
 import pytest
-import agent,dialogue,store,settings
-from engine import M, early_plan
+from agents import agent
+from chat import dialogue
+from database import store
+import settings
+from finance.engine import M, early_plan
 from types import SimpleNamespace
 
 

@@ -30,7 +30,7 @@ def main():
     parser.add_argument('--settings',action='store_true')
     args=parser.parse_args()
     if hasattr(sys.stdout,'reconfigure'):sys.stdout.reconfigure(encoding='utf-8')
-    import store
+    from database import store
     store.init()
     account=settings.PRIVATE/'tai-khoan-demo.txt'
     private=settings.PRIVATE/'.env'

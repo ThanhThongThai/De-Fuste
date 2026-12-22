@@ -1,7 +1,10 @@
 """Consent, evidence, immutable submissions and RM review in disposable databases."""
 import json
 import pytest
-import agent, engine, interview, store
+from agents import agent
+from finance import engine
+from intake import interview
+from database import store
 from test_review import act, sandbox
 from test_exchange import pair
 from test_interview import FIRST, NEXT, perform, answer
@@ -135,7 +138,7 @@ def test_known_partial_info_not_zero_filled(sandbox):
 
 
 def test_sales_expenses_and_negative_lag():
-    import reports
+    from intake import reports
     facts=dict(qty=150,price=40000,days=26,daily=3000000,rent=15000000,revenue=190000000,
                payday='2026-12-05',due='2026-12-12')
     rows=reports.calculations(facts,interview.derive(facts),reports.evidence(facts,[]))

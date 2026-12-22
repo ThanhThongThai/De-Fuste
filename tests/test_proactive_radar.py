@@ -8,10 +8,10 @@ import pytest
 # Set the disposable application environment before importing production modules.
 from test_review import act, sandbox
 from test_live_conversation import production
-import agent
-import engine
-import monitor
-import store
+from agents import agent
+from finance import engine
+from radar import monitor
+from database import store
 
 
 CASE = "SME1091"

@@ -4,8 +4,12 @@ import json
 from pathlib import Path
 import pytest
 from openpyxl import Workbook
-import app, engine, store, agent, reports, interview, statements
-import statement_reader as reader
+import app
+from finance import engine
+from database import store
+from agents import agent
+from intake import reports, interview, statements
+from intake import statement_reader as reader
 from test_review import sandbox, act
 from test_exchange import pair
 from test_interview import perform, answer, FIRST, NEXT
@@ -197,7 +201,7 @@ def test_complete_form_and_cash_not_increased_by_deposit(sandbox):
     assert 'Đơn hàng khác thường' in str(r.get('/api/current').json()['intake']['rationale'])
 
 def test_declined_extension_is_not_recorded_as_agreed():
-    import intake_review as explain
+    from intake import intake_review as explain
     assert 'delayDays' not in explain.classify('nha cung cap chua dong y cho lui 30 ngay','timing')
     assert 'delayDays' not in explain.classify('ben ban co the cho lui 30 ngay','timing')
     assert explain.classify('ben ban cho lui 30 ngay','timing')['delayDays']==30

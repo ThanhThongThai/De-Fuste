@@ -12,14 +12,14 @@ from test_bilingual_chat import assert_english_evidence
 from test_proactive_radar import BASE, CASE, change, current
 from test_radar_ai import live
 from test_rm_recovery import open_rm, provider, send
-import engine
-import monitor
-import agent
-import chat_input
-import desk
-import radar_ai
-import radar_chat
-import store
+from finance import engine
+from radar import monitor
+from agents import agent
+from chat import chat_input
+from chat import desk
+from radar import radar_ai
+from radar import radar_chat
+from database import store
 
 
 def reply(lead):

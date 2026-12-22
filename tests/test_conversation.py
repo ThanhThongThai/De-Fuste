@@ -2,7 +2,10 @@
 from pathlib import Path
 import json
 import pytest
-import agent, store, interview as iv, business_context as bc, conversation as convo
+from agents import agent
+from database import store
+from intake import interview as iv, business_context as bc
+from chat import conversation as convo
 from test_review import sandbox
 from test_exchange import pair
 from test_interview import perform,answer

@@ -177,9 +177,9 @@ Máy chủ kiểm tra tệp nguồn khoảng 5 giây một lần. Khi thẻ trì
 
 Dùng kho thử riêng, đặt `$env:VK_RADAR_AI_LIMIT="2"` trong PowerShell hoặc `export VK_RADAR_AI_LIMIT=2` trong Bash trước khi khởi động. Cần khóa API, quyền truy cập mô hình và ít nhất hai lượt gọi chung còn lại. Chế độ này mặc định tắt. Hạn mức riêng vẫn có hiệu lực khi hạn mức chung là unlimited. Khi bật, hệ thống có thể gửi các số liệu tài chính tổng hợp đã lược bỏ định danh tới nhà cung cấp AI và phát sinh phí.
 
-Sau khi lưu khoản thu chi hoặc cập nhật nguồn hợp lệ, [bộ xử lý nền](radar_ai.py) kiểm tra mức thay đổi nhu cầu vốn từ **100 triệu đồng** theo cả hai chiều, chuyển giữa mức 0 và có nhu cầu, hoặc thay đổi tuần âm đầu tiên. Ngưỡng thử nghiệm nhằm giảm cảnh báo nhỏ và chi phí, đồng thời vẫn phát hiện thay đổi thời điểm thiếu tiền. Chỉ xử lý hồ sơ được phép có mốc so sánh. Khởi động, xem trang, hoàn tác và xác nhận đã xem không yêu cầu AI phân tích.
+Sau khi lưu khoản thu chi hoặc cập nhật nguồn hợp lệ, [bộ xử lý nền](radar/radar_ai.py) kiểm tra mức thay đổi nhu cầu vốn từ **100 triệu đồng** theo cả hai chiều, chuyển giữa mức 0 và có nhu cầu, hoặc thay đổi tuần âm đầu tiên. Ngưỡng thử nghiệm nhằm giảm cảnh báo nhỏ và chi phí, đồng thời vẫn phát hiện thay đổi thời điểm thiếu tiền. Chỉ xử lý hồ sơ được phép có mốc so sánh. Khởi động, xem trang, hoàn tác và xác nhận đã xem không yêu cầu AI phân tích.
 
-AI chọn một [phép thử dòng tiền](radar_probes.py). Python tính trên bản sao. AI đọc kết quả, đánh giá thời điểm và tác động rồi viết câu hỏi xác minh bằng hai ngôn ngữ. Máy chủ đối chiếu kết luận với lịch thu chi, kiểm tra câu hỏi và cung cấp toàn bộ số liệu hiển thị. Thẻ cảnh báo dành riêng cho RM. Nếu AI lỗi, RM vẫn xem được ước tính tại máy. Hai lượt dự trù cho sự kiện được giữ cả khi lỗi hoặc hủy để tránh gọi lại ngoài ý muốn.
+AI chọn một [phép thử dòng tiền](radar/radar_probes.py). Python tính trên bản sao. AI đọc kết quả, đánh giá thời điểm và tác động rồi viết câu hỏi xác minh bằng hai ngôn ngữ. Máy chủ đối chiếu kết luận với lịch thu chi, kiểm tra câu hỏi và cung cấp toàn bộ số liệu hiển thị. Thẻ cảnh báo dành riêng cho RM. Nếu AI lỗi, RM vẫn xem được ước tính tại máy. Hai lượt dự trù cho sự kiện được giữ cả khi lỗi hoặc hủy để tránh gọi lại ngoài ý muốn.
 
 ### Điều kiện để so sánh phương án
 
@@ -189,7 +189,7 @@ AI chọn một [phép thử dòng tiền](radar_probes.py). Python tính trên 
 - **Tổ hợp mặc định.** Vốn chủ bổ sung bằng 0. Khi có căn cứ, thử thu sớm tối đa 2 tỷ đồng với chiết khấu 1% và lùi khoản chi 30 ngày không phí. Xếp các tổ hợp giữ được đệm theo tổng chi phí tăng dần. RM cần xác minh thỏa thuận và nguồn trả trước khi gửi tư vấn.
 - **Nguy cơ vay bù lỗ.** Cảnh báo khi chênh lệch giữa tỷ lệ chi phí vận hành trên doanh thu và biên gộp vượt 0,5 điểm phần trăm và nhu cầu vốn vượt chi phí vận hành một tháng. Khi dòng tiền chưa phục hồi, xem xét phương án cải thiện hoạt động trước.
 
-Xem [quy tắc sản phẩm](rules.py), [dòng tiền và báo giá](engine.py), [tổ hợp phương án](advisor.py) và [lịch trả nợ](capacity.py). BRD v1.7, mục 8 và Phụ lục B, trình bày cơ sở chọn tham số và các tình huống đối chiếu.
+Xem [quy tắc sản phẩm](finance/rules.py), [dòng tiền và báo giá](finance/engine.py), [tổ hợp phương án](finance/advisor.py) và [lịch trả nợ](finance/capacity.py). BRD v1.7, mục 8 và Phụ lục B, trình bày cơ sở chọn tham số và các tình huống đối chiếu.
 
 <a id="limitations"></a>
 
@@ -208,15 +208,15 @@ Xem [quy tắc sản phẩm](rules.py), [dòng tiền và báo giá](engine.py),
 
 ### 4.1. Kiểm thử ngoại tuyến
 
-Bộ kiểm thử trên Windows gồm 735 ca đối chiếu với bộ luyện tập của ban tổ chức. Lượt kiểm tra chuyên biệt đạt **80 kiểm thử Radar** và **38 kiểm thử giao diện**. Các bài tự động dùng phản hồi có kiểm soát. Phiên thử riêng với AI thật đã chạy đủ sáu câu hỏi gợi ý trên cùng cảnh báo SME1091. Một kịch bản khác kiểm tra việc nhận thông báo khi RM đang chat về hồ sơ khác, sau đó thay đổi dự báo tuần trên bản sao riêng và hỏi lại bằng tiếng Anh.
+Bộ kiểm thử ngoại tuyến dùng phản hồi AI có kiểm soát. Khi có bộ luyện tập của BTC, hệ thống chạy thêm 735 phép đối chiếu. Kiểm thử giao diện bao gồm chuyển ngôn ngữ, phân quyền, kế hoạch phục hồi, số kỳ trả gốc, cảnh báo Radar và câu hỏi tiếp theo. Kiểm tra với AI thật cần sổ thử riêng và khóa API.
 
 Sau khi tạo môi trường ở mục 1, dừng máy chủ và giữ nguyên terminal đã đặt `VK_DATA`. Dùng Python trong `.venv`. Nếu đã có đủ [thư viện yêu cầu](requirements.txt) trong môi trường riêng, có thể dùng trình thông dịch đó.
 
 **Windows · PowerShell**
 
 ```powershell
-.\.venv\Scripts\python.exe reproduce.py
-.\.venv\Scripts\python.exe reproduce_capacity.py
+.\.venv\Scripts\python.exe -m scripts.reproduce
+.\.venv\Scripts\python.exe -m scripts.reproduce_capacity
 .\.venv\Scripts\python.exe -m pytest -q -rs
 ```
 
@@ -224,8 +224,8 @@ Sau khi tạo môi trường ở mục 1, dừng máy chủ và giữ nguyên te
 <summary>macOS hoặc Linux</summary>
 
 ```bash
-.venv/bin/python reproduce.py
-.venv/bin/python reproduce_capacity.py
+.venv/bin/python -m scripts.reproduce
+.venv/bin/python -m scripts.reproduce_capacity
 .venv/bin/python -m pytest -q -rs
 ```
 
@@ -234,13 +234,13 @@ Sau khi tạo môi trường ở mục 1, dừng máy chủ và giữ nguyên te
 **Kiểm tra logic giao diện** bằng Node.js.
 
 ```sh
-node --test tests/capacity_periods.test.cjs tests/desk_recovery.test.cjs tests/chat_roles.test.cjs
+node --test tests/capacity_periods.test.cjs tests/chat_roles.test.cjs tests/desk_recovery.test.cjs tests/language.test.cjs tests/radar_notifications.test.cjs tests/radar_signals.test.cjs
 ```
 
 | Phép kiểm tra | Cách đọc kết quả |
 |---|---|
-| [reproduce.py](reproduce.py) | Đối chiếu dự báo và phương án từ SQLite gốc với bảng bên dưới. Kết quả không bao gồm lời khai trong phiên hoặc câu trả lời trực tuyến. |
-| [reproduce_capacity.py](reproduce_capacity.py) | Kiểm tra lịch trả nợ của 1.350 hồ sơ, tổng gốc, chi phí và số dư sau trả. Danh sách lỗi cuối cùng phải rỗng. |
+| [scripts/reproduce.py](scripts/reproduce.py) | Đối chiếu dự báo và phương án từ SQLite gốc với bảng bên dưới. Kết quả không bao gồm lời khai trong phiên hoặc câu trả lời trực tuyến. |
+| [scripts/reproduce_capacity.py](scripts/reproduce_capacity.py) | Kiểm tra lịch trả nợ của 1.350 hồ sơ, tổng gốc, chi phí và số dư sau trả. Danh sách lỗi cuối cùng phải rỗng. |
 | `pytest` hoặc `Kiem-thu.cmd` | Kiểm tra nghiệp vụ và quyền truy cập bằng phiên tạm, dùng phản hồi mô hình được kiểm soát. Không cần khóa AI. |
 | `node --test` | Kiểm tra trường số kỳ, mô phỏng phục hồi và hiển thị hội thoại theo vai trò. |
 
@@ -541,11 +541,14 @@ Kết quả vẫn là thiếu dự toán 155 triệu đồng. Khách chưa nêu 
 
 ## 5. Kiến trúc và tài liệu kỹ thuật
 
+Chạy lệnh từ thư mục gốc. [setup_local.py](setup_local.py) chuẩn bị môi trường, [run.py](run.py) mở máy chủ và [verify_submission.py](verify_submission.py) kiểm tra mã nguồn cùng dữ liệu. [settings.py](settings.py) xác định cấu hình và nơi lưu phiên riêng. Chạy các công cụ đối chiếu dưới dạng mô-đun, ví dụ `python -m scripts.reproduce`.
+
 | Thành phần | Trách nhiệm | Mã nguồn và tài liệu |
 |---|---|---|
 | Giao diện và API | Hai không gian làm việc cho khách và RM. FastAPI kiểm tra quyền và phiên bản hồ sơ trên từng yêu cầu. | [Giao diện](static/) · [Máy chủ](app.py) · [Đặc tả API](API-SPEC.vi.md) · [OpenAPI](openapi.json) |
-| Hội thoại | LangGraph điều phối từng lượt. AI nhận diện dữ kiện, đặt câu hỏi, chọn công cụ hoặc soạn nội dung. | [Luồng xử lý](workflow.py) · [Phỏng vấn](interview.py) · [Trợ lý RM](desk.py) · [Prompt](PROMPT.vi.md) · [Chỉ dẫn hệ thống](prompts/) |
-| Tính toán | Các hàm nghiệp vụ tính số tiền, lọc sản phẩm, so sánh phương án, thử rủi ro và lập lịch trả. | [Dự báo](engine.py) · [Điều kiện](rules.py) · [Phương án](advisor.py) · [Rủi ro](stress.py) · [Lịch trả](capacity.py) |
-| Kiểm soát và truy vết | Kiểm tra căn cứ, lưu phiên, quản lý bản nháp, quyền duyệt gửi và nhật ký. | [Kiểm tra](critique.py) · [Phê duyệt](approval.py) · [Lưu trữ](store.py) · [Báo cáo](reports.py) |
+| Hội thoại | LangGraph điều phối từng lượt. AI nhận diện dữ kiện, đặt câu hỏi, chọn công cụ hoặc soạn nội dung. | [Luồng xử lý](agents/workflow.py) · [Phỏng vấn](intake/interview.py) · [Trợ lý RM](chat/desk.py) · [Prompt](PROMPT.vi.md) · [Chỉ dẫn hệ thống](prompts/) |
+| Radar vốn | Sàng lọc dòng tiền 26 tuần trên máy. Thay đổi đáng kể có thể kích hoạt AI phân tích và gợi ý câu hỏi cho RM. | [Theo dõi](radar/monitor.py) · [Phân tích AI](radar/radar_ai.py) · [Kịch bản](radar/radar_probes.py) · [Thử nhiều SME](radar/radar_batch.py) |
+| Tính toán | Các hàm nghiệp vụ tính số tiền, lọc sản phẩm, so sánh phương án, thử rủi ro và lập lịch trả. | [Dự báo](finance/engine.py) · [Điều kiện](finance/rules.py) · [Phương án](finance/advisor.py) · [Rủi ro](finance/stress.py) · [Lịch trả](finance/capacity.py) |
+| Kiểm soát và truy vết | Kiểm tra căn cứ, lưu phiên, quản lý bản nháp, quyền duyệt gửi và nhật ký. | [Kiểm tra](agents/critique.py) · [Phê duyệt](agents/approval.py) · [Lưu trữ](database/store.py) · [Báo cáo](intake/reports.py) |
 
 [Tệp dữ liệu cần chuẩn bị](data/README.vi.md) · [Bộ kiểm thử](tests/) · [Thư viện Python](requirements.txt) · [Giấy phép thành phần bên thứ ba](THIRD_PARTY.txt)

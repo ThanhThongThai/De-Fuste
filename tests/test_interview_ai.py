@@ -5,7 +5,9 @@ import pytest
 from test_review import sandbox
 from test_exchange import pair
 from test_interview import perform
-import agent,interview as iv,interview_ai as ai,store
+from agents import agent
+from intake import interview as iv, interview_ai as ai
+from database import store
 
 
 def mock_model(monkeypatch,turns):

@@ -50,7 +50,9 @@ def check_checkout(expected):
         raise ValueError("Commit chứa dữ liệu gốc, tập luyện tập hoặc tệp riêng. Kiểm tra trước khi chia sẻ.")
     git("ls-files", "--error-unmatch", "app.py", "run.py", "static/index.html",
         "requirements.txt", "README.md", "data/README.md", "data/SHA256SUMS",
-        "verify_submission.py", "reproduce.py", "tests/test_core.py", "tests/test_practice.py")
+        "verify_submission.py", "setup_local.py", "scripts/reproduce.py", "scripts/reproduce_capacity.py",
+        "agents/workflow.py", "chat/desk.py", "intake/interview.py", "finance/engine.py",
+        "database/store.py", "radar/monitor.py", "tests/test_core.py", "tests/test_practice.py")
 
 
 def main():

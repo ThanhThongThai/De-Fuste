@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from engine import CASES, PRODUCTS, summary
-from rules import evaluate, in_scope
+from finance.engine import CASES, PRODUCTS, summary
+from finance.rules import evaluate, in_scope
 
 
 directory = os.environ.get("VK_PRACTICE", "").strip()

@@ -4,7 +4,11 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 from test_review import sandbox,act
-import agent,approval,critique,engine,free_chat,store,workflow
+from agents import agent, approval, critique
+from finance import engine
+from chat import free_chat
+from database import store
+from agents import workflow
 from test_exchange import pair
 from test_intake_routes import newcomer
 from test_desk import ask

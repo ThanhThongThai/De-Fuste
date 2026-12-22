@@ -8,9 +8,9 @@ import pytest
 
 from test_review import act, sandbox
 from test_live_conversation import production
-import engine
-import monitor
-import store
+from finance import engine
+from radar import monitor
+from database import store
 
 CASE='SME1091'
 BASE=4_035_000_000

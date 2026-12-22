@@ -5,7 +5,13 @@ from test_desk import ask
 from test_agent6 import packet,chat
 from test_intake_routes import newcomer
 import pytest,hashlib,json,time,hmac
-import intake_path as path,capacity as cp,store,engine,agent,settings,business_context as bc
+from intake import intake_path as path
+from finance import capacity as cp
+from database import store
+from finance import engine
+from agents import agent
+import settings
+from intake import business_context as bc
 
 CASE='SME1333'
 def sample(**kw):

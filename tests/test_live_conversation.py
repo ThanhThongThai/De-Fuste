@@ -2,7 +2,10 @@
 import json
 import pytest
 from fastapi.testclient import TestClient
-import agent,app,desk,store
+from agents import agent
+import app
+from chat import desk
+from database import store
 from test_agent6 import chat,packet
 from test_review import act,sandbox
 from test_exchange import pair

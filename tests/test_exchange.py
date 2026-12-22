@@ -2,8 +2,11 @@
 import json
 import pytest
 from test_review import sandbox, act
-import engine as e
-import agent, store, inquiry, advisor
+from finance import engine as e
+from agents import agent
+from database import store
+from chat import inquiry
+from finance import advisor
 
 
 def pair(sandbox,i):

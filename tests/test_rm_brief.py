@@ -1,7 +1,9 @@
 """RM-only interpretation on disposable cases without network."""
 import json
 import pytest
-import rm_brief, agent,store
+from chat import rm_brief
+from agents import agent
+from database import store
 from test_review import sandbox,act
 from test_exchange import pair
 from test_interview import perform,answer,FIRST,NEXT

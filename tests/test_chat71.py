@@ -3,7 +3,11 @@ import pytest
 from test_review import sandbox,act
 from test_exchange import pair
 from test_agent6 import packet,chat
-import store,agent,settings,desk,interview as iv
+from database import store
+from agents import agent
+import settings
+from chat import desk
+from intake import interview as iv
 
 @pytest.mark.parametrize('text,value',[
     ('Tổng cộng mình phải thanh toán 286.954.000 đồng vào ngày 05/12/2026',286954000),

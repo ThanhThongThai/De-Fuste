@@ -3,7 +3,9 @@ import json
 import re
 from concurrent.futures import ThreadPoolExecutor
 import pytest
-import agent, chat_input, chat_locale as lang, desk, store
+from agents import agent
+from chat import chat_input, chat_locale as lang, desk
+from database import store
 from test_review import sandbox, act
 from test_agent6 import chat, packet
 from test_live_conversation import provider
@@ -285,7 +287,7 @@ def test_english_rm_examples(sandbox,monkeypatch,case,tool,question,reply,expect
     ("the receivable is due within ten days","paydayRelative","within 10 days"),
 ])
 def test_calendar_and_receipt_roles(query,key,display):
-    import deadlines
+    from intake import deadlines
     with lang.request_language("en"):
         parsed=deadlines.extract(chat_input.intake(query),dict(facts={},asked="none"))
         assert list(parsed.updates)==[key]
@@ -293,7 +295,7 @@ def test_calendar_and_receipt_roles(query,key,display):
 
 
 def test_payment_is_distinct_from_operating_expense():
-    import capacity
+    from finance import capacity
     original=capacity.as_chat(capacity.build("SME0009",store.default_record("SME0009"),capacity.Terms()))
     turn=dict(original,tool="capacity",carry=[])
     with lang.request_language("en"):

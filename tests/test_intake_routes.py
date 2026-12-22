@@ -3,8 +3,10 @@ from collections import Counter
 from pathlib import Path
 import json
 import pytest
-import business_context as bc
-import engine,store,interview as iv
+from intake import business_context as bc
+from finance import engine
+from database import store
+from intake import interview as iv
 from test_review import sandbox,act
 from test_exchange import pair
 from test_interview import perform,answer
@@ -143,7 +145,8 @@ def test_new_role_is_idempotent(sandbox):
 
 
 def test_link_metadata_upgrade_preserves_reviews_and_conversations(sandbox,monkeypatch,tmp_path):
-    import sqlite3,shutil,monitor
+    import sqlite3, shutil
+    from radar import monitor
     dbfile=tmp_path/'casebook.sqlite'
     shutil.copyfile(engine.DATA,dbfile)
     monkeypatch.setattr(engine,'DATA',dbfile)

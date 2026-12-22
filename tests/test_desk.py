@@ -4,7 +4,10 @@ from unittest.mock import patch
 import pytest
 from test_review import sandbox,act
 from test_exchange import pair
-import desk,store,agent,journey,engine
+from chat import desk
+from database import store
+from agents import agent, journey
+from finance import engine
 
 
 def suggested(z,a,last):

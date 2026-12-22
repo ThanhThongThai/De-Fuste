@@ -3,7 +3,11 @@ import json
 import itertools
 from decimal import Decimal, ROUND_HALF_UP
 import pytest
-import agent, advisor, engine, journey, store, stress
+from agents import agent
+from finance import advisor, engine
+from agents import journey
+from database import store
+from finance import stress
 from test_review import sandbox, act
 from test_planner import fake_api
 from test_journey import execute, advance

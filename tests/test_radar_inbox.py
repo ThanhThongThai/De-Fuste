@@ -4,7 +4,9 @@ import pytest
 from test_review import act, sandbox
 from test_proactive_radar import CASE, BASE, login, change, current, portfolio
 from test_radar_ai import live
-import store, radar_ai, radar_probes, engine
+from database import store
+from radar import radar_ai, radar_probes
+from finance import engine
 
 
 def updates(client):

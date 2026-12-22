@@ -5,7 +5,9 @@ import pytest
 from test_review import sandbox
 from test_exchange import pair
 from test_interview import answer,perform
-import agent,store,interview as iv,interview_ai as ia,business_context as bc
+from agents import agent
+from database import store
+from intake import interview as iv, interview_ai as ia, business_context as bc
 
 P=bc.snapshot(iv.THIN,store.default_record(iv.THIN))
 REQUEST='mình muốn vay để mở quán cafe bạn có dịch vụ vay nào tốt không'

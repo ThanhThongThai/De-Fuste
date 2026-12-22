@@ -1,6 +1,7 @@
 """Offline checks for the release instructions. No repository writes."""
 import hashlib
 import os
+import re
 import subprocess
 import sys
 
@@ -54,6 +55,32 @@ def test_keep_public_examples_and_test_code():
     for name in ['.env.example', 'static/sao-ke-mau.csv', 'tests/test_practice.py',
                  'data/README.md', 'data/SHA256SUMS']:
         assert not check.private_file(name)
+
+
+@pytest.mark.parametrize('guide', ['README.md', 'README.vi.md', 'PROMPT.md', 'PROMPT.vi.md'])
+def test_local_guide_links_resolve(guide):
+    """The English and Vietnamese guides must still point at real source files."""
+    text = (check.ROOT / guide).read_text(encoding='utf-8')
+    paths = re.findall(r'\]\(([^)\s#]+)(?:#[^)]*)?\)', text)
+    local = [path for path in paths if '://' not in path and not path.startswith('mailto:')]
+    assert any(path.endswith('.py') for path in local)
+    assert not [path for path in local if not (check.ROOT / path).exists()]
+
+
+def test_required_release_files_exist(monkeypatch):
+    """Match the same tracked paths that the release preflight asks Git to check."""
+    sha = 'b' * 40
+    required = []
+
+    def checkout(command, *args):
+        if command == 'ls-files':
+            required.extend(path for path in args if not path.startswith('--'))
+        return sha if command == 'rev-parse' else ''
+
+    monkeypatch.setattr(check, 'git', checkout)
+    check.check_checkout(sha)
+    assert 'scripts/reproduce.py' in required
+    assert not [path for path in required if not (check.ROOT / path).is_file()]
 
 
 def test_missing_data_fails_before_bootstrap(tmp_path):

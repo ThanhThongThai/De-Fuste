@@ -10,12 +10,12 @@ import pytest
 from test_review import act, sandbox
 from test_live_conversation import production
 from test_proactive_radar import CASE, BASE, change, current, portfolio
-import agent
-import engine
-import monitor
-import radar_ai as jobs
-import radar_probes as probes
-import store
+from agents import agent
+from finance import engine
+from radar import monitor
+from radar import radar_ai as jobs
+from radar import radar_probes as probes
+from database import store
 
 
 def answer():

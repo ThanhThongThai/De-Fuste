@@ -4,12 +4,12 @@ import json
 
 from test_review import sandbox, act
 from test_radar_ai import live
-import agent
-import engine
-import radar_ai
-import radar_batch
-import radar_probes as probes
-import store
+from agents import agent
+from finance import engine
+from radar import radar_ai
+from radar import radar_batch
+from radar import radar_probes as probes
+from database import store
 
 PATH='/api/radar/batch'
 A='SME1091'

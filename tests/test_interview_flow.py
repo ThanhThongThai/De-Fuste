@@ -3,7 +3,9 @@ import copy
 from test_review import sandbox,act
 from test_exchange import pair
 from test_interview import answer,perform
-import business_context as bc,interview as iv,store,reports
+from intake import business_context as bc, interview as iv
+from database import store
+from intake import reports
 
 
 def linked():

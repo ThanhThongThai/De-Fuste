@@ -1,8 +1,8 @@
 """BRD 1.7, Appendix D. Real SME/RM endpoints, no external service or personal records."""
 import pytest
 
-import interview as iv
-import store
+from intake import interview as iv
+from database import store
 from test_agent6 import packet, chat
 from test_review import sandbox, act as request
 from test_live_conversation import provider, open_chat

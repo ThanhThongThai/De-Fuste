@@ -1,8 +1,10 @@
 """Conversation regression for an existing household opening a cafe."""
 import json
 import pytest
-import business_context as bc
-import engine,interview as iv,store
+from intake import business_context as bc
+from finance import engine
+from intake import interview as iv
+from database import store
 from test_review import sandbox,act
 from test_exchange import pair
 from test_interview import perform,answer

@@ -21,7 +21,7 @@ De Fuste helps small and medium-sized enterprises (SMEs), household businesses a
 
 ## 1. Setup and launch
 
-The local source ZIP contains the bilingual edition. A GitHub clone may be a different revision.
+The app supports English and Vietnamese. For the recorded demo, use the submitted commit and start the server from that checkout.
 
 You need Python 3.11 and the official Topic 1 dataset. Git is required to check a commit. Node.js is only needed for the interface logic tests.
 
@@ -227,9 +227,9 @@ While the server runs it checks the local file about every five seconds. A visib
 
 Set `VK_RADAR_AI_LIMIT=2` in the server environment before starting a **separate test store**. An API key, model access and at least two remaining shared calls are needed. For example, use `$env:VK_RADAR_AI_LIMIT="2"` in PowerShell or `export VK_RADAR_AI_LIMIT=2` in Bash. The default is off. A finite budget applies even with an unlimited shared setting. This option sends de-identified financial aggregates to the model provider and may incur fees.
 
-After a committed entry or a validated source refresh, [the worker](radar_ai.py) checks for a change of at least **VND 100 million** in either direction, a switch between zero and positive need, or a change in the first negative week. This pilot threshold limits cost and noise while retaining timing changes. It is not a bank policy. Only eligible cases with comparable prior figures qualify. Initial loading, ordinary reads, undo and acknowledgment do not request a review.
+After a committed entry or a validated source refresh, [the worker](radar/radar_ai.py) checks for a change of at least **VND 100 million** in either direction, a switch between zero and positive need, or a change in the first negative week. This pilot threshold limits cost and noise while retaining timing changes. It is not a bank policy. Only eligible cases with comparable prior figures qualify. Initial loading, ordinary reads, undo and acknowledgment do not request a review.
 
-The model chooses a primary [cash-flow test](radar_probes.py). The server runs it and the other eligible tests independently on copies of the same schedule. The model compares results, classifies the shortfall and ranks three bilingual verification questions. The RM sees the first question immediately and can expand **Evidence and scenarios** and **Follow-up checks**. Each figure comes from the local engine. A customer message still requires RM review and approval. A failed check leaves the local estimate available. Both reserved background slots remain spent after failure or cancellation to prevent repeat charges.
+The model chooses a primary [cash-flow test](radar/radar_probes.py). The server runs it and the other eligible tests independently on copies of the same schedule. The model compares results, classifies the shortfall and ranks three bilingual verification questions. The RM sees the first question immediately and can expand **Evidence and scenarios** and **Follow-up checks**. Each figure comes from the local engine. A customer message still requires RM review and approval. A failed check leaves the local estimate available. Both reserved background slots remain spent after failure or cancellation to prevent repeat charges.
 
 ### Comparing options
 
@@ -239,7 +239,7 @@ The model chooses a primary [cash-flow test](radar_probes.py). The server runs i
 - **Default combination.** Assume no new owner contribution. Where supported, test early collection of up to VND 2 billion at a 1% discount and a 30-day payment extension at no fee. Rank combinations that preserve the buffer by total cost, lowest first. The RM must verify agreements and repayment sources before sending advice.
 - **Borrowing to cover losses.** Flag cases where the operating expense ratio exceeds gross margin by more than 0.5 percentage points and the funding need exceeds one month of operating expenses. Prioritize operational recovery while cash flow remains weak.
 
-See [product rules](rules.py), [forecasts and pricing](engine.py), [combinations](advisor.py) and [repayment schedules](capacity.py). Section 8 and Appendix B of BRD v1.7 explain parameter choices and review cases.
+See [product rules](finance/rules.py), [forecasts and pricing](finance/engine.py), [combinations](finance/advisor.py) and [repayment schedules](finance/capacity.py). Section 8 and Appendix B of BRD v1.7 explain parameter choices and review cases.
 
 <a id="limitations"></a>
 
@@ -258,15 +258,15 @@ See [product rules](rules.py), [forecasts and pricing](engine.py), [combinations
 
 ### 4.1. Offline checks
 
-The Windows checks cover 735 comparisons with the official practice set. The focused suites passed **96 Radar tests** and **40 interface tests**. A separate bilingual browser check used live model reviews and follow-up chat for SME0007 and SME1091 on isolated copies. The automated suites use controlled model responses. A separate live check exercised all six follow-up actions on one SME1091 alert. A second browser scenario checked notification delivery while the RM was chatting about another case, then changed the weekly forecast on an isolated copy and asked about it in English.
+The offline suite uses controlled model responses. With the official practice set, it also runs 735 reference checks. The interface tests cover language switching, role visibility, recovery plans, installment validation, Radar notifications and follow-up actions. Live model checks require a separate test store and an API key.
 
 After completing setup, stop the server and keep the terminal where you set `VK_DATA`. Use Python from `.venv` or an existing environment with all [required libraries](requirements.txt).
 
 **Windows · PowerShell**
 
 ```powershell
-.\.venv\Scripts\python.exe reproduce.py
-.\.venv\Scripts\python.exe reproduce_capacity.py
+.\.venv\Scripts\python.exe -m scripts.reproduce
+.\.venv\Scripts\python.exe -m scripts.reproduce_capacity
 .\.venv\Scripts\python.exe -m pytest -q -rs
 ```
 
@@ -274,8 +274,8 @@ After completing setup, stop the server and keep the terminal where you set `VK_
 <summary>macOS or Linux</summary>
 
 ```bash
-.venv/bin/python reproduce.py
-.venv/bin/python reproduce_capacity.py
+.venv/bin/python -m scripts.reproduce
+.venv/bin/python -m scripts.reproduce_capacity
 .venv/bin/python -m pytest -q -rs
 ```
 
@@ -284,13 +284,13 @@ After completing setup, stop the server and keep the terminal where you set `VK_
 **Interface logic tests with Node.js**
 
 ```sh
-node --test tests/capacity_periods.test.cjs tests/desk_recovery.test.cjs tests/chat_roles.test.cjs
+node --test tests/capacity_periods.test.cjs tests/chat_roles.test.cjs tests/desk_recovery.test.cjs tests/language.test.cjs tests/radar_notifications.test.cjs tests/radar_signals.test.cjs
 ```
 
 | Check | How to read the result |
 |---|---|
-| [reproduce.py](reproduce.py) | Compare the original SQLite forecasts and options with the results below. These exclude session declarations and live model replies. |
-| [reproduce_capacity.py](reproduce_capacity.py) | Check schedules, principal totals, costs and post-payment balances for all 1,350 profiles. The final error list should be empty. |
+| [scripts/reproduce.py](scripts/reproduce.py) | Compare the original SQLite forecasts and options with the results below. These exclude session declarations and live model replies. |
+| [scripts/reproduce_capacity.py](scripts/reproduce_capacity.py) | Check schedules, principal totals, costs and post-payment balances for all 1,350 profiles. The final error list should be empty. |
 | `pytest` or `Kiem-thu.cmd` | Test business rules and access controls using temporary sessions and controlled model replies. No AI key is required. |
 | [Bilingual chat tests](tests/test_bilingual_chat.py) | Check per-request language selection, financial terms, corrections, preserved history and rejected replies in SME and RM chat. |
 | `node --test` | Check installment counts, recovery simulations and role-specific conversation displays. |
@@ -599,12 +599,15 @@ Try the shorter question below in a fresh session.
 
 ## 5. Architecture and technical documentation
 
+Run commands from the repository root. [setup_local.py](setup_local.py) prepares the environment, [run.py](run.py) starts the server and [verify_submission.py](verify_submission.py) checks the checkout and dataset. [settings.py](settings.py) resolves local configuration and private storage. Run offline tools as modules, for example `python -m scripts.reproduce`.
+
 | Component | Responsibility | Source and documentation |
 |---|---|---|
 | Interface and API | Separate customer and RM workspaces. FastAPI checks access and case versions on each request. | [Interface](static/) · [Server](app.py) · [API specification](API-SPEC.md) · [OpenAPI](openapi.json) |
-| Conversation | LangGraph coordinates each turn. AI extracts facts, asks questions, selects tools or drafts text. | [Workflow](workflow.py) · [Intake](interview.py) · [RM assistant](desk.py) · [Prompt guide](PROMPT.md) · [System instructions](prompts/) |
-| Language | The interface selects the response language. Server-side handling maps English financial terms and preserves earlier records. | [UI labels](static/en.js) · [Input handling](chat_input.py) · [Language selection](chat_locale.py) · [English instructions](prompts/chat-en.md) |
-| Financial calculations | Business functions calculate figures, screen products, compare options, run stress tests and build repayment schedules. | [Forecasts](engine.py) · [Rules](rules.py) · [Options](advisor.py) · [Risk](stress.py) · [Repayments](capacity.py) |
-| Controls and audit trail | Check evidence, save sessions, manage drafts, enforce approval and delivery permissions, and record activity. | [Checks](critique.py) · [Approval](approval.py) · [Storage](store.py) · [Reporting](reports.py) |
+| Conversation | LangGraph coordinates each turn. AI extracts facts, asks questions, selects tools or drafts text. | [Workflow](agents/workflow.py) · [Intake](intake/interview.py) · [RM assistant](chat/desk.py) · [Prompt guide](PROMPT.md) · [System instructions](prompts/) |
+| Language | The interface selects the response language. Server-side handling maps English financial terms and preserves earlier records. | [UI labels](static/en.js) · [Input handling](chat/chat_input.py) · [Language selection](chat/chat_locale.py) · [English instructions](prompts/chat-en.md) |
+| Cash radar | Screen the 26-week schedule locally. A material change can trigger an AI review and follow-up questions for the RM. | [Monitoring](radar/monitor.py) · [AI review](radar/radar_ai.py) · [Scenarios](radar/radar_probes.py) · [Batch tests](radar/radar_batch.py) |
+| Financial calculations | Business functions calculate figures, screen products, compare options, run stress tests and build repayment schedules. | [Forecasts](finance/engine.py) · [Rules](finance/rules.py) · [Options](finance/advisor.py) · [Risk](finance/stress.py) · [Repayments](finance/capacity.py) |
+| Controls and audit trail | Check evidence, save sessions, manage drafts, enforce approval and delivery permissions, and record activity. | [Checks](agents/critique.py) · [Approval](agents/approval.py) · [Storage](database/store.py) · [Reporting](intake/reports.py) |
 
 [Data requirements](data/README.md) · [Test suite](tests/) · [Python dependencies](requirements.txt) · [Third-party licenses](THIRD_PARTY.txt)

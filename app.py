@@ -1,5 +1,5 @@
 import json, time, csv, io
-import chat_locale as lang
+from chat import chat_locale as lang
 from collections import defaultdict,deque
 from typing import Literal
 from urllib.parse import urlsplit
@@ -9,12 +9,22 @@ from fastapi.responses import FileResponse,JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel,Field,ConfigDict
-import reports, statements, rm_brief, desk, capacity, intake_path
+from intake import reports, statements
+from chat import rm_brief, desk
+from finance import capacity
+from intake import intake_path
 from fastapi.responses import StreamingResponse
-import agent, store, monitor, engine, asyncio, inquiry, journey, interview, business_context
-import radar_ai, radar_inbox, radar_batch
+from agents import agent
+from database import store
+from radar import monitor
+from finance import engine
+import asyncio
+from chat import inquiry
+from agents import journey
+from intake import interview, business_context
+from radar import radar_ai, radar_inbox, radar_batch
 from contextlib import asynccontextmanager
-from engine import ROOT, CASES, ALIASES, scenario, early_plan, M
+from finance.engine import ROOT, CASES, ALIASES, scenario, early_plan, M
 
 store.init()
 monitor.reload_snapshot(start=True)
@@ -401,7 +411,7 @@ def conduct(b,u,*,legacy):
             if legacy:
                 iv,mode=interview.response(iv,b.text,b.live,b.id,profile=profile)
             else:
-                import workflow
+                from agents import workflow
                 try:
                     iv,mode=workflow.customer(iv,b,profile)
                 except HTTPException:
@@ -664,7 +674,7 @@ def chat(b,u,*,legacy):
         return dict(mode='GPT',tool=t['tool'],text='\n\n'.join([t['lead']]+[r['text'] for r in t['reasoning']]),evidence=list(dict.fromkeys(v['source'] for v in t['facts'].values())))
     calls=[]
     if not legacy:
-        import free_chat
+        from chat import free_chat
         def verify():
             monitor.require_current()
             store.ensure(u,b.id,b.rev)
@@ -707,7 +717,7 @@ def draft(b:Draft,u=Depends(rm)):
         run=s.get('run') or {}
         # A generated question is visible only to RM. Approved client text uses verified facts.
         doc=dict(text=text,hash=store.digest(text),status='pending',created=store.now(),early=e,mode=run.get('mode','LOCAL'))
-        import approval
+        from agents import approval
         doc['gate']=approval.begin(doc['hash'])
         s.update(draft=doc)
         if (s.get('intake') or {}).get('status')=='reviewed':
@@ -728,7 +738,7 @@ def decide(b:Decision,u=Depends(rm)):
             if d['intakeStamp']!=reports.stamp(s.get('intake')) or (s.get('intake') or {}).get('status')!='reviewed':
                 raise HTTPException(409,'Phiếu đã thay đổi. Cần kiểm tra lại bản nháp.')
         if d['status']=='pending' and d.get('gate') and (b.action=='reject' or b.action=='approve' and b.checked):
-            import approval
+            from agents import approval
             approval.decide(d['gate'],d['hash'],b.action)
         if b.action=='approve' and d['status']=='pending' and b.checked:
             d.update(status='approved',reviewer=u['login'],approved=store.now())

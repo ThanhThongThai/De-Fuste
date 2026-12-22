@@ -2,7 +2,10 @@
 import json, pytest
 from test_review import sandbox, act
 from test_exchange import pair
-import interview as iv, engine, store, agent
+from intake import interview as iv
+from finance import engine
+from database import store
+from agents import agent
 
 FIRST='Tôi làm dịch vụ vệ sinh, cần vay 240 triệu để trả tiền hàng ngày 05/12. Tôi có sẵn 52 triệu.'
 NEXT='Tôi phải trả 287 triệu, khách sẽ trả 300 triệu ngày 29/12.'
@@ -82,7 +85,7 @@ def test_redaction(sandbox,monkeypatch,session):
     r,s=pair(sandbox,iv.THIN)
     if session:
         # Audit IDs may contain the amount's digits by chance. Reproduce this deliberately.
-        import reports
+        from intake import reports
         from types import SimpleNamespace
         monkeypatch.setattr(reports,'secrets',SimpleNamespace(token_hex=lambda n:session))
     perform(s,'start',checked=True)

@@ -2,7 +2,12 @@
 import json
 import pytest
 from fastapi.testclient import TestClient
-import agent, app, desk, engine, inquiry, store
+from agents import agent
+import app
+from chat import desk
+from finance import engine
+from chat import inquiry
+from database import store
 from test_review import act, sandbox
 
 QUESTION=('Nếu giảm 20% chi phí vận hành thì doanh nghiệp có thể phục hồi không? '

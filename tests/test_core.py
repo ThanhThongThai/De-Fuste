@@ -1,6 +1,6 @@
 import pytest
-from engine import *
-from rules import in_scope
+from finance.engine import *
+from finance.rules import in_scope
 
 def test_every_case():
     assert len(CASES)==1350 and len(PRODUCTS)==25

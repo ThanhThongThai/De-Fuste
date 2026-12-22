@@ -6,7 +6,12 @@ from fastapi.testclient import TestClient
 # Standalone execution also needs to be isolated before importing the app.
 _tmp=tempfile.TemporaryDirectory()
 os.environ.update(VK_PRIVATE=_tmp.name,OPENAI_API_KEY='',VK_CALL_LIMIT='0')
-import advisor,app,engine,monitor,settings,store
+from finance import advisor
+import app
+from finance import engine
+from radar import monitor
+import settings
+from database import store
 from historical_api import archive
 
 @pytest.fixture

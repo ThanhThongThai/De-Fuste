@@ -7,7 +7,10 @@ tmp=tempfile.TemporaryDirectory()
 os.environ['VK_PRIVATE']=tmp.name
 os.environ['OPENAI_API_KEY']=''
 os.environ['VK_CALL_LIMIT']='0'
-import app,agent,store,settings
+import app
+from agents import agent
+from database import store
+import settings
 from historical_api import archive
 
 def clients():
