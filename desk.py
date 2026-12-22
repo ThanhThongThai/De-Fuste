@@ -162,7 +162,7 @@ def cards_for(f,run,st,plan,last):
     amt('need','Vốn cần chuẩn bị',f['need'],'Đệm trừ số dư thấp nhất, tối thiểu bằng 0, làm tròn lên triệu. Chưa phải mức vay.')
     signal=monitor.signal(i,st,context=True)
     if signal and signal['kind']!='baseline' and signal['need']==f['need']:
-        radar_chat.evidence(signal,value)
+        radar_chat.evidence(signal,value,detail=bool(plan.get('reviewOnly')))
     elif plan.get('radarTo') or plan.get('reviewOnly'):
         raise HTTPException(409,'Hồ sơ đã thay đổi. Hãy tải lại trước khi tiếp tục.')
     value('first','Bắt đầu âm','tuần '+str(f['first']) if f['first'] else 'không âm')
@@ -531,6 +531,9 @@ def write(p,result,f,*,repair=False):
         keys='need deficit buffer first duration bottom radar_event radar_previous radar_delta radar_previous_first'.split()
         keys+=('assumption newneed newfirst newduration newdeficit lastneed' if p.get('radarTo') else
                'radar_trial radar_trial_need radar_trial_first radar_trial_duration radar_question').split()
+        if p.get('reviewOnly'):
+            keys+=['radar_path','radar_closing','radar_drain']
+            keys.extend(k for k in facts if k.startswith(('radar_option_','radar_question_')))
         facts={k:facts[k] for k in keys if k in facts}
     data=dict(query=p['query'],previous=p['history'],industry=p['industry'],scope=p['scope'],tool=p['tool'],
               decision=result.get('decision','') if p['tool']=='clarify' else result.get('decision',result['title']),loss=bool(f and f['loss']),facts=facts,
@@ -549,6 +552,8 @@ def write(p,result,f,*,repair=False):
         if p.get('reviewOnly'):
             data['radarResult']='radar_trial_need'
             instruction+='\nRM hỏi phép thử đã có. Nêu [radar_trial] và [radar_trial_need] trong lead. So [radar_trial_first] với [first], không nhầm với biến động gốc. [radar_question] chỉ là gợi ý cho RM xác minh.'
+            if 'radar_path' in facts:
+                instruction+='\n[radar_path] là diễn biến dự báo nếu không điều chỉnh. Chênh lệch thu chi chưa cho biết nguyên nhân gốc. Nêu một bước xác minh ưu tiên. Mỗi radar_option là một phép thử riêng đã gồm giả định và kết quả, không cộng dồn. Bỏ đệm chỉ để đối chiếu, không phải cách tiết kiệm vốn. Không coi tổng thu tuần là một hóa đơn.'
     if p['tool']=='capacity':
         instruction+='\nĐánh giá dòng tiền theo ngày và lịch trả, không xếp hạng người vay. Hãy nêu vướng mắc quan trọng nhất, phân biệt đầu tuần và ngay ngày chi. Chỉ dùng số trong [key]. Dữ liệu sổ phải thu chưa chắc đã về, không cộng vào dự báo lần nữa. Nếu chưa có lịch nợ cũ, không suy diễn khả năng chi trả.'
         data['gaps']=result['extra']['capacity']['warnings'][:4]

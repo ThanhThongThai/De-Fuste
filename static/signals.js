@@ -60,7 +60,7 @@ function radarGuide(){
  show('Cách Radar hoạt động',
    item('1. Sàng lọc tự động','26 tuần','Hệ thống tính số dư từng tuần từ tiền sẵn có và lịch thu chi. Chỉ xét hồ sơ có quyền truy cập, đã đồng ý và đủ điều kiện. Bước này không gọi AI.')+
    item('2. Cần rà soát','Radar','Nhu cầu vốn dương hoặc dữ liệu mới đưa hồ sơ vào danh sách. Đánh dấu đã xem chỉ tắt thông báo. Hồ sơ đủ đệm, không có thay đổi sẽ ở nhóm Theo dõi.')+
-   item('3. Kiểm tra biến động','AI','Khi được bật và còn lượt, AI có thể thử một giả định nếu nhu cầu thay đổi từ 100 triệu đồng, chuyển giữa 0 và có nhu cầu hoặc đổi tuần âm đầu tiên. Cần có mốc so sánh. Mở Radar không gọi AI.')+
+   item('3. Kiểm tra biến động','AI','Khi được bật và còn lượt, AI có thể so sánh các giả định nếu nhu cầu thay đổi từ 100 triệu đồng, chuyển giữa 0 và có nhu cầu hoặc đổi tuần âm đầu tiên. Cần có mốc so sánh. Mở Radar không gọi AI.')+
    item('4. Phân tích đầy đủ','RM','RM kiểm tra dữ liệu và chạy phân tích. Chỉ kết quả đã lưu còn hiệu lực được tính vào tổng. Dữ liệu thay đổi sẽ làm mất hiệu lực kết quả và tư vấn cũ.')+
    note('RM duyệt nội dung trước khi gửi. Hệ thống không phê duyệt tín dụng.'))
 }
@@ -122,6 +122,75 @@ function signalButton(c,ask){
  return `<button type="button" class="btn${ask?'':' primary'}" data-a="${action}:${esc(c.id)}" data-rev="${esc(c.rev)}">${ic(ask?'MessageCircle':'ArrowRight',16)}${ask?'Soạn câu hỏi cho AI':'Xem hồ sơ'}</button>`
 }
 
+// Observations and scenario results are server-calculated. The model selects
+// the primary test, verifies the path and orders the questions for the RM.
+function reviewInsights(s,r,lang,finding){
+ const en=lang==='en',o=r.outlook
+ const tr=(vi,english)=>en?english:vi
+ const money=v=>Number(v).toLocaleString(en?'en-US':'vi-VN')+(en?' VND':' đ')
+ const path={
+  persistent:tr('Dự báo vẫn âm đến hết tuần 26.','Cash stays negative through week 26.'),
+  recovered:tr(`Số dư dự kiến hết âm từ tuần ${o.back}.`,`Cash is projected to recover in week ${o.back}.`),
+  repeated:tr(`Sau khi về mức không âm ở tuần ${o.back}, dòng tiền lại âm.`,`Cash turns negative again after recovering in week ${o.back}.`),
+  late_onset:tr('Chưa đủ dữ liệu sau tuần 26 để đánh giá phục hồi.','Recovery beyond week 26 is unknown.'),
+  clear:tr('Dự báo đủ tiền và đệm trong cả kỳ.','The forecast covers payments and the buffer throughout.'),
+  buffer:tr('Dự báo hụt đệm nhưng vẫn đủ tiền chi.','Cash covers outflows but dips below the buffer.')
+ }[r.path]
+ const notes=[r.trial,...r.alternatives]
+ const shift=notes.find(t=>t.tool==='shift_entry')
+ const move=shift&&s.entryKind==='expense'&&s.need>0
+ const implications={
+  persistent:tr('Kiểm tra nguồn bù thiếu trước khi cân nhắc tài trợ.','Verify how the gap would be covered before considering funding.'),
+  recovered:tr('Cần xác minh thời điểm tiền về.','Verify the timing of expected inflows.'),
+  repeated:tr('Kiểm tra cả các kỳ sau lần phục hồi đầu tiên.','Check obligations after the first recovery.')
+ }
+ let implication=implications[r.path]||''
+ if(move){
+  const target=tr(`Nếu lùi riêng khoản chi mới đến tuần ${shift.toWeek} mà không mất phí, `,`Deferring only the new outflow to week ${shift.toWeek} at no cost `)
+  implication=target+(shift.need<s.need?tr(`nhu cầu vốn gồm đệm giảm còn ${money(shift.need)}.`,`reduces the projected need including buffer to ${money(shift.need)}.`):
+   shift.need===s.need?tr('nhu cầu vốn gồm đệm không giảm.','does not reduce the projected need including buffer.'):
+   tr(`nhu cầu vốn gồm đệm tăng lên ${money(shift.need)}.`,`raises the projected need including buffer to ${money(shift.need)}.`))
+ }
+ const timing=['buffer','clear'].includes(r.path)?'':finding+' '
+ const heading=tr('Nhận định AI','AI review')
+ const checks={receipts:tr('Khoản thu','Receipts'),payments:tr('Khoản chi','Payments'),coverage:tr('Nguồn bù thiếu','Cash coverage')}
+ const check=q=>`<li><strong>${checks[q.topic]}</strong> · ${esc(q[lang])}</li>`
+ const drain=o.drainWeek?tr(`Từ đầu kỳ đến đáy dự báo, tuần ${o.drainWeek} có mức chi vượt thu lớn nhất (${money(o.drain)}).`,`Through the trough, the largest net outflow occurs in week ${o.drainWeek} (${money(o.drain)}).`):''
+ const frequency=Number.isInteger(o.netOutWeeks)?tr(`Chi vượt thu trong ${o.netOutWeeks}/26 tuần.`,`Outflows exceed inflows in ${o.netOutWeeks} of 26 weeks.`):''
+ const end=tr(`Số dư dự kiến cuối tuần 26 là ${money(o.closing)}.`,`Projected closing balance in week 26 is ${money(o.closing)}.`)
+ const item=(t,n)=>{
+  const labels={
+   without_buffer:tr('Tách phần đệm để đối chiếu','Exclude buffer for diagnosis only'),
+   late_receipt:tr('Thu muộn toàn bộ tiền của tuần','Delay all weekly inflows'),
+   early_receipt:tr('Thu sớm toàn bộ tiền của tuần','Collect all weekly inflows early'),
+   shift_entry:s.entryKind==='income'?tr('Lùi khoản thu mới','Delay the new inflow'):tr('Lùi khoản chi mới','Defer the new outflow')
+  }
+  const movement=t.tool==='without_buffer'?tr('Số làm tròn, giữ nguyên lịch','Rounded, same schedule'):
+   `${money(t.amount)} · ${tr('Tuần','Week')} ${t.fromWeek} → ${t.toWeek}`
+  const length=t.first?tr(`Âm từ tuần ${t.first} · ${t.negative} tuần âm`,`Negative from week ${t.first} · ${t.negative} negative ${t.negative===1?'week':'weeks'}`):tr('Không có tuần âm','No negative weeks')
+  return `<li>
+   <div><strong>${esc(labels[t.tool])}</strong>${n===0?'<span class="sgPrimary">'+tr('AI chọn','AI pick')+'</span>':''}<small>${esc(movement)}</small></div>
+   <div><strong>${esc(money(t.need))}</strong><small>${esc(length)}</small></div>
+  </li>`
+ }
+ return `<div class="sgCopy sgInsight" lang="${lang}" translate="no">
+   <div class="sgFinding"><span class="sgBy">${ic('Sparkles',16)}${heading}</span> <strong>${esc(path)}</strong> ${esc(timing)}</div>
+   ${implication?'<p class="sgImpact">'+esc(implication)+'</p>':''}
+   <div class="sgNext"><b>${tr('Hỏi trước','Ask first')}</b> ${esc(r.checks[0][lang])}</div>
+   <details class="sgTrial">
+    <summary><span class="sgToggle">${tr('Căn cứ và giả định','Evidence and scenarios')} · ${notes.length}${ic('ChevronDown',15)}</span></summary>
+    <div class="sgEvidence">${esc([frequency,drain,end].filter(Boolean).join(' '))}</div>
+    <p>${tr('Mỗi phép thử dùng riêng lịch vừa cập nhật. Các khoản dời kỳ giữ nguyên số tiền và không mất phí. Cần xác minh với đối tác.','Each test starts from the updated schedule. Timing changes assume the full amount moves at no cost and require confirmation.')}</p>
+    <div class="sgCompareTitle">${tr('Nhu cầu vốn theo từng giả định','Projected funding need by scenario')}</div>
+    <ul class="sgCompare">${notes.map(item).join('')}</ul>
+    <p>${tr('Tách đệm chỉ để đo phần thiếu tiền. Mô phỏng giữ nguyên lịch đã lưu và không phải quyết định tín dụng.','Removing the buffer isolates the cash gap. These tests do not change the schedule or approve credit.')}</p>
+   </details>
+   <details class="sgChecks"><summary><span class="sgToggle">${tr('Xác minh tiếp','Follow-up checks')} · 2${ic('ChevronDown',15)}</span></summary>
+    <ol start="2">${r.checks.slice(1).map(check).join('')}</ol>
+   </details>
+ </div>`
+}
+
 // The model selects the diagnostic and classifies its result. Only the local
 // engine supplies numbers. Switching languages never triggers another request.
 function reviewCopy(s,review,lang){
@@ -143,6 +212,9 @@ function reviewCopy(s,review,lang){
   closed:'Số dư mới đủ duy trì đệm trong toàn kỳ dự báo.',
   same_start:`Dòng tiền vẫn bắt đầu âm ở tuần ${first}.`
  }
+ // Keep older saved reviews intact. They have no additional evidence.
+ if(review.outlook&&review.checks?.length===3&&Array.isArray(review.alternatives))
+  return reviewInsights(s,review,lang,finding[review.timing])
  let assumption
  if(t.tool==='without_buffer'){
    assumption=en?'Diagnostic only, excluding the safety buffer':'Thử bỏ đệm để tách phần thiếu tiền thực tế'

@@ -33,15 +33,15 @@ def describe(trial,kind=None):
         return wording('Tạm bỏ đệm để tách phần thiếu thực tế','Exclude the buffer for this diagnostic only')
     money=amount(trial['amount'])
     start,end=week(trial['fromWeek']),week(trial['toWeek'])
-    if trial['tool']=='late_receipt':
-        return wording(f'Dời toàn bộ khoản thu {money} từ {start} sang {end}',
-                       f'Move the full receipt of {money} from {start} to {end}')
+    if trial['tool'] in ('early_receipt','late_receipt'):
+        return wording(f'Dời tổng thu dự báo {money} từ {start} sang {end}, không phí',
+                       f'Move all forecast inflows of {money} from {start} to {end} at no cost')
     name=(wording('khoản chi','outflow') if kind=='expense' else wording('khoản thu','inflow'))
     return wording(f'Dời riêng {name} {money} từ {start} sang {end}, không phí',
                    f'Move only the {money} {name} from {start} to {end} at no cost')
 
 
-def evidence(signal,value):
+def evidence(signal,value,*,detail=False):
     """Only bounded server data and the independently validated review may enter facts."""
     origin=wording('Radar vốn · biến động gần nhất','Cash radar · latest change')
     def add(key,vi,en,v):
@@ -80,6 +80,31 @@ def evidence(signal,value):
     add('trial_first','Tuần âm đầu theo giả định Radar','First negative week in the Radar scenario',week(trial['first']))
     add('trial_duration','Số tuần âm theo giả định Radar','Negative weeks in the Radar scenario',str(trial['negative'])+' tuần')
     add('question','Câu hỏi gợi ý xác minh','Suggested verification question',review['questions']['en' if lang.english() else 'vi'])
+
+    if not detail or 'outlook' not in review:return
+    out=review['outlook']
+    paths={
+        'clear':('Đủ đệm trong kỳ','Buffer covered throughout'),
+        'buffer':('Thiếu đệm, không có tuần âm','Below buffer, no negative balance'),
+        'recovered':('Dự báo về mức không âm từ ','Projected non-negative balance from '),
+        'persistent':('Còn âm đến hết kỳ dự báo','Still negative through the forecast horizon'),
+        'repeated':('Dự báo âm trở lại sau lần phục hồi ở ','Negative again after a recovery in '),
+        'late_onset':('Chỉ âm vào cuối kỳ, chưa đủ kỳ để đánh giá phục hồi',
+                      'Negative only in the last week, recovery unknown'),
+    }
+    add('path','Diễn biến dự báo','Forecast pattern',
+        wording(*paths[review['path']])+(week(out['back']) if out['back'] else ''))
+    add('closing','Số dư dự báo cuối kỳ','Forecast closing balance',amount(out['closing']))
+    if out['drainWeek']:
+        add('drain','Tuần chi vượt thu nhiều nhất đến đáy','Largest weekly net outflow through the trough',
+            week(out['drainWeek'])+' · '+amount(out['drain']))
+    for n,t in enumerate(review['alternatives'],1):
+        # Bind each assumption and its result in one reference to avoid cross-pairing.
+        units=wording(' tuần âm',' negative weeks')
+        add(f'option_{n}','Giả định độc lập','Independent scenario',
+            describe(t,entry[0] if entry else None)+' → '+amount(t['need'])+' · '+str(t['negative'])+units)
+    for n,check in enumerate(review['checks'][1:],2):
+        add(f'question_{n}',f'Câu xác minh {n}',f'Verification question {n}',check['en' if lang.english() else 'vi'])
 
 
 _IN=r'\b(?:khoan thu|du bao thu|tien ve|dong tien vao|inflow|receipt|incoming payment|receivable)\b'

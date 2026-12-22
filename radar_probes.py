@@ -5,38 +5,79 @@ import agent
 import chat_locale
 import engine
 
-PLAN = """You are an internal working-capital reviewer. Pick exactly one available read-only
-cash test that best distinguishes the original liquidity problem from the new event.
+PLAN = """You are an internal working-capital reviewer. Choose one available tool as the primary
+cash test to distinguish the original liquidity problem from the new event.
 Use the relative timing of the first negative week, the trough and the change.
 Prefer moving the new entry when its timing could affect the trough. For a drop in
 expected receipts test sensitivity to further payment delays, if available.
+Where projected cash never recovers, avoid treating a short deferral as a solution.
+Consider bringing collections forward if it could shorten the negative period.
 Use only the supplied schedule. A sourceChange is a forecast revision, not a transaction.
 A funding need includes a buffer and is never an approved or recommended loan."""
 
-INTERPRET = """Read the observed change and the result of your one hypothetical test.
-Classify the timing of the observed change, not that of the test. Use:
-closed if the new funding need is zero, buffer_only if there is a need but no negative week,
-earlier if the first negative week is new or earlier, later if it moved later,
-pre_existing if the same first negative week precedes the changed entry, otherwise same_start.
-Compare trial need with current need for the effect (lower, higher or unchanged).
-Provide ONE specific, open verification question for the RM to ask in both Vietnamese
-and English. Ask which dates, evidence or terms must be confirmed to act on the test.
-Consider the earlier deficit when present. Ask about the changed cash flow, not about
-internal buffer policy. Do not claim that changing terms is possible.
-Use ordinary words only. No digits, numeric claims, names, IDs, credit decisions,
-instructions, guarantees or assertions. Start with an interrogative, end in ?,
-at most 175 characters per language. Do not introduce facts beyond the inputs."""
+INTERPRET = """You support an RM. Compare the primary trial with the other independent
+scenarios. All use the SAME updated base. No scenarios are combined. Tests do not
+confirm a cause, payment terms, a loan amount, approval or an actual transaction.
+Classify timing of the observed event using these rules in order:
+closed if current need is zero, buffer_only if no negative week, earlier if the first
+negative week is new or earlier, later if later, pre_existing if the same first negative
+week precedes the event week, otherwise same_start.
+Classify the current path: clear when there is no need, buffer if no negative week,
+persistent if the first deficit never recovers by week 26 (late_onset if it first
+appears in week 26), repeated if it returns after recovery, otherwise recovered.
+Effect: compare primary trial need to CURRENT need (lower, higher or unchanged).
+Rank three checks for the RM by urgency. Use each topic once. Consider the strongest net
+cash drain, the projected recovery, the independent tests and their limits. If cash
+stays negative, prioritise the recurring imbalance or proof of available funds.
+receipts: ask which receipts, dates or invoices can be verified or collected sooner.
+payments: ask about the changed expense or largest cash drain, supporting documents,
+timing or negotiable costs. coverage: ask what cash source can cover obligations if
+receipts slip. Do not assume debt, late payment, an agreed change or an available source.
+For each topic ask ONE distinct, specific customer question in Vietnamese and English,
+same meaning, starting with an interrogative and ending in ?. Use the words khoản thu
+or receipt for receipts, khoản chi or expense for payments, nguồn tiền or cash source
+for coverage. Only letters, spaces and commas before the question mark. No digits,
+numbers, assertions, names, IDs, credit decisions, guarantees or instructions.
+At most 150 characters per question. Do not ask about internal buffer policy."""
 
 TOOLS = {
     'shift_entry': 'Move only the new entry two weeks later, same amount, no fee, within the horizon.',
     'late_receipt': 'Move the largest positive weekly inflow through the trough two weeks later, in full.',
+    'early_receipt': 'Move a full forecast inflow week two weeks earlier at no cost. Requires confirmation.',
     'without_buffer': 'Separate the cash shortfall from the safety buffer. Set the buffer to zero for this diagnostic only.',
 }
 TIMING = ('closed','buffer_only','earlier','later','pre_existing','same_start')
 EFFECT = ('lower','higher','unchanged')
-FIELDS = dict(timing={'type':'string','enum':list(TIMING)},effect={'type':'string','enum':list(EFFECT)},
-              vi={'type':'string'},en={'type':'string'})
-SCHEMA = dict(type='object',properties=FIELDS,additionalProperties=False,required=list(FIELDS))
+PATHS = ('clear','buffer','persistent','late_onset','repeated','recovered')
+TOPICS = ('receipts','payments','coverage')
+
+
+def record(**fields):
+    return dict(type='object',properties=fields,additionalProperties=False,required=list(fields))
+
+
+CHECK = record(topic={'type':'string','enum':list(TOPICS)},vi={'type':'string'},en={'type':'string'})
+SCHEMA = record(timing={'type':'string','enum':list(TIMING)},effect={'type':'string','enum':list(EFFECT)},
+                path={'type':'string','enum':list(PATHS)},priority=CHECK,second=CHECK,third=CHECK)
+
+
+def outlook(f):
+    """Describe the observed forecast only. A return to zero counts as recovery."""
+    back=f['back']
+    repeated=bool(back and any(v<0 for v in f['cash'][back:]))
+    # A weekly net drain is a lead for reconciliation, never a causal claim.
+    drain=max(range(f['low']),key=lambda n:f['expense'][n]-f['flow'][n])
+    amount=f['expense'][drain]-f['flow'][drain]
+    return dict(back=back,repeated=repeated,closing=f['cash'][-1],
+                drainWeek=drain+1 if amount>0 else None,drain=max(0,amount),
+                netOutWeeks=sum(a>b for a,b in zip(f['expense'],f['flow'])))
+
+
+def path(current):
+    if not current['need']:return 'clear'
+    if not current['first']:return 'buffer'
+    if not current['back']:return 'late_onset' if current['first']==26 else 'persistent'
+    return 'repeated' if current['repeated'] else 'recovered'
 
 
 def context(f, change):
@@ -46,7 +87,7 @@ def context(f, change):
     if change.get('sourceChange'):
         event['sourceChange']={k:change['sourceChange'][k] for k in ('kind','week','delta')}
         event['week']=event['sourceChange']['week']
-    return dict(unit='VND', weeks=26, current={k:f[k] for k in fields},
+    return dict(unit='VND', weeks=26, current={**{k:f[k] for k in fields},**outlook(f)},
                 previous=dict(need=change['previousNeed'], first=change['previousFirst']),
                 event=event)
 
@@ -57,6 +98,15 @@ def receipt_week(f):
     return first_part.index(max(first_part))+1 if max(first_part)>0 else None
 
 
+def early_week(f):
+    # Prefer the recovery week. Otherwise test a receipt that could affect onset.
+    first=f['first']
+    if not first:return None
+    back=f['back']
+    if back and back>=3 and f['flow'][back-1]>0:return back
+    return next((w for w in range(max(3,first+1),27) if f['flow'][w-1]>0),None)
+
+
 def available(f,change):
     names=[]
     if change['kind'] in ('expense','income') and 1<=change['week']<=24:
@@ -64,6 +114,7 @@ def available(f,change):
     receipt=receipt_week(f)
     if receipt and receipt<=24:
         names.append('late_receipt')
+    if early_week(f):names.append('early_receipt')
     names.append('without_buffer')
     return names
 
@@ -112,11 +163,13 @@ def calculate(f,change,tool,*,to_week=None,full=False):
             kind,week,amount=item
             series=outflow if kind=='expense' else inflow
         else:
-            week=receipt_week(f)
+            week=early_week(f) if tool=='early_receipt' else receipt_week(f)
             series=inflow
             amount=series[week-1]
         target=week+2 if to_week is None else to_week
-        if not week<target<=26:raise ValueError('outside forecast')
+        if tool=='early_receipt':target=week-2
+        elif not week<target<=26:raise ValueError('outside forecast')
+        if not 1<=target<=26 or amount<=0:raise ValueError('outside forecast')
         if not 0<amount<=series[week-1]:raise ValueError('unmatched amount')
         series[week-1]-=amount
         series[target-1]+=amount
@@ -124,6 +177,14 @@ def calculate(f,change,tool,*,to_week=None,full=False):
     trial=engine.forecast(f['open'],inflow,outflow,buffer)
     if full:return {**check,**trial}
     return dict(**check,need=trial['need'],first=trial['first'],negative=trial['negative'])
+
+
+def compare(f,event,primary):
+    # Rerun each test on the same base, never on the preceding result.
+    names=available(f,event)
+    if primary not in names:raise ValueError('probe')
+    ordered=[primary]+[name for name in names if name!=primary]
+    return [calculate(f,event,name) for name in ordered]
 
 
 def timing(payload):
@@ -159,17 +220,49 @@ def question(text,language):
             raise ValueError('not a Vietnamese question')
         topic=r'\b(?:thu|chi|tien|tra|han|lich|ngay|dem|thanh toan|chung tu|hoa don|thoi diem|du phong)\b'
     if not re.search(topic,norm):raise ValueError('unrelated')
+    if re.search(r'\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|'
+                 r'mot|hai|ba|bon|bay|tam|chin|muoi|nghin|ngan dong|tram|'
+                 r'guarantee\w*|commit\w*|da (?:dong y|xac nhan)|chac chan|bao dam|cam ket|'
+                 r'cccd|ma pin|so the|dien thoai|email|dia chi|ho ten|secret|card number|id number|'
+                 r'must|please|recommend|instruct|hay cung cap|yeu cau|chuyen tien|lua chon vay|'
+                 r'already|agreed|promised|definitely|verified that|has confirmed)\b',norm):
+        raise ValueError('unsupported')
     return text
 
 
+_SUBJECTS={
+    'receipts':(r'khoan thu|thu som|tien ve|hoa don|phai thu',r'receipts?|inflows?|receivables?|invoices?|collect\w*'),
+    'payments':(r'khoan chi|chi phi|thanh toan|phai tra',r'expenses?|costs?|outflows?|payments?|payables?'),
+    'coverage':(r'nguon (?:tien|thu)|dong tien|tien san co',r'cash|funds?|sources?|cover\w*'),
+}
+
+
+def priorities(answer):
+    result=[]
+    for field in ('priority','second','third'):
+        row=answer[field]
+        if not isinstance(row,dict) or set(row)!={'topic','vi','en'}:raise ValueError('shape')
+        topic=row['topic']
+        if topic not in TOPICS or any(r['topic']==topic for r in result):raise ValueError('topic')
+        for lang,pattern in zip(('vi','en'),_SUBJECTS[topic]):
+            q=agent.norm(question(row[lang],lang))
+            if not re.search(r'\b(?:'+pattern+r')\b',q) or any(q==agent.norm(r[lang]) for r in result):
+                raise ValueError('unrelated')
+        result.append(row)
+    return result
+
+
 def validate(answer,payload):
-    if not isinstance(answer,dict) or set(answer)!=set(FIELDS):raise ValueError('shape')
+    if not isinstance(answer,dict) or set(answer)!=set(SCHEMA['required']):raise ValueError('shape')
     delta=payload['trial']['need']-payload['current']['need']
     effect='lower' if delta<0 else 'higher' if delta>0 else 'unchanged'
-    if answer['timing']!=timing(payload) or answer['effect']!=effect:raise ValueError('wrong diagnosis')
-    return dict(timing=answer['timing'],effect=effect,
-                questions={lang:question(answer[lang],lang) for lang in ('vi','en')})
+    if answer['timing']!=timing(payload) or answer['effect']!=effect or answer['path']!=path(payload['current']):
+        raise ValueError('wrong diagnosis')
+    checks=priorities(answer)
+    return dict(timing=answer['timing'],effect=effect,path=answer['path'],checks=checks,
+                questions={lang:checks[0][lang] for lang in ('vi','en')})
 
 
-def interpret(payload,trial):
-    return agent.plan({**payload,'trial':trial},True,instructions=INTERPRET,schema=SCHEMA,validate=validate)
+def interpret(payload,trials):
+    return agent.plan({**payload,'trial':trials[0],'alternatives':trials[1:]},True,
+                      instructions=INTERPRET,schema=SCHEMA,validate=validate)

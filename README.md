@@ -207,7 +207,7 @@ Set `VK_RADAR_AI_LIMIT=2` in the server environment before starting a **separate
 
 After a committed entry or a validated source refresh, [the worker](radar_ai.py) checks for a change of at least **VND 100 million** in either direction, a switch between zero and positive need, or a change in the first negative week. This pilot threshold limits cost and noise while retaining timing changes. It is not a bank policy. Only eligible cases with comparable prior figures qualify. Initial loading, ordinary reads, undo and acknowledgment do not request a review.
 
-The model selects a [cash-flow test](radar_probes.py). Python recomputes the scenario on a copy. The model then classifies timing and impact and writes a verification question in both languages. The server checks the classifications against the schedule, validates the questions and supplies all displayed figures. The result appears in the RM alert without opening chat or sending advice. If the check fails, the local estimate remains usable. The two slots stay spent after a failure or cancellation to prevent repeat charges.
+The model chooses a primary [cash-flow test](radar_probes.py). The server runs it and the other eligible tests independently on copies of the same schedule. The model compares results, classifies the shortfall and ranks three bilingual verification questions. The RM sees the first question immediately and can expand **Evidence and scenarios** and **Follow-up checks**. Each figure comes from the local engine. A customer message still requires RM review and approval. A failed check leaves the local estimate available. Both reserved background slots remain spent after failure or cancellation to prevent repeat charges.
 
 ### Comparing options
 
@@ -236,7 +236,7 @@ See [product rules](rules.py), [forecasts and pricing](engine.py), [combinations
 
 ### 4.1. Offline checks
 
-The Windows checks cover 735 comparisons with the official practice set. The focused run passed **80 Radar tests** and **38 interface tests**. The automated suites use controlled model responses. A separate live check exercised all six follow-up actions on one SME1091 alert. A second browser scenario checked notification delivery while the RM was chatting about another case, then changed the weekly forecast on an isolated copy and asked about it in English.
+The Windows checks cover 735 comparisons with the official practice set. The focused suites passed **96 Radar tests** and **40 interface tests**. A separate bilingual browser check used live model reviews and follow-up chat for SME0007 and SME1091 on isolated copies. The automated suites use controlled model responses. A separate live check exercised all six follow-up actions on one SME1091 alert. A second browser scenario checked notification delivery while the RM was chatting about another case, then changed the weekly forecast on an isolated copy and asked about it in English.
 
 After completing setup, stop the server and keep the terminal where you set `VK_DATA`. Use Python from `.venv` or an existing environment with all [required libraries](requirements.txt).
 
@@ -403,7 +403,14 @@ Use the original SME1091 schedule and a separate test store (`VK_PRIVATE`). Chan
 
 **Source refresh control.** On a separate copy, reducing week 3 forecast receipts by VND 250 million led to a projected need of VND 4.285 billion. The worker detected the change without a chat request or page refresh. In this run the model tested a two-week delay of the largest weekly inflow through the trough. The simulated need stayed at VND 4.285 billion, but the first negative balance moved from week 3 to week 2 and the count rose from eight to nine. The timing of the shortage matters even when its size does not change. Never edit the organizer file.
 
-The model may choose a different eligible test. Check its assumption and recomputed outcome, not exact wording. The [worker tests](tests/test_radar_ai.py) also cover a changed source file, superseded inputs, withdrawn consent and blocked claims. Verify two calls in the private audit history for a successful check. Refreshing the page or switching languages must not add calls.
+**Compare two alert outcomes.** Use a separate test store with at least four shared and four background calls available. Sign in as `rm` for both cases. Start each case from its original schedule. Review the current need and the individual trials before undoing each test entry.
+
+| Change | What the RM should verify |
+| --- | --- |
+| SME1091, add VND 300 million in week 4 | The shortfall starts in week 3 and the balance recovers in week 11. Moving the new payment to week 6 reduces the projected need from VND 4.335 billion to VND 4.035 billion. Separately, bringing all week 11 inflows forward to week 9 reduces the negative period from eight to six weeks while need stays at VND 4.335 billion. Verify collection dates and deferral terms. |
+| SME0007, add VND 500 million in week 7 | The balance was already negative in week 4 and stays negative through week 26. Moving the new payment to week 9 still leaves 23 negative weeks and a projected need of VND 3.849 billion including the buffer. The unbuffered diagnostic is VND 3.577 billion after rounding. Verify sources of cash and outflow records before discussing funding. |
+
+The model may choose a different primary test or question order. Check the assumptions, the three verification topics and the recalculated outcomes. The tests move full amounts at no cost. Feasibility, partial collections and fees need separate verification. The [worker tests](tests/test_radar_ai.py) also cover a changed source file, superseded inputs, withdrawn consent and blocked claims. Verify two calls in the private audit history for a successful check. Refreshing the page or switching languages must not add calls.
 
 <a id="tc03"></a>
 

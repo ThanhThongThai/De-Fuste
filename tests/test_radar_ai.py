@@ -19,9 +19,16 @@ import store
 
 
 def answer():
-    return dict(timing='pre_existing',effect='lower',
-                vi='Cần kiểm tra ngày thanh toán nào trước khi đề nghị giãn chi?',
-                en='Which payment dates should be verified before requesting a deferral?')
+    return dict(timing='pre_existing',effect='lower',path='recovered',
+                priority=dict(topic='payments',
+                              vi='Cần kiểm tra ngày thanh toán nào trước khi đề nghị giãn chi?',
+                              en='Which payment dates should be verified before requesting a deferral?'),
+                second=dict(topic='receipts',
+                            vi='Khoản thu nào có thể về sớm?',
+                            en='Which receipts could arrive sooner?'),
+                third=dict(topic='coverage',
+                           vi='Nguồn tiền nào có thể bù phần thiếu nếu thu muộn?',
+                           en='Which cash source could cover a late receipt?'))
 
 
 @pytest.fixture
@@ -67,7 +74,11 @@ def test_event_is_autonomous_but_not_a_review_or_client_advice(live):
     assert (ai['status'],ai['timing'],ai['effect'])==('ready','pre_existing','lower')
     assert ai['trial']==dict(tool='shift_entry',fromWeek=4,toWeek=6,amount=300_000_000,
                              need=BASE,first=3,negative=8)
-    assert ai['questions']['en']==answer()['en']
+    assert ai['questions']['en']==answer()['priority']['en']
+    assert ai['path']=='recovered' and ai['outlook']['back']==11
+    assert [x['topic'] for x in ai['checks']]==['payments','receipts','coverage']
+    assert ai['alternatives']==calls[1]['alternatives']
+    assert {x['tool'] for x in ai['alternatives']}=={'early_receipt','late_receipt','without_buffer'}
     assert store.get(CASE)==st
     assert not {'radarAI','signal','autoReview','alert'}.intersection(current(owner))
     assert act(rm,'draft').status_code==409
@@ -219,8 +230,12 @@ def test_incomparable_source_does_not_invent_one_event():
     ('en','Which receipt confirms the loan?'),('en','Which date <script> is required?'),
     ('en','Which account gets the payment?'),('en','Which date in week four is correct?')])
 def test_wrong_diagnoses_or_unsafe_questions_are_suppressed(field,value):
-    payload={'previous':{'first':3},'event':{'week':4},'current':{'need':400,'first':3},'trial':{'need':300}}
-    with pytest.raises(ValueError):probes.validate({**answer(),field:value},payload)
+    payload={'previous':{'first':3},'event':{'week':4},'current':{'need':400,'first':3,'back':11,'repeated':False},'trial':{'need':300}}
+    result=answer()
+    probes.validate(result,payload)
+    if field in ('vi','en'):result['priority'][field]=value
+    else:result[field]=value
+    with pytest.raises(ValueError):probes.validate(result,payload)
 
 
 def test_tool_cannot_create_funds_or_move_money_out_of_horizon():
@@ -234,3 +249,68 @@ def test_tool_cannot_create_funds_or_move_money_out_of_horizon():
     assert check['toWeek']==check['fromWeek']+2
     assert check['need']>=f['need']
     assert f==engine.compute_forecast(CASE)
+
+
+@pytest.mark.parametrize('balances,expected',[
+    ([20]*26,'clear'),([2]*26,'buffer'),([-1]*26,'persistent'),([20]*25+[-1],'late_onset'),
+    ([-2,0]+[20]*24,'recovered'),([-2,0,-4]+[20]*23,'repeated'),([-2,0]+[-1]*24,'repeated')])
+def test_outlook_is_bounded_by_the_horizon_and_recognises_relapse(balances,expected):
+    diffs=[v-prev for v,prev in zip(balances,[0]+balances)]
+    flow=[max(v,0) for v in diffs]
+    expense=[max(-v,0) for v in diffs]
+    f=dict(**engine.forecast(0,flow,expense,10),flow=flow,expense=expense,buffer=10,open=0)
+    out=probes.outlook(f)
+    assert probes.path({**f,**out})==expected
+    assert out['closing']==balances[-1]
+    if expected in ('clear','buffer'):assert out['drainWeek'] is None
+    if expected=='late_onset':
+        assert 'early_receipt' not in probes.available(f,{'kind':'source'})
+    if expected=='persistent':
+        assert probes.compare(f,{'kind':'source'},'without_buffer')==[
+            dict(tool='without_buffer',need=engine.M,first=1,negative=26)]
+
+
+@pytest.mark.parametrize('case,week,millions,need,negative,back',[
+    ('SME1091',4,300,4_335_000_000,8,11),('SME0007',7,500,3_849_000_000,23,None)])
+def test_independent_paths_conserve_cash_and_do_not_alter_the_case(case,week,millions,need,negative,back):
+    event=dict(kind='expense',week=week,amount=millions*engine.M)
+    f=engine._projection(case,[dict(event,amount=millions)])
+    f['open']=engine.profile(case)['open']
+    before=store.dump(f)
+    tests=probes.compare(f,event,'shift_entry')
+    assert len(set(t['tool'] for t in tests))==len(tests)==4
+    assert tests[0]['need']==(BASE if back else need)
+    assert f['need']==need and f['negative']==negative
+    assert probes.outlook(f)['back']==back
+    faster=next(t for t in tests if t['tool']=='early_receipt')
+    assert faster['fromWeek']-faster['toWeek']==2
+    assert faster['need']==need and faster['negative']==(6 if back else 23)
+    assert tests[-1]['need']==(3_458_000_000 if back else 3_577_000_000)
+    for t in tests:
+        r=probes.calculate(f,event,t['tool'],full=True)
+        assert r['cash'][-1]==f['cash'][-1]
+        if t['tool']=='early_receipt':
+            assert r['cash'][t['toWeek']-1]==f['cash'][t['toWeek']-1]+t['amount']
+            assert r['cash'][t['fromWeek']-1]==f['cash'][t['fromWeek']-1]
+    with pytest.raises(ValueError):probes.calculate(f,event,'early_receipt',to_week=1)
+    assert store.dump(f)==before
+
+
+@pytest.mark.parametrize('error',['path','duplicate','missing','unsafe','invented','topic','reused'])
+def test_no_partial_ai_review_when_an_extra_check_fails(live,monkeypatch,error):
+    rm,_,_,calls=live
+    result=answer()
+    if error=='path':result['path']='persistent'
+    if error=='duplicate':result['third']['topic']='payments'
+    if error=='missing':del result['second']
+    if error=='unsafe':result['second']['vi']='Khoản thu nào bảo đảm được duyệt vay?'
+    if error=='invented':result['second']['en']='Which receipt is due in two months?'
+    if error=='topic':result['third']['en']='Which invoices need checking?'
+    if error=='reused':result['third']['vi']=result['priority']['vi']
+    monkeypatch.setattr('test_radar_ai.answer',lambda:result)
+    change(rm)
+    jobs.run_next()
+    signal=current(rm)['signal']
+    assert len(calls)==2 and signal['autoReview']=={'status':'unavailable'}
+    assert signal['need']==4_335_000_000
+    assert not store.get(CASE).get('draft')

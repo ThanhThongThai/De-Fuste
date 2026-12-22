@@ -294,3 +294,45 @@ test('a revised source inflow has a signed change and does not become a new post
   assert.match(event,/Forecast inflow.*−250,000,000 VND.*Week 3/)
   assert.doesNotMatch(event,/New outflow/)
 })
+
+test('review shows the observed cash path, separate outcomes and three ordered checks',()=>{
+  const question=(topic,n)=>({topic,en:'Question '+n+'?',vi:'Câu hỏi '+n+'?'})
+  const review={status:'ready',timing:'pre_existing',effect:'lower',previousFirst:4,
+    trial:{tool:'without_buffer',need:3577000000,first:4,negative:23},
+    alternatives:[
+      {tool:'shift_entry',amount:500000000,fromWeek:7,toWeek:9,need:3849000000,first:4,negative:23},
+      {tool:'early_receipt',amount:553137000,fromWeek:5,toWeek:3,need:3849000000,first:4,negative:23}],
+    path:'persistent',outlook:{drainWeek:4,drain:1611696000,closing:-3576525000,back:null},
+    checks:[question('coverage',1),question('receipts',2),question('payments',3)]}
+  const c=row('SME0007',{first:4,week:7,need:3849000000,negative:23,amount:500000000,
+    previousNeed:3349000000,delta:500000000,autoReview:review})
+  const ui=setup([c]),html=ui.radarChanges()
+  assert.match(html,/Dự báo vẫn âm đến hết tuần 26/)
+  assert.match(html,/does not reduce the projected need/)
+  assert.match(html,/1,611,696,000 VND/)
+  assert.match(html,/3\.577\.000\.000 đ/)
+  assert.match(html,/Collect all weekly inflows early/)
+  assert.match(html,/Week 5 → 3/)
+  assert.match(html,/Hỏi trước[\s\S]*Câu hỏi 1[\s\S]*Câu hỏi 2[\s\S]*Câu hỏi 3/)
+  assert.equal((html.match(/class="sgPrimary"/g)||[]).length,2)
+  assert.equal(ui.requests.length,0)
+  review.checks[2].vi='<script>alert(0)</script>'
+  assert.doesNotMatch(ui.radarChanges(),/<script>/)
+  ui.S.role='sme'
+  assert.equal(ui.alertStrip(c),'')
+})
+
+test('no recovery is invented on repeated, last-week or buffer-only paths',()=>{
+  const a={status:'ready',timing:'same_start',path:'late_onset',outlook:{drainWeek:null,closing:-1},
+    trial:{tool:'without_buffer',need:1000000,first:26,negative:1},alternatives:[],
+    checks:['coverage','receipts','payments'].map(topic=>({topic,vi:'Ví dụ?',en:'Example?'}))}
+  const c=row('SME0009',{first:26,week:26,negative:1,autoReview:a})
+  const ui=setup([c])
+  assert.match(ui.radarChanges(),/Recovery beyond week 26 is unknown/)
+  a.path='repeated';a.outlook.back=11
+  assert.match(ui.radarChanges(),/negative again after recovering in week 11/)
+  a.path='buffer';a.outlook.back=null;a.timing='buffer_only';c.signal.first=null
+  const output=ui.radarChanges()
+  assert.match(output,/dips below the buffer/)
+  assert.doesNotMatch(output,/week null|tuần null|undefined/)
+})

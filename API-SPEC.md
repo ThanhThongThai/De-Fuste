@@ -188,7 +188,17 @@ The local screen can return `signal.need` while the row still has `cat="pending"
 
 **Optional event review.** After a qualifying change, read `signal.autoReview.status` on the open case or portfolio row. It can be `pending`, `ready`, `budget` or `unavailable`. Missing means no automatic review for this event. These states do not change the HTTP status of a successful entry. Poll the case or portfolio while pending, since completion does not advance `rev` or the `/api/updates` counters.
 
-Only `ready` includes `previousFirst` (week or null), `timing` (pre_existing, earlier, later, same_start, buffer_only or closed), `effect` (lower, higher or unchanged), `questions.vi`, `questions.en` and `trial`. The trial supplies `tool`, `need` in VND, `first` and `negative`. A two-week shift adds `amount` in VND, `fromWeek` and `toWeek`. Tools are `shift_entry`, `late_receipt` and `without_buffer`. The [opt-in budget and trigger](README.md#radar-check) apply independently of chat. Clients cannot submit these fields or a tool choice.
+Only `ready` includes `previousFirst` (week or null), `timing` (pre_existing, earlier, later, same_start, buffer_only or closed), `effect` (lower, higher or unchanged), `questions.vi`, `questions.en` and `trial`. The primary trial and each alternative include `tool`, rounded `need` in VND, `first` (week or null) and `negative` (count). A shift includes `amount` in VND, `fromWeek` and `toWeek`. Tools are `shift_entry`, `late_receipt`, `early_receipt` and `without_buffer`. The [opt-in budget and trigger](README.md#radar-check) apply independently of chat. Clients cannot supply these fields or a tool choice.
+
+Additional fields for new completed reviews are listed below. Earlier saved reviews remain readable without recalculation.
+
+| Field | Meaning |
+| --- | --- |
+| `path` | Updated schedule classified as `clear`, `buffer`, `recovered`, `repeated`, `persistent` or `late_onset`. The last value is reserved for first onset in week 26. |
+| `outlook` | First non-negative week after onset (`back` or null), `repeated` boolean, signed `closing` balance, `netOutWeeks` count, largest positive weekly net outflow through the trough (`drain`, zero if absent) and `drainWeek` or null. Amounts in VND. |
+| `alternatives` | Zero to three other eligible trials. Each starts from the updated schedule without applying the primary test. |
+| `checks` | Three ordered objects with `topic` (receipts, payments or coverage), `vi` and `en`. The first question is also in `questions`. No customer message is sent. |
+
 
 **Example · SME1091 after a week 4 outflow**
 

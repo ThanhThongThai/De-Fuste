@@ -64,6 +64,12 @@ def test_followup_uses_the_actual_event_not_the_critical_payment(live,monkeypatc
     assert second['turn']['facts']['radar_trial_need']['value']==first['turn']['facts']['radar_previous']['value']
     assert second['turn']['facts']['radar_delta']['value']==first['turn']['facts']['radar_delta']['value']
     assert 'critical' not in seen[5][0]['facts']
+    detail=seen[5][0]['facts']
+    assert 'radar_path' in detail and 'radar_drain' in detail
+    assert detail['radar_question_3']['value']==reviewed['checks'][2][language]
+    assert len([k for k in detail if k.startswith('radar_option_')])==3
+    assert 'radar_option_1' not in seen[2][0]['facts']
+    if en:assert_english_evidence(second['turn'])
     after=store.get(CASE)
     for ask in (question,('Which payment did you just move, from which week and to which week?' if en else
                           'Bạn vừa lùi khoản nào, bao nhiêu tiền, từ tuần nào đến tuần nào? So với lúc chưa thêm khoản chi 300 triệu, con số cần chuẩn bị thay đổi thế nào?')):

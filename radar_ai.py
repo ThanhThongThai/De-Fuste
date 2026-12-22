@@ -126,12 +126,13 @@ def _review(i,ticket,created):
         payload=probes.context(f,event)
     chosen=probes.choose(f,event,payload)
     if chosen.get('mode')!='GPT':return None
-    trial=probes.calculate(f,event,chosen['tool'])
+    trials=probes.compare(f,event,chosen['tool'])
     with store.LOCK:
         if not _snapshot(i,ticket,created):return None
-    answer=probes.interpret(payload,trial)
+    answer=probes.interpret(payload,trials)
     if answer.get('mode')!='GPT':return None
-    return dict(trial=trial,timing=answer['timing'],effect=answer['effect'],
+    return dict(trial=trials[0],alternatives=trials[1:],timing=answer['timing'],effect=answer['effect'],
+                outlook=probes.outlook(f),path=answer['path'],checks=answer['checks'],
                 previousFirst=event['previousFirst'],questions=answer['questions'])
 
 
