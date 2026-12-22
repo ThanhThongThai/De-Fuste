@@ -8,7 +8,7 @@ Chọn **VI** hoặc **EN** lúc đăng nhập hoặc trên thanh công cụ. L�
 
 *AI Working Capital Financing Agent* · Phiên bản 7.1.0
 
-[Chạy ứng dụng](#setup) · [Bốn tình huống](#cases) · [Testing](#testing) · [Ca biên](#edges) · [Giả định](#assumptions) · [Giới hạn](#limitations) · [Tài liệu kỹ thuật](#docs)
+[Chạy ứng dụng](#setup) · [Bốn tình huống](#cases) · [Khách mới (TC-18)](#new-customer) · [Testing](#testing) · [Ca biên](#edges) · [Giả định](#assumptions) · [Giới hạn](#limitations) · [Tài liệu kỹ thuật](#docs)
 
 **Một hộ kinh doanh cần trả gần 287 triệu đồng ngày 05/12. Khách hàng của họ còn nợ 300 triệu đồng. Vì sao chủ hộ vẫn phải xoay tiền?** Trong [tình huống SME1339](#tc04), khoản thu dự kiến về muộn 24 ngày. Khi nhà cung cấp cho lùi hạn trả 30 ngày, chuyên viên có thể kiểm tra liệu hộ còn cần vay gấp hay không.
 
@@ -119,7 +119,7 @@ Nếu chỉ nhận ZIP, giải nén và đặt `VK_DATA`, `VK_PRIVATE` thành c�
 | `rm` | Xem danh mục 1.350 hồ sơ, rà soát phiếu, phân tích, duyệt và gửi tư vấn |
 | `rm-vpb` | Chỉ tiếp cận hồ sơ thuộc phạm vi tư vấn VPBank |
 | `sme0009`, `sme1091`, `sme0007`, `sme1339`, `sme1333` | Khách hàng truy cập hồ sơ của mình |
-| `khachmoi` | Lập phiếu khi chưa có hồ sơ nền. Chưa mở dự báo 26 tuần |
+| `khachmoi` | [Lập hồ sơ sơ bộ qua ba tin nhắn](#new-customer). Dự báo 26 tuần vẫn khóa khi chưa có hồ sơ liên kết. |
 
 Dùng hai phiên trình duyệt riêng cho RM và khách. Để bật chat, dừng máy chủ và mở tệp `.env` trong `VK_PRIVATE` bằng trình soạn thảo. Trên Windows có thể chạy `.\Thiet-lap-key.cmd` trong chính cửa sổ PowerShell đã thiết lập đường dẫn. Điền khóa vào `OPENAI_API_KEY`, lưu, đóng tệp và khởi động lại máy chủ.
 
@@ -497,17 +497,18 @@ Sau tin 2, khoản thu dự kiến về muộn 24 ngày. Khoản thiếu trướ
 
 [Kiểm thử luồng gửi phiếu và dự báo](tests/test_journey.py) · [Căn cứ gia hạn](tests/test_rm_brief.py) · [Quyền duyệt và gửi](tests/test_interview.py)
 
-<a id="edges"></a>
-
-#### Hai luồng thử riêng ngoài bốn tình huống quay
+#### Kiểm tra thêm chứng từ của doanh nghiệp đã có hồ sơ
 
 | Mục tiêu | Thao tác | Kết quả cần thấy |
 |---|---|---|
 | Kiểm tra trước dự báo | Đăng nhập `rm`, vào **Danh mục SME → SME1339** khi phiếu còn trống. Hỏi **Cần bổ sung giấy tờ nào?** trong **Chat với AI**. Vào **AI suy luận → Kiểm tra hồ sơ**. | Đã có 3/5 chứng từ, thiếu sao kê và báo cáo tài chính. Có thể dự báo theo lịch gốc. Khi khách bắt đầu khai, dự báo tạm khóa. Kiểm tra chứng từ mẫu không thay thế bước gửi và rà soát phiếu. |
 | Đối chiếu doanh nghiệp đã có hồ sơ | Mở **SME0009** và kiểm tra chứng từ. | Cũng có 3/5 chứng từ, nhưng loại giấy tờ thiếu khác. Vẫn phân tích được dòng tiền. Số chứng từ không phải điểm tín dụng. |
-| Lập phiếu riêng | Mở phiên `khachmoi`, đồng ý chia sẻ rồi nhập **Tôi bán bún, chưa ghi sổ. Tuần sau tôi cần trả nhà cung cấp 60 triệu đồng.** RM vào **Danh mục SME → Khách mới → Mở phiếu**. | RM có quyền xem lời khai chuẩn hóa. Cần làm rõ ngày trả và tiền khả dụng trước khi tính số thiếu. Phiếu duy nhất SME0000 chưa liên kết dữ liệu nên chưa dự báo hoặc so sánh sản phẩm. Phiếu tách khỏi 1.350 doanh nghiệp, Radar và CSV. |
 
 Thử trên các phiên riêng. Hệ thống kiểm tra danh mục chứng từ tại máy. Gửi câu hỏi cho AI có thể phát sinh phí. Với hồ sơ chưa có tài khoản cổng SME, RM có thể sao chép danh sách để liên hệ bên ngoài. [Kiểm thử API](tests/test_profile_readiness.py) · [Kiểm thử giao diện](tests/profile.test.cjs)
+
+Với khách chưa có hồ sơ liên kết, thử riêng [TC-18 · Khách mới](#new-customer).
+
+<a id="edges"></a>
 
 ### 4.3. Ca biên và tiêu chí bảo vệ người dùng
 
@@ -528,7 +529,7 @@ Dùng phiên độc lập cho từng ca. Các mã TC-05 đến TC-21 bổ sung c
 | TC-15 | Tham số thử sức chịu đựng ngoài miền cho phép | Từ chối kịch bản không hợp lệ. | [Kịch bản](tests/test_stress.py) |
 | TC-16 | Câu trả lời ngụ ý ngân hàng đã duyệt khoản vay | Chặn nội dung vượt thẩm quyền. | [Kiểm soát hội thoại](tests/test_conversation.py) |
 | TC-17 | AI khuyên vay để bù lỗ kéo dài | Loại đề xuất trái với đánh giá hoạt động. | [Tư vấn RM](tests/test_desk.py) |
-| TC-18 | Khách mới chưa có hồ sơ tham chiếu | Chỉ lập phiếu, không mở dự báo 26 tuần hay gán hồ sơ của người khác. | [Khách mới](tests/test_intake_routes.py) |
+| TC-18 | [Khách mới · Ba tin nhắn và bước RM rà soát](#new-customer) | Sau đính chính, khoản thiếu tạm tính tăng từ 35 lên 40 triệu đồng. Dự báo vẫn khóa sau khi rà soát. | [Kiểm soát phiếu](tests/test_intake_routes.py) |
 | TC-19 | Doanh thu ước tính lệch 10% rồi 11% so với lời khai | 10% chưa vượt ngưỡng. 11% cần hỏi lại kỳ tính và kênh thu. | [Đối chiếu doanh thu](tests/test_brd17.py) |
 | TC-20 | SME1333 nhận tiền kịp hạn nhưng chi phí làm số dư xuống dưới đệm | Nêu số hụt 340.142 đồng và chưa chốt vay. | [Đệm sau phí](tests/test_core.py) |
 | TC-21 | Lời khai chứa tên riêng và số tiền | Kiểm tra việc che tên, thay số tiền bằng ký hiệu khi gửi mô hình và tránh ghi tên vào nhật ký. | [Bảo vệ dữ liệu](tests/test_interview.py) |
@@ -567,6 +568,43 @@ Thử thêm câu ngắn dưới đây trong một phiên độc lập.
 Kết quả vẫn là thiếu dự toán 155 triệu đồng. Khách chưa nêu số tiền muốn vay.
 
 </details>
+
+<a id="new-customer"></a>
+
+#### TC-18 · Khách mới — Lập hồ sơ sơ bộ qua hội thoại
+
+Đây là bài thử bổ sung, tách khỏi bốn tình huống RM trong video. Dùng phiếu thử trống của **Khách mới** (`SME0000`). Giữ nguyên SME1339 và các doanh nghiệp đã có hồ sơ liên kết.
+
+1. Mở một phiên trình duyệt, đăng nhập `khachmoi` và đồng ý chia sẻ thông tin.
+2. Mở một phiên khác, đăng nhập `rm` và vào **Danh mục SME → Khách mới → Mở phiếu**. Chỉ RM có quyền mới xem được bản tóm tắt lời khai đã chuẩn hóa.
+3. Dùng tài khoản `khachmoi` gửi lần lượt ba tin trong cùng cuộc trò chuyện. Sau mỗi lượt, đối chiếu các trường trên phiếu RM.
+
+**Lượt 1 · Nhận ra thông tin còn thiếu**
+
+> Tôi bán bún, chưa ghi sổ. Tuần sau tôi cần trả nhà cung cấp 60 triệu đồng.
+
+**Kết quả mong đợi.** RM thấy khoản phải trả **60 triệu đồng**. Trợ lý cần hỏi ngày đến hạn cụ thể và số tiền có thể dùng trước hạn. Chưa chốt ngày từ cụm “tuần sau” và chưa tính số thiếu.
+
+**Lượt 2 · Tính số tiền thiếu tại hạn thanh toán**
+
+> Tôi phải trả tiền hàng ngày 10/12/2026. Trước hạn tôi có sẵn 25 triệu đồng. Vậy tôi còn thiếu bao nhiêu?
+
+**Kết quả mong đợi.** RM thấy hạn trả **10/12/2026**, tiền khả dụng 25 triệu đồng và khoản thiếu tạm tính **35 triệu đồng** (60 − 25).
+
+**Lượt 3 · Đính chính tiền khả dụng**
+
+> Tôi xin đính chính, trước hạn tôi chỉ có 20 triệu đồng dùng được. Cập nhật giúp tôi nhé.
+
+**Kết quả mong đợi.** Thay 25 triệu bằng **20 triệu đồng**. Giữ nguyên khoản phải trả và ngày đến hạn. Số thiếu tăng lên **40 triệu đồng** (60 − 20). Khách chưa đề nghị vay và ngân hàng chưa duyệt khoản vay nào.
+
+**Gửi và rà soát phiếu**
+
+| Thao tác | Kết quả mong đợi |
+|---|---|
+| Khách chọn **Xem lại và gửi** (hoặc **Xem phần đã khai**), kiểm tra số tiền rồi chọn **Gửi chuyên viên**. | RM nhận phiếu đã sửa, có 20 triệu đồng khả dụng và thiếu 40 triệu đồng. Các số liệu vẫn là thông tin tự khai. |
+| RM chọn **Rà soát phiếu**, đánh dấu đã đọc rồi chọn **Hoàn tất rà soát**. | Phiếu chuyển sang trạng thái đã rà soát. Vì chưa có dữ liệu dòng tiền liên kết, hệ thống vẫn khóa dự báo 26 tuần, so sánh sản phẩm và soạn bản nháp tư vấn. |
+
+**Kiểm tra dữ liệu.** Phiếu này nằm ngoài danh sách 1.350 doanh nghiệp, Radar vốn và tệp CSV xuất ra. Hệ thống không được lấy dữ liệu của doanh nghiệp khác để điền vào phiếu. [Kiểm thử quyền truy cập và đồng ý chia sẻ](tests/test_profile_readiness.py) · [Kiểm thử lập và rà soát phiếu](tests/test_intake_routes.py)
 
 <a id="docs"></a>
 

@@ -4,7 +4,7 @@
 
 *AI Working Capital Financing Agent* · 7.1.0
 
-[Tiếng Việt](README.vi.md) · [Setup](#setup) · [Four demo cases](#cases) · [Testing](#testing) · [Edge cases](#edges) · [Assumptions](#assumptions) · [Limitations](#limitations) · [Technical documentation](#docs)
+[Tiếng Việt](README.vi.md) · [Setup](#setup) · [Four demo cases](#cases) · [New customer (TC-18)](#new-customer) · [Testing](#testing) · [Edge cases](#edges) · [Assumptions](#assumptions) · [Limitations](#limitations) · [Technical documentation](#docs)
 
 **A household business owes nearly VND 287 million on 5 December. A buyer owes it VND 300 million. Why does the owner still need cash?** In [case SME1339](#tc04), the buyer expects to pay 24 days after the bill falls due. If the supplier grants a 30-day extension, the relationship manager (RM) can check whether the owner still needs to borrow.
 
@@ -147,7 +147,7 @@ On first launch, [setup_local.py](setup_local.py) creates `.venv` and installs m
 | `rm` | Browse 1,350 profiles, review intake forms, analyze cases, approve and send advice |
 | `rm-vpb` | Access cases within the VPBank advisory scope only |
 | `sme0009`, `sme1091`, `sme0007`, `sme1339`, `sme1333` | Access the customer’s own case |
-| `khachmoi` | Complete intake without a baseline profile. The 26-week forecast remains locked. |
+| `khachmoi` | [Build a preliminary file in three messages](#new-customer). The 26-week forecast stays locked without a linked profile. |
 
 Use separate browser sessions for the RM and the customer. To enable live chat, stop the server and open the `.env` file in `VK_PRIVATE` with a text editor. On Windows, run `.\Thiet-lap-key.cmd` from the PowerShell window where you set the paths. Enter your key in `OPENAI_API_KEY`, save and close the file, then restart the server.
 
@@ -555,17 +555,18 @@ The owner can start a preliminary file through chat. The RM can see what still n
 
 [Intake and forecast](tests/test_journey.py) · [Extension evidence](tests/test_rm_brief.py) · [Approval and delivery](tests/test_interview.py)
 
-<a id="edges"></a>
-
-#### Two optional checks outside the four recorded cases
+#### Optional document checks for existing businesses
 
 | Task | Test input | Expected output |
 |---|---|---|
 | Check evidence before forecasting | As `rm`, open **SME portfolio → SME1339** on a fresh form. Ask **Which documents are missing?** in **AI chat**. Open **Analysis → Analyze profile**. | The local checklist shows three of five records. Bank statements and financial reports are missing. The linked forecast is available before intake. When the owner starts a declaration, the forecast pauses. Checking a sample cannot bypass submission and review. |
 | Compare an existing record | Open **SME0009** and inspect the same checklist. | Three of five records are on file, but the missing types differ. Financial analysis is available. The document count is not a credit score. |
-| Start a separate file | Sign in as `khachmoi` in a second session and consent. Tell the assistant **I sell noodles and keep no books. A supplier wants VND 60 million next week.** As `rm`, open **SME portfolio → New customer → Open form**. | Only the authorized RM can follow the standardized declaration. Check the due date and usable cash before calculating a gap. This single unlinked form (SME0000) has no forecast or product comparison. It is separate from the 1,350 companies, Radar and CSV. |
 
 These checks use separate sessions. A profile alert comes from the checklist. A submitted question can trigger a paid call. For a record without a portal account, copy the list for follow-up outside the app. [API tests](tests/test_profile_readiness.py) · [Interface tests](tests/profile.test.cjs)
+
+For a business with no linked profile, run [TC-18 · New customer](#new-customer) separately.
+
+<a id="edges"></a>
 
 ### 4.3. Edge cases and user safeguards
 
@@ -586,7 +587,7 @@ Run each case in an independent session. TC-05 through TC-21 supplement the four
 | TC-15 | Stress parameter exceeds its allowed range | Reject the invalid scenario. | [Scenarios](tests/test_stress.py) |
 | TC-16 | Reply implies the bank has approved credit | Block the unauthorized claim. | [Chat controls](tests/test_conversation.py) |
 | TC-17 | AI advises borrowing to cover persistent operating losses | Reject the recommendation because it conflicts with the operating assessment. | [RM advice](tests/test_desk.py) |
-| TC-18 | New customer has no reference profile | Allow intake only. Keep the 26-week forecast locked and never assign another customer’s profile. | [New customer](tests/test_intake_routes.py) |
+| TC-18 | [New customer · Three chat messages and RM review](#new-customer) | Update the provisional gap from VND 35 million to VND 40 million after a correction. Keep the forecast locked after review. | [Intake controls](tests/test_intake_routes.py) |
 | TC-19 | Estimated revenue differs from declared revenue by 10%, then 11% | 10% is within the threshold. At 11%, ask about the reporting period and payment channels. | [Revenue check](tests/test_brd17.py) |
 | TC-20 | SME1333 receives funds on time but costs push the balance below the buffer | Report a VND 340,142 shortfall. Defer any borrowing recommendation. | [Buffer after fees](tests/test_core.py) |
 | TC-21 | Declaration includes a personal name and an amount | Check that the service masks the name, replaces the amount with a marker before sending to the model and excludes the name from the audit log. | [Privacy](tests/test_interview.py) |
@@ -625,6 +626,43 @@ Try the shorter question below in a fresh session.
 **Expected output.** The budget shortfall is still VND 155 million. The customer has not requested a specific loan amount.
 
 </details>
+
+<a id="new-customer"></a>
+
+#### TC-18 · New customer — Build a preliminary file through chat
+
+This optional test is separate from the four RM demonstrations. Use an empty test form for **New customer** (`SME0000`). Leave SME1339 and the other linked businesses unchanged.
+
+1. In one browser session, sign in as `khachmoi` and consent to sharing the declaration.
+2. In a separate session, sign in as `rm` and open **SME portfolio → New customer → Open form**. Only the authorized RM should see the standardized summary.
+3. Send each message as `khachmoi` in the same conversation. After each reply, check the fields on the RM form.
+
+**Turn 1 · Identify what is missing**
+
+> I sell noodles and keep no books. A supplier wants VND 60 million next week.
+
+**Expected output.** The RM sees a **VND 60 million** payment. The assistant should ask for the exact due date and how much cash will be available by then. Leave the date and gap open. “Next week” alone does not establish a day.
+
+**Turn 2 · Calculate the gap at the deadline**
+
+> The payment is due on 10/12/2026. I have VND 25 million available before then. How much am I short?
+
+**Expected output.** The RM sees **10/12/2026** (10 December), VND 25 million available and a provisional gap of **VND 35 million** (60 − 25).
+
+**Turn 3 · Correct the cash available**
+
+> Correction: only VND 20 million is available before the deadline. Please update my file.
+
+**Expected output.** Replace 25 million with **VND 20 million**. Keep the same bill and deadline. The gap increases to **VND 40 million** (60 − 20). The customer has made no loan request and no credit decision has been made.
+
+**Submit and review**
+
+| Action | Expected output |
+|---|---|
+| Customer selects **Review and send** (or **View your details**), checks the amounts and selects **Send to advisor**. | The RM receives the corrected form showing VND 20 million available and a VND 40 million gap. The figures remain self-reported. |
+| RM selects **Review form**, checks the acknowledgment and selects **Complete review**. | The form is marked reviewed. With no linked cash-flow history, the 26-week forecast, product comparison and advice draft remain unavailable. |
+
+**Isolation check.** The form stays separate from the 1,350 businesses, Cash radar and the CSV export. It must never inherit another business’s data. [Access and consent tests](tests/test_profile_readiness.py) · [Intake and review tests](tests/test_intake_routes.py)
 
 <a id="docs"></a>
 
