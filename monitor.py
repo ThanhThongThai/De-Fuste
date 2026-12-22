@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import logging
 import engine as e
-import store,journey
+import store,journey,interview
 from fastapi import HTTPException
 
 _last=None
@@ -18,12 +18,36 @@ def signature():
         return stat.st_mtime_ns,stat.st_size,stat.st_ino
     return (stamp(e.DATA),stamp(Path(str(e.DATA)+'-wal')))
 
-def invalidate_result(i,st,reason):
-    """Changing inputs invalidates the snapshot. No tool call or new review here."""
+def screen(i,st):
+    """Consent and intake gates apply to the background monitor as well as the UI."""
+    if i not in e.CASES or not st.get('consent') or interview.locked(i,st):
+        return None
+    return e.screen_cash(i,st.get('changes',()))
+
+def signal(i,st):
+    """Small RM projection. Old alerts without a trustworthy comparison have no delta."""
+    now=screen(i,st)
+    if not now:return None
+    alert=st.get('alert') or {}
+    event=alert.get('radar') or {}
+    before=event.get('previousNeed') if event.get('need')==now['need'] else None
+    return dict(**now,kind=event.get('kind','source' if alert else 'baseline'),
+                week=event.get('week'),amount=event.get('amount'),entryKind=event.get('entryKind'),
+                when=alert.get('when'),previousNeed=before,
+                delta=now['need']-before if before is not None else None)
+
+def invalidate_result(i,st,reason,previous,kind='source',entry=None):
+    """Only screen the new cash path. Never rerun advice, approval or delivery."""
     board=(st.get('run') or {}).get('board') or {}
     st['limits']=None if st.get('thread') else board.get('limits',st.get('limits'))
     st.update(thread=[],request=None,run=None,financials=None,draft=None,sent=None,
               alert=dict(reason=reason,when=store.now(),seen=False))
+    current=screen(i,st)
+    if current:
+        event=dict(kind=kind,previousNeed=previous,need=current['need'])
+        if entry:
+            event.update(week=entry['week'],amount=entry['amount']*e.M,entryKind=entry['kind'])
+        st['alert']['radar']=event
     journey.discard(case=i)
 
 def adjust(u,i,st,kind,week,amount):
@@ -40,14 +64,17 @@ def adjust(u,i,st,kind,week,amount):
         changes.append(x)
         prefix=''
     desc=prefix+('Thêm thu' if x['kind']=='income' else 'Thêm chi')+f" tuần {x['week']} · "+e.money(x['amount']*e.M)
+    previous=screen(i,st)
+    if not previous:raise HTTPException(409,'Chưa thể rà soát dòng tiền của hồ sơ này.')
     try:
         e.ADJUSTMENTS[i]=st['changes']=changes
         e.invalidate()
-        invalidate_result(i,st,desc)
+        invalidate_result(i,st,desc,previous['need'],kind,x)
         with store.connect() as db:
             store.write_state(db,u,i,st,'Cập nhật dữ liệu · chờ phân tích',desc)
     except Exception:
         e.ADJUSTMENTS[i]=old
+        e.forget_screen(i)
         e.invalidate()
         raise
 
@@ -76,12 +103,20 @@ def reload_snapshot(start=False):
                     known={r['id']:r for r in db.execute('SELECT * FROM fingerprints')}
                     e.ADJUSTMENTS.clear()
                     e.ADJUSTMENTS.update({i:s['changes'] for i,s in states.items() if s.get('consent') and s.get('changes')})
+                    # Capture only the previous need, never a client-supplied estimate.
+                    # At startup the file may have changed while the service was down.
+                    before={}
+                    if not start:
+                        for i in e.CASES:
+                            if i in known and (prior_screen:=screen(i,states[i])):
+                                before[i]=prior_screen['need']
                     e.install(data)
                     products=store.digest(store.dump(e.PRODUCTS))
                     updates=[]
                     for i in e.CASES:
                         st=states[i]
                         if not st['consent']:continue
+                        screen(i,st)
                         inputs=[products]+[data[k].get(i,[]) for k in FINANCIAL_SOURCES]
                         digest=store.digest(store.dump(inputs))
                         prior=known.get(i)
@@ -91,7 +126,8 @@ def reload_snapshot(start=False):
                         migrated=prior and any(prior['stamp']==store.digest(store.dump(inputs+[link]))
                                                for link in ([],True))
                         if prior and not migrated:
-                            invalidate_result(i,st,'Dữ liệu nguồn SQLite đã thay đổi')
+                            prior_data=(st.get('alert') or {}).get('radar') or st.get('financials') or {}
+                            invalidate_result(i,st,'Dữ liệu nguồn SQLite đã thay đổi',before.get(i,prior_data.get('need')))
                             store.write_state(db,SYSTEM,i,st,'Dữ liệu thay đổi','SQLite · chờ phân tích')
                         updates.append((i,digest,'{}'))
                     db.executemany('INSERT OR REPLACE INTO fingerprints VALUES (?,?,?)',updates)

@@ -33,6 +33,7 @@ TOOLS={
 }
 FUNCTIONS=[dict(type='function',name=k,description=v,strict=True,parameters=dict(type='object',properties={},required=[],additionalProperties=False)) for k,v in TOOLS.items()]
 WORDS={agent.norm(w) for w in agent.WORDS}|conversation.VOCAB|set("""
+funding changed verify
 ho doi y gio doi cai it ton hon van loi dang bo ra chot nao khong tung tai sai lai doi y nen dung kho chiu sep muon ngan hang khach chiu mat them neu the thi co gi thay doi vi sao so voi luc nay truoc do thay bang chi lay duoc ngay con bao nhieu mot hai ba bon nam sau bay tam chin muoi
 mb vpbank vpb techcombank vcb tcb san pham doi thu nha cung cap no phai tra bao thanh toan the chap tin chap ton kho ban chiu nhap hang
 lai rong loi nhuan gop doanh nghiep van hanh kinh doanh cu moi phan bo chi phi tuan dinh day cham tre dieu kien dua nhap canh bao vay giup
@@ -138,6 +139,29 @@ def plan(i,st,q,last):
                           'amount':lambda:money(v*1_000_000),'rate':lambda:pct(v/100)}[k]())
     return dict(tool=tool,args=a,carry=carry,prior=last,route=response['mode'],query=data['query'],history=data['previous'],scope=data['scope'],industry=data['industry'])
 
+def radar_evidence(f,st,value):
+    """Use only the current case revision. No free-form alert text or customer IDs."""
+    signal=monitor.signal(f['id'],st)
+    if not signal or signal['kind']=='baseline' or signal['need']!=f['need']:return
+    en=lang.english()
+    source='Cash radar · current case revision' if en else 'Radar vốn · phiên bản hồ sơ hiện tại'
+    if signal['entryKind'] in ('income','expense'):
+        income=signal['entryKind']=='income'
+        label=('Inflow' if income else 'Outflow') if en else ('Khoản thu' if income else 'Khoản chi')
+        if signal['kind']=='undo':
+            label=('Reversed entry · ' if en else 'Hoàn tác · ')+label
+        week=('week ' if en else 'tuần ')+str(signal['week'])
+        event=label+' · '+week+' · '+lang.evidence(money(signal['amount']))
+    else:
+        event='Reference data changed' if en else 'Dữ liệu tham chiếu đã thay đổi'
+    value('radar_event','Last change' if en else 'Thay đổi gần nhất',event,source)
+    if signal['previousNeed'] is None:return
+    value('radar_previous','Previous funding need' if en else 'Nhu cầu vốn trước thay đổi',
+          money(signal['previousNeed']),source)
+    delta=signal['delta']
+    signed=('+' if delta>0 else '')+money(delta)
+    value('radar_delta','Change in funding need' if en else 'Chênh lệch nhu cầu vốn',signed,source)
+
 def cards_for(f,run,st,plan,last):
     """Build typed, client-rendered blocks and an allowlist for the writer."""
     i=f['id']; b=run['board']; best=b.get('best') or {}
@@ -155,6 +179,8 @@ def cards_for(f,run,st,plan,last):
     amt('deficit','Thiếu thực tế lớn nhất',f['deficit'],'Phần âm của số dư cuối tuần thấp nhất, chưa tính đệm')
     amt('buffer','Đệm an toàn',f['buffer'],'Lớn hơn giữa 30 triệu và 14/30 chi phí vận hành tháng, làm tròn nghìn')
     amt('need','Vốn cần chuẩn bị',f['need'],'Đệm trừ số dư thấp nhất, tối thiểu bằng 0, làm tròn lên triệu. Chưa phải mức vay.')
+    if st.get('alert') and tool in ('forecast','assess','risk'):
+        radar_evidence(f,st,value)
     value('first','Bắt đầu âm','tuần '+str(f['first']) if f['first'] else 'không âm')
     value('duration','Tổng thời gian âm',str(f['negative'])+' tuần')
     value('back','Dương trở lại hoặc về 0','tuần '+str(f['back']) if f['back'] else ('chưa phục hồi trong kỳ' if f['first'] else 'không có tuần âm'))
@@ -365,6 +391,26 @@ def check_recovery_claim(line,facts):
                 or re.search(r'\b(?:se |da |doanh nghiep )(?:hoi phuc|phuc hoi) hoan toan\b',claim)):
             raise ValueError('cut conflict')
 
+def check_radar_claim(text,facts):
+    """A funding delta is signed, applies to one revision and is never an offer."""
+    for clause in re.split(r'[.!?;\n]',agent.norm(text)):
+        if not re.search(r'\[(?:radar_\w+|need)\]',clause):continue
+        if re.search(r'\b(?:borrow(?:ing)?|lend(?:ing)?|loan(?: amount)?|credit limit|approved for|vay|han muc|duyet)\b'
+                     r'[^,.[\]]{0,42}\[(?:radar_\w+|need)\]',clause):
+            raise ValueError('unverified')
+        if re.search(r'\b(?:from|tu)\s+\[need\].*?\b(?:to|den|len|xuong|con)\s+\[radar_previous\]',clause):
+            raise ValueError('wrong direction')
+        if '[radar_delta]' not in clause and '[radar_previous]' not in clause:continue
+        sign=facts['radar_delta']['value'][:1]
+        rise=r'\b(?:tang|increas\w*|rose|risen|grew|higher|went up|up (?:by|to))\b'
+        fall=r'\b(?:giam|decreas\w*|fell|fallen|drop\w*|declin\w*|lower|went down|down (?:by|to))\b'
+        flat=r'\b(?:khong doi|khong thay doi|unchanged|no change|did not change|stayed flat)\b'
+        if re.search(r'\b(?:by|tang them|giam di)\s*\[radar_previous\]',clause):
+            raise ValueError('unverified')
+        if ((sign!='+' and re.search(rise,clause)) or (sign!='-' and re.search(fall,clause))
+                or (sign in ('+','-') and re.search(flat,clause))):
+            raise ValueError('wrong direction')
+
 def validate_answer(o,p):
     facts=p['facts']
     recovery=p.get('tool')=='recovery' and 'cutresult' in facts
@@ -391,8 +437,10 @@ def validate_answer(o,p):
         en_claim=re.sub(r"\b(?:avoid|do not|should not|shouldn't|cannot|don't|no need to) (?:recommend )?(?:borrowing|borrow|take (?:out )?a loan)\b","",normalized)
         if p.get('loss') and re.search(r'\b(?:should|could|can|must|recommend|need to|advisable to) (?:borrow(?:ing)?|take (?:out )?a loan|use (?:a loan|credit))|\bborrow (?:now|more|to cover)\b',en_claim):
             raise ValueError('loss')
-        if re.search(r'\b(?:borrow|loan of|approved for|credit limit)\s*\[(?:need|deficit|gap|buffer)\]',agent.norm(s)):
+        if re.search(r'\b(?:borrow|loan of|approved for|credit limit)\s*\[(?:need|deficit|gap|buffer|radar_\w+)\]',agent.norm(s)):
             raise ValueError('unverified')
+        if 'radar_event' in facts or any(k.startswith('radar_') for k in keys):
+            check_radar_claim(s,facts)
         if recovery:check_recovery_claim(' '.join(agent.norm(s).split()),facts)
         return re.sub(r'\[([a-z0-9_]+)\]',lambda m:lang.evidence(facts[m[1]]['value']),s).strip(),keys
     lead,lead_refs=render(o['lead'],450)
@@ -470,6 +518,8 @@ def write(p,result,f,*,repair=False):
     if facts:
         schema=obj(lead=STRING,reasoning=dict(type='array',items=obj(text=STRING,refs=dict(type='array',items=dict(type='string',enum=list(facts))))),ask=STRING)
     instruction=WRITE
+    if 'radar_event' in facts:
+        instruction+='\nRadar: [radar_event] là thay đổi đầu vào, [need] là nhu cầu hiện tại gồm đệm. Nếu được hỏi về biến động, nêu [radar_previous] và [radar_delta] có dấu khi có căn cứ. Không suy diễn số cũ khi thiếu. Không cộng lại khoản đã ghi, không coi nhu cầu là khoản vay. Gợi ý điều RM cần xác minh trước.'
     if p['tool']=='capacity':
         instruction+='\nĐánh giá dòng tiền theo ngày và lịch trả, không xếp hạng người vay. Hãy nêu vướng mắc quan trọng nhất, phân biệt đầu tuần và ngay ngày chi. Chỉ dùng số trong [key]. Dữ liệu sổ phải thu chưa chắc đã về, không cộng vào dự báo lần nữa. Nếu chưa có lịch nợ cũ, không suy diễn khả năng chi trả.'
         data['gaps']=result['extra']['capacity']['warnings'][:4]

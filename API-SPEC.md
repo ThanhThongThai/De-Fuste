@@ -4,6 +4,7 @@
 
 | Version | Date | Author | Change |
 |---|---|---|---|
+| Cash radar | 22 Dec 2026 | De Fuste | RM screening, change alerts and adjustment units |
 | English edition | 22 Dec 2026 | De Fuste | Request language and bilingual chat behavior |
 | 1.1 | 21 Dec 2026 | De Fuste | Clarified chat access, assumption transfer and intake submission in v6 |
 | 1.0 | 20 Dec 2026 | De Fuste | First edition checked against `app.py` and `openapi.json` for MVP 7.1.0 |
@@ -88,7 +89,7 @@ Sign in with a demo account and receive a session cookie.
 
 ### 2. Open a case
 
-Select the working case and read its current state. Opening a case does not run a forecast.
+Select the working case and read its current state. Opening a case can show a preliminary cash flow estimate to the RM without starting a full analysis.
 
 **Request**
 
@@ -153,8 +154,50 @@ Select the working case and read its current state. Opening a case does not run 
 | intake | object | No | Intake form state (section 4). |
 | docs | array | No | Documents and their status. |
 | run, draft | object or null | No | Valid analysis and draft advice. |
+| signal | object or null | No | [Preliminary cash flow estimate for the RM](#radar). |
 
 * Without consent, the response contains only `id`, `rev`, `consent`, `grantedBy` and `grantedAt`. Financial data remain hidden while intake awaits RM review.
+
+<a id="radar"></a>
+
+#### 2.1. RM cash flow alerts
+
+For a consenting, in-scope case with an unlocked 26-week schedule, `GET /api/portfolio` returns a `signal` on the row. The same object is available to the RM in the open case state, including `GET /api/current`. Treat a missing or null signal as unavailable. Customers never receive it.
+
+The local screen can return `signal.need` while the row still has `cat="pending"` and `need=null`. Top-level portfolio amounts and counts of completed analyses use saved results only. Screening neither requests a model response nor authorizes a recommendation.
+
+| Signal field | Meaning |
+|---|---|
+| `asof`, `when` | Forecast reference date (YYYY-MM-DD) and change timestamp (UTC, null for baseline). |
+| `first`, `negative` | First negative week (1–26 or null) and number of negative weeks (0–26). |
+| `deficit`, `buffer`, `need` | Cash shortfall, safety buffer and projected funding need rounded up to the next million, all in VND. |
+| `previousNeed`, `delta` | Previous projection and signed change in VND (`need − previousNeed`). Both are null when there is no comparable estimate. |
+| `cat` | Screening category (`urgent`, `soon`, `loss` or `stable`). |
+| `kind`, `entryKind` | Origin (`baseline`, `source`, `expense`, `income` or `undo`) and underlying adjustment (`expense`, `income` or null). |
+| `week`, `amount` | Adjustment week and positive amount in VND. Both are null when there is no individual adjustment. |
+
+**Example · SME1091 after a week 4 outflow**
+
+Send `POST /api/adjust` with the current `id` and `rev`, `kind="expense"`, `week=4` and `amount=300`. The request uses **millions of VND**. The following excerpt from the response uses **VND**.
+
+```json
+{
+  "pendingAnalysis": true,
+  "signal": {
+    "kind": "expense",
+    "entryKind": "expense",
+    "week": 4,
+    "amount": 300000000,
+    "previousNeed": 4035000000,
+    "need": 4335000000,
+    "delta": 300000000,
+    "first": 3,
+    "negative": 8
+  }
+}
+```
+
+The change invalidates the previous analysis, draft and any approved or sent advice. `POST /api/ack` clears the unread alert and leaves the estimate available. To undo, send `POST /api/adjust` with the latest `id`, `rev` and `kind="undo"`. Undo restores the figures only. A completed analysis establishes the new baseline. A stale revision or an empty undo history returns 409.
 
 <a id="consent"></a>
 
@@ -449,6 +492,8 @@ Function 2. Check available cash before payment, a simulated loan schedule of on
 
 Function 2. The RM asks a question about the open case. The agent selects a tool. Financial figures come from the verified results.
 
+**Draft AI question** opens an editable question. Only the RM’s send action calls `/api/desk`. The server checks the open case and `rev` and supplies the available [Radar](#radar) figures to relevant tools. The request body takes no `signal` or client-supplied comparison. A successful financial question may save a fresh analysis if the RM lacks a current one.
+
 **Request**
 
 | Method | URL |
@@ -552,7 +597,7 @@ The RM decides whether to approve the text. Only the approving RM can send that 
 | POST | `/api/logout` | Signed in | — | `{ ok: true }` and cookie cleared |
 | GET | `/api/me` | Signed in | — | Account details as in section 1 |
 | GET | `/api/current` | Signed in | — | Open case state as in section 2 |
-| GET | `/api/portfolio` | RM | `group` = `all` or `demo` | Consenting profiles in scope with `id, name, cat, need, first, negative, rev, phase, waiting` |
+| GET | `/api/portfolio` | RM | `group` = `all` or `demo` | Consenting profiles in scope with `id, name, cat, need, first, negative, rev, phase, waiting, alert` and an optional [signal](#radar) |
 | GET | `/api/updates` | RM | `group` | `id → rev` mapping to refresh the list |
 | GET | `/api/export.csv` | RM | `group` | Masked CSV containing ID, category, first negative week, negative week count and need |
 | GET | `/api/history` | RM | — | Activity log with actor, timestamp, event and digest |
@@ -564,7 +609,7 @@ The RM decides whether to approve the text. Only the approving RM can send that 
 | POST | `/api/analysis/restore` | RM | `id, rev` | Reopened saved analysis |
 | POST | `/api/analysis/cancel` | RM | `id, rev` | Analysis stopped |
 | POST | `/api/early` | RM | `id, rev, early` | Cost and impact of early collection |
-| POST | `/api/adjust` | RM | `id, rev, kind` (`income`, `expense`, `undo`), `week` 1–26, `amount` | Reversible cash flow adjustment |
+| POST | `/api/adjust` | RM | `id, rev, kind` (`income`, `expense`, `undo`). For income and expenses, supply `week` 1–26 and `amount` 1–100,000 in millions of VND. | Updated case with a [fresh estimate](#radar) |
 | POST | `/api/ack` | RM | `id, rev` | Change alert acknowledged |
 | POST | `/api/exchange` | Both | `id, rev, action` (`ask`, `reply`, `attach`, `accept`, `return`, `cancel`), `topic` (`source`, `early`, `defer`, `owner`, `cut`), optional `reply` | Request and receive customer confirmation of assumptions |
 | POST | `/api/v6/chat` | Both | `id, rev, question, live=true` | Read-only answer, selected tool and sources |

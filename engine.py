@@ -71,10 +71,14 @@ def install(data):
         table.clear()
         table.update(data[k])
     invalidate()
+    _screens.clear()
 
 ALIASES={'SME1339':'Dịch vụ Bình Minh','SME0009':'Phân phối An Phát','SME1091':'Cơ khí Ánh Dương','SME1333':'Vận tải Gia An','SME0007':'Logistics Đông Á'}
 
 def forecast(opening, inflow, outflow, buffer):
+    return _balances(opening,inflow,outflow,buffer)
+
+def _balances(opening,inflow,outflow,buffer):
     if len(inflow)!=26 or len(outflow)!=26:
         raise ValueError("Cần đủ 26 tuần.")
     bal=opening
@@ -106,20 +110,51 @@ def profile(i):
 @synchronized
 def compute_forecast(i):
     """Rebuild directly from source rows for an explicit run."""
+    return dict(**_projection(i,ADJUSTMENTS.get(i,())),**profile(i))
+
+def _projection(i,changes):
+    """One cash-flow calculation for both screening and explicit analysis."""
     c=CASES[i]
     if [int(x['tuan']) for x in WEEKS[i]]!=list(range(1,27)):
         raise ValueError("Kỳ dự báo bị thiếu hoặc trùng.")
     flow=[int(x['thu_ky_vong_vnd']) for x in WEEKS[i]]
     expense=[int(x['chi_ky_vong_vnd']) for x in WEEKS[i]]
-    for x in ADJUSTMENTS.get(i,[]):
+    for x in changes:
         values=flow if x['kind']=='income' else expense
         values[x['week']-1]+=x['amount']*M
     initial=int(c["tien_kha_dung_vnd"])
     buffer=max(30*M,int(round(14/30*int(c['chi_phi_van_hanh_thang_vnd']),-3)))
-    f=forecast(initial,flow,expense,buffer)
+    f=_balances(initial,flow,expense,buffer)
     loss=D(c['chi_phi_van_hanh_tren_doanh_thu'])-D(c['loi_nhuan_gop_pct'])>D('0.005') and f['need']>int(c['chi_phi_van_hanh_thang_vnd'])
     cat='stable' if not f['need'] else 'loss' if loss or (f['first'] and not f['back']) else 'urgent' if f['first']==1 else 'soon'
-    return dict(**f,**profile(i),flow=flow,expense=expense,buffer=buffer,cat=cat,loss=loss)
+    return dict(**f,flow=flow,expense=expense,buffer=buffer,cat=cat,loss=loss)
+
+# One compact projection per case, cleared on source replacement. Never reused
+# by full analysis, product selection, customer views, drafting or approval.
+_screens={}
+
+@synchronized
+def screen_cash(i,changes):
+    key=tuple((x['kind'],x['week'],x['amount']) for x in changes)
+    cached=_screens.get(i)
+    if cached is None or cached[0]!=key:
+        f=_projection(i,changes)
+        summary_fields={k:f[k] for k in ('first','negative','cat','need','deficit','buffer')}
+        _screens[i]=(key,dict(summary_fields,asof=CASES[i]['ngay_danh_gia']))
+    return _screens[i][1].copy()
+
+@synchronized
+def forget_screen(i):
+    _screens.pop(i,None)
+
+@synchronized
+def sync_adjustments(i,entries):
+    """An RM on a second application process may have changed this case."""
+    if ADJUSTMENTS.get(i,[])==entries:return
+    if entries:ADJUSTMENTS[i]=entries.copy()
+    else:ADJUSTMENTS.pop(i,None)
+    forget_screen(i)
+    invalidate()
 
 def week_of(i,d):
     return next((k for k,x in enumerate(WEEKS[i],1) if x["ngay_bat_dau"]<=d<=x["ngay_ket_thuc"]),None)

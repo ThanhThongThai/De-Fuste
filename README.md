@@ -181,6 +181,12 @@ The forecast starts with usable cash. Week 1 runs from 3 to 9 December 2026. The
 
 For **SME0009**, the balance falls to −4,959,512,000. Adding the 345,848,000 buffer to the shortfall gives 5,305,360,000. Rounding up gives a **funding need of VND 5,306,000,000**. The RM must compare options and verify a repayment source before considering a loan recommendation.
 
+### Cash radar for RMs
+
+**Cash flow alerts** help the RM spot potential shortfalls before customers ask. When the source loads, the server screens 26 weeks of cash flows locally. Each RM sees only consenting cases within their scope. Screening skips unlinked customers and cases awaiting mandatory intake review.
+
+Radar prioritizes unread changes, then earlier shortfalls and larger needs. A case can show **Not analyzed** and still have a preliminary estimate. Only saved, current analyses count toward the portfolio total. When inputs change, Radar updates the estimate and compares it with the preceding need if available. Screening uses no AI calls and sends no messages. [Try a change in SME1091](#radar-check).
+
 ### Comparing options
 
 - **All providers.** Compare products across the market. When another bank ranks first, identify the best eligible VPBank alternative and the conditions under which it would be more attractive. Explain any lack of eligible VPBank options.
@@ -208,7 +214,7 @@ See [product rules](rules.py), [forecasts and pricing](engine.py), [combinations
 
 ### 4.1. Offline checks
 
-Across separate Windows runs, **1,227 Python tests** passed, including 735 checks against the official practice set. All **16 interface logic tests** passed. Chat tests used controlled responses in place of the model provider. Live model behavior remains unverified.
+Across separate Windows runs, **1,254 Python tests** passed, including 735 checks against the official practice set. All **21 interface logic tests** passed. Chat tests used controlled responses in place of the model provider. Live model behavior remains unverified.
 
 After completing setup, stop the server and keep the terminal where you set `VK_DATA`. Use Python from `.venv` or an existing environment with all [required libraries](requirements.txt).
 
@@ -346,6 +352,20 @@ Flag the **VND 18,935,821,000 discrepancy** between confirmed receivables in the
 If the buyer and supplier both agree and the invoices qualify, the business could reduce factoring by **62.38%** and save **VND 42,028,535 (42.27%)** compared with factoring alone.
 
 [Combined financing](tests/test_review.py) · [Early collection](tests/test_desk.py)
+
+<a id="radar-check"></a>
+
+**TC-02 · Check a change in Cash radar**
+
+Use the original SME1091 schedule and a separate test store (`VK_PRIVATE`). Changes affect all sessions sharing that store. Saving a change invalidates the previous analysis, draft and advice, including approved or sent advice. Undo restores the figures only.
+
+1. As `rm`, open **SME1091**. Confirm the original funding need of **VND 4,035,000,000**. To watch the change separately, keep **Cash radar** visible in a second browser session signed in as `rm-vpb`.
+2. Choose **Case tools → Update figures → Add outflow**. Select week **4**, enter **300** in millions of VND and choose **Save data**. Leave the original SQLite file untouched.
+3. Before running another analysis, check **Cash radar → Cash flow alerts** and **Review queue**. The projected need rises to **VND 4,335,000,000** (+VND 300,000,000). The first negative week remains week 3, with eight negative weeks in all.
+4. Select **Draft AI question** and edit the text without sending it. Confirm that no AI response or customer message appears.
+5. Return to **Case tools → Update figures** and choose **Undo last entry**. Confirm that the need returns to **VND 4,035,000,000**. To save a fresh result without a model call, choose **Calculations only** if live AI is enabled or **Start analysis** in offline mode.
+
+[Radar change and access checks](tests/test_proactive_radar.py)
 
 <a id="tc03"></a>
 

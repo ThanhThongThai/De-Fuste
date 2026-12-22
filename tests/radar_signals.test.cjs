@@ -1,0 +1,139 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const vm = require('node:vm')
+
+const source = file => fs.readFileSync(path.join(__dirname,'../static',file+'.js'),'utf8')
+const scripts = ['en','language','components','screens','views','insights','signals'].map(source)
+const main = source('app').split('setInterval(checkState,')[0] // Stop before polling and login.
+
+function setup(rows, locale='en') {
+  const requests=[], field={value:'',focus(){this.focused=true}}
+  const ctx = {
+    rows, requests, icons:{}, notices:[], detail:null,
+    localStorage:{getItem:()=>locale},
+    MutationObserver:class {observe(){}},
+    document:{
+      documentElement:{}, addEventListener(){},
+      querySelector:sel=>sel==='#question'?field:sel==='title'?{}:null
+    }
+  }
+  const ui=vm.runInNewContext([...scripts,main,`
+    S.role='rm'; S.c={id:'OTHER'}; cases=rows
+    go=async page=>{S.page=page}
+    api=async (path,body)=>{requests.push({path,id:body.id});return detail}
+    toast=msg=>notices.push(msg)
+    ;({S,alertStrip,radarChanges,hero,filtered,signalChange,signalEvent,
+       text:language.text,act:(a,rev=2)=>act({dataset:{a,rev:String(rev)}})})
+  `].join('\n'),ctx)
+  return {...ui,ctx,field,requests}
+}
+
+function row(id='SME1091',changes={}){
+  return {id,rev:2,name:'Công ty & <Sample>',cat:'pending',consent:true,
+    pendingAnalysis:true,alert:true,waiting:true,need:null,
+    signal:{kind:'expense',entryKind:'expense',first:3,negative:8,cat:'soon',
+      previousNeed:4035000000,need:4335000000,delta:300000000,
+      deficit:3457704000,buffer:877044000,asof:'2026-12-03',
+      amount:300000000,week:4,...changes}}
+}
+
+test('RM radar separates eligible previews from saved totals and preserves queue and filters',()=>{
+  const urgent={...row('SME0009',{kind:'baseline',first:1,cat:'urgent',delta:null,previousNeed:null}),alert:false,waiting:false}
+  const early={...urgent,id:'SME0007',signal:{...urgent.signal,first:2}}
+  const rows=[early,urgent,{...row('SME1339'),cat:'intake',alert:false,signal:null},
+    {...row('SME0024',{kind:'baseline',need:0}),alert:false,waiting:false}]
+  const ui=setup(rows)
+  const before=JSON.stringify(rows)
+  assert.match(ui.radarChanges(),/Đã sàng lọc · 3 \/ 4/)
+  assert.match(ui.radarChanges(),/signalAsk:SME0009/)
+  assert.match(ui.hero(),/Chọn doanh nghiệp để bắt đầu phân tích/)
+  assert.doesNotMatch(ui.hero(),/4\.335/)
+  assert.equal(JSON.stringify(rows),before)
+  ui.S.page='queue'
+  assert.equal(ui.radarChanges(),'')
+  rows.push(row())
+  assert.match(ui.radarChanges(),/signalReview:SME1091/)
+  ui.S.page='home'
+  assert.match(ui.radarChanges(),/signalAsk:SME1091/)
+  ui.S.cat='pending'; ui.S.q='1091'
+  assert.deepEqual(Array.from(ui.filtered(),x=>x.id),['SME1091'])
+  ui.S.role='sme'
+  assert.equal(ui.radarChanges(),'')
+  assert.equal(ui.alertStrip(row()),'')
+})
+
+test('unread changes win over earlier baseline gaps and seen alerts leave the preview',()=>{
+  const base={...row('SME0009',{first:1,kind:'baseline'}),alert:false}
+  const older=row('SME0100',{first:4})
+  const edited=row('SME1091',{first:3,kind:'source'})
+  const ui=setup([base,older,edited])
+  const html=ui.radarChanges()
+  assert.match(html,/Hồ sơ có thay đổi · 2/)
+  assert.match(html,/signalReview:SME1091/)
+  assert.equal(html.match(/Dữ liệu tham chiếu đã thay đổi/g)?.length,1)
+  edited.alert=false
+  assert.match(ui.radarChanges(),/signalReview:SME0100/)
+  older.alert=false
+  assert.match(ui.radarChanges(),/signalReview:SME0009/)
+  ui.S.page='queue'
+  assert.equal(ui.radarChanges(),'')
+})
+
+test('change, source, undo and buffer-only signals preserve amounts and missing evidence',()=>{
+  const c=row(), ui=setup([c])
+  const html=ui.radarChanges()
+  assert.match(html,/4\.035\.000\.000 đ/)
+  assert.match(html,/4\.335\.000\.000 đ/)
+  assert.match(html,/\+300\.000\.000 đ \(\+7,43%\)/)
+  assert.match(html,/Công ty &amp; &lt;Sample&gt;/)
+  assert.equal(ui.text(ui.signalChange(c.signal)),'+300,000,000 VND (+7.43%)')
+  assert.equal(ui.text(ui.signalEvent(c.signal)),'New outflow · 300,000,000 VND · Week 4')
+  assert.equal(ui.text(ui.signalEvent({...c.signal,kind:'undo'})),'Outflow reversed · 300,000,000 VND · Week 4')
+  assert.equal(ui.text(ui.signalChange({previousNeed:4335000000,delta:-300000000})),'−300,000,000 VND (−6.92%)')
+  assert.equal(ui.text(ui.signalChange({previousNeed:0,delta:100000000})),'+100,000,000 VND')
+  assert.equal(ui.text(ui.signalChange({previousNeed:0,delta:0})),'Unchanged')
+  const first=row('SME0024',{previousNeed:0,first:null,negative:0,need:100000000,delta:100000000})
+  assert.match(ui.alertStrip(first),/Số dư không âm nhưng thấp hơn đệm/)
+  assert.doesNotMatch(ui.alertStrip(first),/NaN|Infinity|%|Tuần âm đầu/)
+  const stale=row('SME1000',{kind:'source',previousNeed:null,delta:null})
+  assert.match(ui.alertStrip(stale),/Chưa có mốc đối chiếu/)
+  assert.doesNotMatch(ui.alertStrip(stale),/Mức thay đổi|Không đổi/)
+  assert.match(ui.alertStrip({...c,alert:{seen:false}}),/data-a="ack"/)
+  assert.doesNotMatch(ui.alertStrip({...c,alert:{seen:true}}),/data-a="ack"/)
+  assert.equal(ui.alertStrip({...c,consent:false}),'')
+  assert.equal(ui.alertStrip({...c,intake:{locked:true}}),'')
+})
+
+test('Draft AI question opens the matching RM case, focuses an editable draft and never sends',async()=>{
+  for(const locale of ['vi','en']){
+    const c=row(),ui=setup([c],locale)
+    ui.ctx.detail=c
+    await ui.act('signalAsk:SME1091')
+    assert.equal(ui.S.c.id,'SME1091')
+    assert.equal(ui.S.page,'chat')
+    assert.equal(ui.field.focused,true)
+    assert.match(ui.field.value,locale==='vi'?/Điều gì đã thay đổi/:/What changed/)
+    assert.doesNotMatch(ui.field.value,/[0-9]|SME|Sample/)
+    assert.deepEqual(ui.requests.map(x=>x.path),['open'])
+    ui.field.value='edited'
+    await ui.act('signalReview:SME1091')
+    assert.equal(ui.S.page,'lab')
+    assert.equal(ui.field.value,'edited')
+  }
+})
+
+test('changed revision, wrong case, locked intake or missing consent cannot seed an old question',async()=>{
+  for(const override of [{id:'SME0009'},{rev:3},{consent:false},{signal:null},{intake:{locked:true}}]){
+    const c=row(),ui=setup([c])
+    ui.ctx.detail={...c,...override}
+    await ui.act('signalAsk:SME1091')
+    assert.equal(ui.field.value,'')
+    assert.deepEqual(ui.requests.map(x=>x.path),['open'])
+  }
+  const ui=setup([row()])
+  ui.S.role='sme'
+  await ui.act('signalAsk:SME1091')
+  assert.equal(ui.requests.length,0)
+})

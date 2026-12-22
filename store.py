@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime,timezone
 import settings
-from engine import ALIASES,CASES,DOCS,LOCK
+from engine import ALIASES,CASES,DOCS,LOCK,sync_adjustments
 from fastapi import HTTPException
 
 # Standalone sandbox intake. Never add this ID to CASES or the competition data.
@@ -90,6 +90,8 @@ def ensure(u,i,rev=None,allow_revoked=False):
     st=get(i)
     if not allow_revoked and not st['consent']:raise HTTPException(403,'CONSENT_REQUIRED')
     if rev is not None and st['rev']!=rev:raise HTTPException(409,'Hồ sơ đã thay đổi. Hãy tải lại trước khi tiếp tục.')
+    if i in CASES:
+        sync_adjustments(i,st.get('changes',[]) if st['consent'] else [])
     return st
 def audit(db,u,i,action,info=''):
     db.execute('INSERT INTO events(ts,login,id,action,info) VALUES (?,?,?,?,?)',(now(),u['login'],i,action,str(info)[:240]))

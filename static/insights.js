@@ -1,12 +1,17 @@
 // De Fuste · RM review and sandbox events
 function alertStrip(c){
+ if(isCustomer()||!c.consent||c.intake?.locked||c.unlinked)return ''
  const a=c.alert
+ if(c.pendingAnalysis&&c.signal&&(c.signal.need>0||a))return signalPanel(c)
  if(!a||a.seen)return ''
  return `<section class="changeStrip"><div><b>${ic('RefreshCcw',16)} Dữ liệu đã thay đổi · ${esc(a.reason)}</b>
  <p>Hãy bắt đầu suy luận để kiểm tra số liệu mới. Bản nháp và tư vấn cũ đã hết hiệu lực.</p></div>
  ${btn('ack','Đã xem','Check')}</section>`
 }
 function radarChanges(){
+ if(isCustomer())return ''
+ const preview=signalPreview()
+ if(preview)return preview
  const alerts=cases.filter(x=>x.alert)
  if(!alerts.length)return ''
  const a=alerts[0]

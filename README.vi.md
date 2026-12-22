@@ -153,6 +153,12 @@ Dự báo bắt đầu từ tiền khả dụng. Tuần 1 kéo dài từ 03 đ�
 
 **Ví dụ SME0009.** Đáy dự báo âm 4.959.512.000 đồng. Cộng đệm 345.848.000 đồng được 5.305.360.000 đồng. Làm tròn lên thành **5.306.000.000 đồng cần chuẩn bị**. Chỉ sau khi so sánh phương án và kiểm tra nguồn trả, RM mới đánh giá có nên đề xuất vay.
 
+### Radar vốn cho RM
+
+**Cảnh báo dòng tiền** giúp RM nhận ra nguy cơ thiếu vốn trước khi khách hỏi. Khi nạp dữ liệu, máy chủ sàng lọc dòng tiền 26 tuần tại máy. RM chỉ thấy các hồ sơ đã đồng ý trong phạm vi phụ trách. Hệ thống bỏ qua khách mới chưa có dữ liệu liên kết và hồ sơ còn chờ rà soát phiếu bắt buộc.
+
+Radar ưu tiên thay đổi chưa xem, sau đó đến tuần âm sớm hơn và nhu cầu lớn hơn. Hồ sơ **Chưa phân tích** vẫn có thể có ước tính sơ bộ. Tổng nhu cầu trên danh mục chỉ tính các lượt phân tích đã lưu còn hiệu lực. Khi số liệu thay đổi, Radar cập nhật ước tính và so với mức trước đó nếu có. Sàng lọc không gọi AI hay gửi tin nhắn. [Thử thay đổi số liệu của SME1091](#radar-check).
+
 ### Điều kiện để so sánh phương án
 
 - **Phạm vi thị trường.** Xét danh mục thị trường. Khi ngân hàng khác dẫn đầu, đối chiếu phương án VPBank phù hợp nhất và điều kiện để VPBank có lợi hơn. Nếu không có phương án VPBank đủ điều kiện, chỉ ra lý do.
@@ -180,7 +186,7 @@ Xem [quy tắc sản phẩm](rules.py), [dòng tiền và báo giá](engine.py),
 
 ### 4.1. Kiểm thử ngoại tuyến
 
-Qua các lượt kiểm tra bản song ngữ trên Windows, **1.227 kiểm thử Python** đã đạt, trong đó có 735 ca đối chiếu theo dữ liệu luyện tập của ban tổ chức. Cả **16 kiểm thử logic giao diện** đều đạt. Các bài thử hội thoại dùng phản hồi AI được kiểm soát. Kết quả này chưa xác nhận hành vi của mô hình trực tuyến.
+Qua các lượt kiểm tra bản song ngữ trên Windows, **1.254 kiểm thử Python** đã đạt, trong đó có 735 ca đối chiếu theo dữ liệu luyện tập của ban tổ chức. Cả **21 kiểm thử logic giao diện** đều đạt. Các bài thử hội thoại dùng phản hồi AI được kiểm soát. Kết quả này chưa xác nhận hành vi của mô hình trực tuyến.
 
 Sau khi tạo môi trường ở mục 1, dừng máy chủ và giữ nguyên terminal đã đặt `VK_DATA`. Dùng Python trong `.venv`. Nếu đã có đủ [thư viện yêu cầu](requirements.txt) trong môi trường riêng, có thể dùng trình thông dịch đó.
 
@@ -317,6 +323,20 @@ Chỉ ra khoản **chênh lệch 18.935.821.000 đồng** giữa công nợ đã
 Nếu bên mua và nhà cung cấp cùng đồng ý và hóa đơn đủ điều kiện, doanh nghiệp có thể giảm **62,38%** số tiền cần bao thanh toán và tiết kiệm **42.028.535 đồng (42,27%)** so với chỉ dùng bao thanh toán.
 
 [Đối chiếu tổ hợp tài trợ](tests/test_review.py) · [Kiểm thử thu sớm](tests/test_desk.py)
+
+<a id="radar-check"></a>
+
+**TC-02 · Kiểm tra biến động trên Radar vốn**
+
+Dùng lịch gốc của SME1091 và kho dữ liệu thử riêng (`VK_PRIVATE`). Thay đổi có hiệu lực với mọi phiên dùng chung kho này. Khi lưu thay đổi, kết quả phân tích, bản nháp và tư vấn trước đó hết hiệu lực, kể cả nội dung đã duyệt hoặc đã gửi. Hoàn tác chỉ khôi phục số liệu.
+
+1. Đăng nhập `rm`, mở **SME1091** và kiểm tra nhu cầu vốn ban đầu là **4.035.000.000 đồng**. Muốn quan sát từ phiên khác, đăng nhập `rm-vpb` trên trình duyệt riêng và giữ màn hình **Radar vốn** hiển thị.
+2. Chọn **Công cụ hồ sơ → Cập nhật số liệu → Thêm khoản chi**. Chọn tuần **4**, nhập **300** ở trường đơn vị triệu đồng rồi bấm **Lưu dữ liệu**. Giữ nguyên tệp SQLite gốc.
+3. Trước khi phân tích lại, kiểm tra **Radar vốn → Cảnh báo dòng tiền** và **Chờ xem xét**. Nhu cầu dự kiến tăng lên **4.335.000.000 đồng** (+300.000.000 đồng). Tuần âm đầu tiên vẫn là tuần 3, tổng cộng 8 tuần âm.
+4. Chọn **Soạn câu hỏi cho AI** và thử sửa câu hỏi nhưng chưa gửi. Kiểm tra hệ thống chưa tạo câu trả lời của AI hay tin nhắn cho khách.
+5. Trở lại **Công cụ hồ sơ → Cập nhật số liệu** và chọn **Hoàn tác lần cuối**. Kiểm tra nhu cầu trở về **4.035.000.000 đồng**. Để lưu kết quả mới mà không gọi mô hình, chọn **Chỉ tính số liệu** nếu đang bật AI hoặc **Bắt đầu suy luận** khi chạy ngoại tuyến.
+
+[Kiểm thử biến động và phân quyền trên Radar](tests/test_proactive_radar.py)
 
 <a id="tc03"></a>
 

@@ -107,10 +107,14 @@ async function go(p){
  if(p==='chat'&&S.page!=='chat')S.chatFrom=S.page
  S.page=p;S.sim=null;S.scenario='base';render();scrollTo(0,0)
 }
-async function openCase(id){
+async function openCase(id,rmPage=null){
  const data=await api('open',{id})
  S.report=null;S.journey=null;S.labError=null;S.chatFrom=null;S.turns=[];S.c=data;S.early={amount:2000,discount:100,upfront:false}
- await go(isCustomer()&&data.intake&&data.intake.status!=='reviewed'||data.intake?.locked||['active','submitted','ready'].includes(data.intake?.status)?'intake':isCustomer()?'detail':'chat')
+ const intake=data.intake,requested=!isCustomer()&&data.signal&&rmPage
+ const interview=intake?.locked||(isCustomer()&&intake&&intake.status!=='reviewed')||
+   (!requested&&['active','submitted','ready'].includes(intake?.status))
+ await go(interview?'intake':isCustomer()?'detail':requested||'chat')
+ return data
 }
 function updateTable(){
  $('#tableBody').innerHTML=tableContents()
@@ -214,6 +218,7 @@ async function act(el){
  if(a==='labStop')return labStop()
  if(a==='labFast')return labFast()
  if(loading&&a!=='security'&&a!=='consent')return toast('Đang xử lý. Vui lòng chờ một chút.')
+ if(a.startsWith('signal')&&!isCustomer())return signalAction(a,k,el)
  if(a.startsWith('msg'))return messageAction(a)
  if(a.startsWith('cp')&&!isCustomer())return cpAction(a,k,el)
  if(a.startsWith('desk')&&!isCustomer())return deskAction(a,k,el)
@@ -331,6 +336,7 @@ document.addEventListener('input',e=>{
  const el=e.target
  if(el.id==='search'){S.q=el.value;S.pg=1;updateTable()}
  if(el.id==='pickSearch')$('#picks').innerHTML=picks(el.value)
+ if(el.id==='signalSearch')signalList(1)
  if(el.id==='xChecked')$('[data-a="xAccept"]').disabled=!el.checked
  if(el.id==='checked')$('[data-a="decision:approve"]').disabled=!el.checked
  if(['amount','discount','upfront'].includes(el.id))calculate()
@@ -380,7 +386,9 @@ async function checkState(){
     if(cases.length!==Object.keys(versions).length||cases.some(x=>x.rev!==versions[x.id])){
       const refreshed=await api(groupPath('portfolio'))
       if(view!==S.c||loading||S.group!==oldGroup)return
-      cases=refreshed;render();toast('Danh mục đã được cập nhật.')
+      cases=refreshed;render()
+      if($('#signalSearch'))signalList(1)
+      toast('Danh mục đã được cập nhật.')
     }
   }
  }catch(e){if(S.c)toast(e.message)}

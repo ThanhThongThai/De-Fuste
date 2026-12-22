@@ -4,6 +4,7 @@
 
 | Phiên bản | Ngày | Người soạn | Mô tả |
 |---|---|---|---|
+| Radar vốn | 22-Dec-2026 | Nhóm De Fuste | Sàng lọc cho RM, cảnh báo thay đổi và đơn vị điều chỉnh |
 | 1.1 | 21-Dec-2026 | Nhóm De Fuste | Làm rõ quyền chat, chuyển giả định và gửi phiếu trong v6 |
 | 1.0 | 20-Dec-2026 | Nhóm De Fuste | Bản đầu, đối chiếu `app.py` và `openapi.json` của MVP 7.1.0 |
 
@@ -81,7 +82,7 @@ Ví dụ 401:
 
 ### 2. Mở hồ sơ
 
-Chọn hồ sơ làm việc và đọc trạng thái hiện tại. Mở hồ sơ không tự chạy dự báo.
+Chọn hồ sơ làm việc và đọc trạng thái hiện tại. Khi mở hồ sơ, RM có thể xem ước tính dòng tiền sơ bộ mà chưa cần chạy phân tích đầy đủ.
 
 **Request**
 
@@ -128,8 +129,50 @@ Ví dụ 200 (RM mở SME0009, rút gọn):
 | intake | object | Không | Trạng thái phiếu phỏng vấn (mục 4). |
 | docs | array | Không | Chứng từ và trạng thái. |
 | run, draft | object hoặc null | Không | Lần phân tích còn hiệu lực và bản nháp tư vấn. |
+| signal | object hoặc null | Không | [Ước tính dòng tiền sơ bộ cho RM](#radar). |
 
 Khi hồ sơ chưa đồng ý, phản hồi chỉ có `id`, `rev`, `consent`, `grantedBy`, `grantedAt`. Khi phiếu chưa được RM rà soát, dữ liệu tài chính bị ẩn.
+
+<a id="radar"></a>
+
+#### 2.1. Cảnh báo dòng tiền cho RM
+
+Với hồ sơ đã đồng ý, thuộc phạm vi của RM và có lịch 26 tuần được phép sử dụng, `GET /api/portfolio` trả về `signal` ở dòng tương ứng. RM cũng nhận đối tượng này trong trạng thái hồ sơ đang mở, bao gồm `GET /api/current`. Khi thiếu trường hoặc giá trị là null, chưa có kết quả sàng lọc. Khách hàng không nhận trường này.
+
+Hồ sơ có thể có `signal.need` khi dòng danh mục vẫn ghi `cat="pending"` và `need=null`. Tổng nhu cầu và số hồ sơ đã phân tích trên danh mục chỉ tính các kết quả đã lưu còn hiệu lực. Bước sàng lọc tại máy không gọi mô hình hay phê duyệt khuyến nghị.
+
+| Trường trong signal | Ý nghĩa |
+|---|---|
+| `asof`, `when` | Ngày tham chiếu dự báo (YYYY-MM-DD) và thời điểm thay đổi (UTC, null với lịch gốc). |
+| `first`, `negative` | Tuần âm đầu tiên (1–26 hoặc null) và tổng số tuần âm (0–26). |
+| `deficit`, `buffer`, `need` | Mức thiếu thực tế, đệm an toàn và nhu cầu đã làm tròn lên triệu đồng. Cả ba trường trả về đơn vị đồng. |
+| `previousNeed`, `delta` | Nhu cầu dự kiến trước thay đổi và chênh lệch có dấu, tính bằng đồng (`need − previousNeed`). Cả hai là null nếu thiếu mốc đối chiếu. |
+| `cat` | Nhóm sàng lọc (`urgent`, `soon`, `loss` hoặc `stable`). |
+| `kind`, `entryKind` | Nguồn thay đổi (`baseline`, `source`, `expense`, `income` hoặc `undo`) và loại điều chỉnh liên quan (`expense`, `income` hoặc null). |
+| `week`, `amount` | Tuần điều chỉnh và số tiền dương tính bằng đồng. Cả hai là null khi không có điều chỉnh riêng lẻ. |
+
+**Ví dụ · SME1091 phát sinh khoản chi ở tuần 4**
+
+Gửi `POST /api/adjust` với `id` và `rev` hiện hành, `kind="expense"`, `week=4` và `amount=300`. Yêu cầu dùng **triệu đồng**. Trích đoạn phản hồi sau dùng **đồng**.
+
+```json
+{
+  "pendingAnalysis": true,
+  "signal": {
+    "kind": "expense",
+    "entryKind": "expense",
+    "week": 4,
+    "amount": 300000000,
+    "previousNeed": 4035000000,
+    "need": 4335000000,
+    "delta": 300000000,
+    "first": 3,
+    "negative": 8
+  }
+}
+```
+
+Thay đổi làm mất hiệu lực kết quả phân tích, bản nháp và tư vấn đã duyệt hoặc đã gửi. `POST /api/ack` đánh dấu đã xem, giữ lại ước tính. Để hoàn tác, gửi `POST /api/adjust` với `id`, `rev` mới nhất và `kind="undo"`. Hoàn tác chỉ khôi phục số liệu. Lần phân tích hoàn tất tạo mốc đối chiếu mới. Phiên bản cũ hoặc không còn điều chỉnh để hoàn tác trả về 409.
 
 ### 3. Ghi nhận hoặc rút đồng ý
 
@@ -361,7 +404,9 @@ Ví dụ 200, SME1333 (rút gọn): `{"locked": false, "due": "2026-12-05", "ope
 
 ### 9. Hỏi trợ lý RM
 
-RM hỏi bằng câu tự nhiên trên hồ sơ đang mở. Agent chọn công cụ tính toán; mọi con số lấy từ kết quả tính.
+RM hỏi bằng câu tự nhiên trên hồ sơ đang mở. Agent chọn công cụ và lấy số liệu từ kết quả tính.
+
+Nút **Soạn câu hỏi cho AI** mở câu hỏi có thể chỉnh sửa. Chỉ khi RM bấm gửi, giao diện mới gọi `/api/desk`. Máy chủ kiểm tra hồ sơ đang mở và `rev`, sau đó cung cấp số liệu [Radar](#radar) hiện có cho công cụ liên quan. Thân yêu cầu không nhận `signal` hay số liệu so sánh do trình duyệt tự tính. Khi chưa có phân tích hiện hành cho RM, hệ thống có thể lưu kết quả phân tích mới sau khi trả lời thành công câu hỏi tài chính.
 
 **Request**
 
@@ -459,7 +504,7 @@ Ví dụ 409:
 | POST | `/api/logout` | Đã đăng nhập | — | `{ ok: true }`, xóa cookie. |
 | GET | `/api/me` | Đã đăng nhập | — | Như mục 1. |
 | GET | `/api/current` | Đã đăng nhập | — | Trạng thái hồ sơ đang mở, như mục 2. |
-| GET | `/api/portfolio` | RM | `group` = `all` hoặc `demo` | Hồ sơ đã đồng ý trong phạm vi: `id, name, cat, need, first, negative, rev, phase, waiting`. |
+| GET | `/api/portfolio` | RM | `group` = `all` hoặc `demo` | Hồ sơ đã đồng ý trong phạm vi, gồm `id, name, cat, need, first, negative, rev, phase, waiting, alert` và [signal](#radar) nếu có. |
 | GET | `/api/updates` | RM | `group` | Bảng `id → rev` để làm mới danh sách. |
 | GET | `/api/export.csv` | RM | `group` | CSV đã che: mã, nhóm, tuần âm, số tuần âm, nhu cầu. |
 | GET | `/api/history` | RM | — | Nhật ký: người, thời điểm, sự kiện, mã băm. |
@@ -471,7 +516,7 @@ Ví dụ 409:
 | POST | `/api/analysis/restore` | RM | `id, rev` | Mở lại bản phân tích đã lưu. |
 | POST | `/api/analysis/cancel` | RM | `id, rev` | Dừng lượt phân tích. |
 | POST | `/api/early` | RM | `id, rev, early` | Chi phí và tác động của thu sớm. |
-| POST | `/api/adjust` | RM | `id, rev, kind` (`income`, `expense`, `undo`), `week` 1–26, `amount` | Điều chỉnh thử dòng tiền, có hoàn tác. |
+| POST | `/api/adjust` | RM | `id, rev, kind` (`income`, `expense`, `undo`). Với khoản thu hoặc chi, gửi thêm `week` 1–26 và `amount` 1–100.000 triệu đồng. | Trạng thái hồ sơ kèm [ước tính mới](#radar). |
 | POST | `/api/ack` | RM | `id, rev` | Đánh dấu đã xem cảnh báo biến động. |
 | POST | `/api/exchange` | RM, khách | `id, rev, action` (`ask`, `reply`, `attach`, `accept`, `return`, `cancel`), `topic` (`source`, `early`, `defer`, `owner`, `cut`) | Hỏi khách xác nhận giả định và nhận phản hồi. |
 | POST | `/api/v6/chat` | Cả hai | `id, rev, question, live=true` | Câu trả lời chỉ đọc, công cụ đã dùng, nguồn. |

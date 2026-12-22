@@ -10,6 +10,14 @@ Agent có thêm công cụ capacity. Máy chủ kiểm soát phạm vi hồ sơ,
 
 Xem [chính sách hội thoại khách](prompts/free-chat.vi.md), [chọn công cụ RM](prompts/desk-tools.vi.md), [viết nhận định](prompts/desk-advice.vi.md), [kiểm tra giả định](critique.py) và [luồng có kiểm soát](workflow.py). Tin nhắn mới được gửi dưới dạng nội dung đã lọc. GPT có thể trả lời, ghi nhận, hỏi thêm hoặc tính giả định. Không đưa danh sách câu hỏi mẫu vào phần lời thoại trực tuyến của khách. Đầu ra có cấu trúc phải qua kiểm tra. Một lỗi định dạng khi viết nhận định RM có thể làm phát sinh thêm một lượt viết lại.
 
+## Radar vốn và trợ lý RM
+
+[Radar vốn](README.vi.md#radar-check) dùng [phép tính dòng tiền tại máy](engine.py) và [cơ chế theo dõi dữ liệu](monitor.py). Bước sàng lọc không gọi mô hình. Nút **Soạn câu hỏi cho AI** mở câu hỏi có thể sửa trong khung chat của RM. Chỉ khi RM bấm gửi, hệ thống mới yêu cầu AI trả lời.
+
+Với các công cụ `forecast`, `assess` và `risk`, [desk.radar_evidence](desk.py) đối chiếu ước tính hiện tại với kết quả tính. Khi có cảnh báo thay đổi, `desk.write` bổ sung chỉ dẫn về sự kiện gần nhất (`radar_event`) và nhu cầu hiện tại gồm đệm (`need`). Chỉ đối chiếu với mức trước đó (`radar_previous`) và chênh lệch có dấu (`radar_delta`) khi có căn cứ. Không cộng sự kiện hai lần hay coi nhu cầu vốn là khoản vay. Gợi ý điều RM cần xác minh.
+
+**Ví dụ.** Trong [phép thử thay đổi ở SME1091](README.vi.md#radar-check), nhu cầu dự kiến 4,335 tỷ đồng đã gồm khoản chi mới 300 triệu đồng. Cộng lại khoản chi sẽ làm tăng sai nhu cầu. Nếu chỉ có ước tính hiện tại, bỏ qua phần so sánh.
+
 ## Cấu hình có hiệu lực
 
 - [settings.py](settings.py) đọc `OPENAI_MODEL`, mặc định `gpt-6.2-sol`. Giá trị môi trường của phiên chạy có thể khác. Khóa chỉ dùng phía máy chủ.

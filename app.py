@@ -196,7 +196,7 @@ def state(u,i,st):
         # SME can see their own completed cash forecast, never the RM analysis or product list.
         own={k:f[k] for k in ('flow','expense','cash','first','low','minimum','back','negative','buffer','deficit','need')}
         return {**base,**own,'sent':st['sent'],'exchange':inquiry.view(f,st,False)}
-    base.update(changes=st.get('changes',[]),hasHistory=bool(st.get('reviews')),
+    base.update(signal=monitor.signal(i,st),changes=st.get('changes',[]),hasHistory=bool(st.get('reviews')),
                 hasDraft=bool(st.get('draft')),canRestore=bool(f and (st.get('run') or {}).get('key')))
     if not journey.visible(u,i,st):
         alert=st.get('alert')
@@ -267,7 +267,7 @@ def portfolio(u,group='all'):
         if not f:
             f=dict(**engine.profile(i),cat='pending',need=None,first=None,negative=None,cash=[])
         result.append({k:f[k] for k in ('id','name','industry','cat','need','first','negative','cash','house','scope')}|
-           {'rev':s['rev'],'phase':phase,'alert':bool(s.get('alert') and not s['alert']['seen']),
+           {'rev':s['rev'],'phase':phase,'signal':monitor.signal(i,s),'alert':bool(s.get('alert') and not s['alert']['seen']),
             'responded':(inquiry.pending(s) or {}).get('status')=='answered',
             'waiting':bool(phase in ('active','submitted','ready') or (inquiry.pending(s) or {}).get('status')=='answered' or s.get('alert') and not s['alert']['seen'] or s['request'] or s['draft'] and s['draft']['status'] in ('pending','approved') or 'received' in s['docs'].values())})
     return result
@@ -311,6 +311,7 @@ def consent(b:Consent,u=Depends(actor)):
         if b.id==store.NEW_INTAKE and b.give:raise ValueError('Vui lòng bắt đầu phỏng vấn và xác nhận đồng ý tại màn hình tiếp nhận.')
         if b.give==s['consent']:raise HTTPException(409,'Quyền không thay đổi.')
         engine.ADJUSTMENTS.pop(b.id,None)
+        engine.forget_screen(b.id)
         engine.invalidate()
         journey.discard(case=b.id)
         previous=reports.stamp(s.get('intake')) if s.get('intake') else ''

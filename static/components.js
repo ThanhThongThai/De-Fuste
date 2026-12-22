@@ -39,7 +39,7 @@ function radar(){
 function ring(){
  let d=0;const types=['soon','stable','urgent','loss'],rated=activeCases().filter(c=>c.need!=null).length
  const count=k=>activeCases().filter(e=>e.cat===k).length
- return `<section class="card distribution"><div class="between"><h2>Phân loại rủi ro</h2>${square('distribution','Info','Xem quy tắc phân loại')}</div><div class="ringbody">
+ return `<section class="card distribution"><div class="between"><h2>Rủi ro theo phân tích đã lưu</h2>${square('distribution','Info','Xem quy tắc phân loại')}</div><div class="ringbody">
  <div class="ring"><svg viewBox="0 0 136 136"><circle cx="68" cy="68" r="57" fill="none" stroke="#edf3f1" stroke-width="15"/>${types.map(k=>{
  const frac=count(k)/Math.max(1,rated)*100
  const v=`<circle cx="68" cy="68" r="57" fill="none" stroke="${cats[k][1]}" stroke-width="15" stroke-dasharray="${Math.max(0,frac-1.2)} 100" stroke-dashoffset="${-d}" pathLength="100" transform="rotate(-90 68 68)" data-a="cat:${k}" />`

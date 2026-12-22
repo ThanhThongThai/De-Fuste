@@ -12,6 +12,14 @@ The `capacity` tool checks repayment schedules. The server enforces case boundar
 
 The application filters new messages before sending them to the model. The assistant can answer, record facts, ask follow-up questions or test an assumption. It never inserts a list of sample questions into live customer dialogue. The service validates structured output. An RM interpretation that fails format checks can trigger one rewrite. [LangGraph orchestration](workflow.py) controls these steps.
 
+## Cash radar and the RM assistant
+
+[Cash radar](README.md#radar-check) uses [the local cash flow calculation](engine.py) and [source monitoring](monitor.py). No model runs during screening. **Draft AI question** opens an editable question in RM chat. The AI receives a request only when the RM sends it.
+
+For `forecast`, `assess` and `risk`, [desk.radar_evidence](desk.py) checks that the current estimate matches the calculation. On a change alert, `desk.write` adds an instruction to cite the last event (`radar_event`) and the current need including the buffer (`need`). When comparing estimates, use `radar_previous` and the signed `radar_delta` only when available. Never add the event twice or present the need as a loan. Ask the RM to verify the underlying event.
+
+**Example.** In the [SME1091 change check](README.md#radar-check), the additional outflow of VND 300 million already appears in the projected need of VND 4.335 billion. Counting it again would overstate the need. If only the new estimate is available, omit the comparison.
+
 ## Language selection
 
 The interface sends `Accept-Language: en` or `Accept-Language: vi` for each request. Vietnamese is the default. [Language handling](chat_locale.py) appends the [English output instructions](prompts/chat-en.md) to the relevant Vietnamese base instructions when English is selected. This applies to SME intake, case enquiries, RM tool selection and replies, the intake brief and risk planning. The same override applies during a supported rewrite.
