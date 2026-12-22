@@ -1,5 +1,6 @@
 """Bilingual production chat, with only the remote provider replaced by packets."""
 import json
+import re
 from concurrent.futures import ThreadPoolExecutor
 import pytest
 import agent, chat_input, chat_locale as lang, desk, store
@@ -13,6 +14,40 @@ from test_rm_recovery import open_rm, send as ask, provider as rm_provider, BAD
 def english(client):
     client.headers["Accept-Language"] = "en-GB,en;q=0.9,vi;q=0.8"
     return client
+
+
+def assert_english_evidence(turn):
+    # Invoice IDs such as HĐ_01 are stable identifiers in either language.
+    for text in [turn.get("decision",""),turn.get("body",""), *turn["carry"],
+                 *(item[k] for item in turn["facts"].values() for k in ("label","value","source"))]:
+        assert not re.search(r"[À-ÖØ-öø-ÿĂăĐđĨĩŨũƠơƯưẠ-ỹ]",re.sub(r"HĐ_\d+","",text)),text
+
+
+def test_english_advisory_conditions_and_both_independent_checks(sandbox,monkeypatch):
+    r=english(open_rm(sandbox,"SME0009"))
+    rm_provider(monkeypatch,"forecast","collection",
+                dict(lead="The first negative balance occurs in [first].",reasoning=[],ask=""))
+    result=ask(r,"In which week does the business first run short?",deep=True)[-1]
+    assert result["kind"]=="result"
+    turn=result["turn"]
+    assert turn["extra"]["checksRun"]==["check1","check2"]
+    assert "week 21" in turn["decision"] and "lacks sufficient evidence" in turn["decision"]
+    assert "repayment source" in turn["decision"] and "Hold off" in turn["decision"]
+    assert "delayed by 2 weeks" in turn["facts"]["check1"]["label"]
+    assert "Buffer" in turn["facts"]["check2"]["label"]
+    assert_english_evidence(turn)
+    assert "tuần 21" in store.get("SME0009")["financials"]["decision"]
+
+
+def test_vietnamese_advisory_conditions_preserve_week_and_checks(sandbox,monkeypatch):
+    r=open_rm(sandbox,"SME0009")
+    r.headers["Accept-Language"]="vi"
+    rm_provider(monkeypatch,"forecast","collection",
+                dict(lead="Số dư bắt đầu âm ở [first].",reasoning=[],ask=""))
+    turn=ask(r,"Số dư bắt đầu âm ở tuần nào?",deep=True)[-1]["turn"]
+    assert "Chưa chốt vay. Khoản thu tuần 21" in turn["decision"]
+    assert turn["facts"]["check1"]["label"]=="Nhu cầu nếu thu muộn 2 tuần"
+    assert "đệm" in turn["facts"]["check2"]["label"]
 
 
 def test_deadlines_and_language_switch(sandbox,monkeypatch):
@@ -96,6 +131,8 @@ def test_english_desk_stream_and_fallback(sandbox,monkeypatch):
     assert "116,538,200 VND" in t["lead"] and "insufficient" in t["lead"]
     assert t["facts"]["cutweeks"]["value"]=="23 weeks"
     assert "not saved" in t["extra"]["notice"]
+    assert "229,460,657 VND" in t["title"] and "week 26" in t["body"]
+    assert_english_evidence(t)
     u=ask(r,"What if we cut 20% of operating expenses?",deep=False)[-1]["turn"]
     assert u["writer"]=="GPT" and "116,538,200 VND" in u["lead"]
     assert "OUTPUT LANGUAGE: English" in seen[0][1] and "OUTPUT LANGUAGE: English" in seen[2][1]
@@ -233,6 +270,10 @@ def test_english_rm_examples(sandbox,monkeypatch,case,tool,question,reply,expect
     event=ask(r,question,deep=False)[-1]
     assert event["kind"]=="result"
     assert expected in event["turn"]["lead"] and not any(x in event["turn"]["lead"] for x in (" đ","triệu","tỷ"))
+    assert_english_evidence(event["turn"])
+    if tool=="early":
+        assert "plus a discount of" in event["turn"]["body"]
+        assert "0.01 percentage point" in event["turn"]["body"]
     assert "OUTPUT LANGUAGE: English" in seen[-1][1]
 
 
@@ -261,4 +302,6 @@ def test_payment_is_distinct_from_operating_expense():
         assert "instalment" in view["facts"]["countpay"]["value"]
         assert "VND" in view["facts"]["instalment1"]["value"]
         assert view["facts"]["ranking"]["value"]=="Internal rating system unavailable"
+        assert "No credit decision" in view["decision"]
+        assert_english_evidence(view)
     assert turn["facts"]["expense"]["label"]=="Phải trả đúng hạn"

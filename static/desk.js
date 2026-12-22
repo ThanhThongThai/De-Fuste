@@ -117,7 +117,7 @@ function deskTurn(x,j,c){
  ${deskBlock(x,j,c)}
  ${x.extra.checksRun?.length?`<details class="dkTest"><summary>${ic('ScanSearch',16)} Kiểm tra độc lập · ${x.extra.checksRun.length}</summary>${x.extra.checksRun.map(k=>{const row=x.facts[k];return `<div><span>${esc(row.label)}</span><b>${esc(row.value)}</b><small>${esc(row.source)}</small></div>`}).join('')}</details>`:''}
  ${x.reasoning.slice(1).map(r=>`<p class="dkPara">${emphasis(r.text)}</p>${deskRefs(x,r.refs,'Xem căn cứ')}`).join('')}
- ${x.decision&&x.blocks.length?`<div class="dkVerdict"><b>Điều kiện tư vấn</b><span class="original" translate="no">${emphasis(x.decision)}</span></div>`:''}
+ ${x.decision&&x.blocks.length?`<div class="dkVerdict"><b>Điều kiện tư vấn</b><span>${emphasis(x.decision)}</span></div>`:''}
  ${x.ask&&x.blocks.length?`<div class="dkAsk"><b>Gợi ý hỏi khách</b><span class="original" translate="no">${emphasis(x.ask)}</span></div>`:''}
  ${deskRefs(x,Object.keys(x.facts),'Đối chiếu toàn bộ số liệu')}
  ${last?recoveryDraftNotice(x,c):''}

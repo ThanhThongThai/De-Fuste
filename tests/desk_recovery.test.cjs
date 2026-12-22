@@ -51,6 +51,19 @@ async function send(turn) {
   return ctx
 }
 
+test('Advisory conditions are localizable, while the original answer and question stay intact',async()=>{
+  const turn={...preview(),writer:'GPT',tool:'forecast',blocks:['position'],
+    lead:'Check the forecast.',ask:'Which invoice supports this receipt?',
+    decision:'Hold off on borrowing. The receipt in week 21 lacks sufficient evidence.'}
+  const ctx=await send(turn)
+  const html=ctx.deskTurn(ctx.S.turns[0],0,ctx.S.c)
+  const verdict=html.match(/<div class="dkVerdict">.*?<\/div>/)[0]
+  assert.doesNotMatch(verdict,/translate="no"/)
+  assert.match(verdict,/<strong class="dfFact">week 21<\/strong> lacks sufficient evidence/)
+  assert.match(html,/class="dkAsk".*translate="no">Which invoice supports this receipt\?/)
+  assert.match(html,/class="dkLead">Check the forecast\./)
+})
+
 test('Verified recovery uses the chart snapshot, labels its source and survives text-only reload',async()=>{
   const ctx=await send(preview()), {S}=ctx
   assert.equal(S.failedChat,null)

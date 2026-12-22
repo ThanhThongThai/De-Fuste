@@ -180,7 +180,7 @@ Xem [quy tắc sản phẩm](rules.py), [dòng tiền và báo giá](engine.py),
 
 ### 4.1. Kiểm thử ngoại tuyến
 
-Qua các lượt kiểm tra bản song ngữ trên Windows, **1.225 kiểm thử Python** đã đạt, trong đó có 735 ca đối chiếu theo dữ liệu luyện tập của ban tổ chức. Cả **14 kiểm thử logic giao diện** đều đạt. Các bài thử hội thoại dùng phản hồi AI được kiểm soát. Kết quả này chưa xác nhận hành vi của mô hình trực tuyến.
+Qua các lượt kiểm tra bản song ngữ trên Windows, **1.227 kiểm thử Python** đã đạt, trong đó có 735 ca đối chiếu theo dữ liệu luyện tập của ban tổ chức. Cả **16 kiểm thử logic giao diện** đều đạt. Các bài thử hội thoại dùng phản hồi AI được kiểm soát. Kết quả này chưa xác nhận hành vi của mô hình trực tuyến.
 
 Sau khi tạo môi trường ở mục 1, dừng máy chủ và giữ nguyên terminal đã đặt `VK_DATA`. Dùng Python trong `.venv`. Nếu đã có đủ [thư viện yêu cầu](requirements.txt) trong môi trường riêng, có thể dùng trình thông dịch đó.
 

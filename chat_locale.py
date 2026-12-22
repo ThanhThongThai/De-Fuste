@@ -163,7 +163,7 @@ def evidence(value):
         return VALUES[value]
     if " + " in value:
         return " + ".join(evidence(item) for item in value.split(" + "))
-    if ", " in value and all(item in VALUES for item in value.split(", ")):
+    if ", " in value and all(item in VALUES or re.fullmatch(r"Thiếu [\d.]+ đ",item) for item in value.split(", ")):
         return ", ".join(evidence(item) for item in value.split(", "))
     if " · " in value:
         return " · ".join(evidence(item) for item in value.split(" · "))
@@ -172,6 +172,10 @@ def evidence(value):
     v = re.sub(r"(-?\d+(?:\.\d{3})*) đ(?!\w)", lambda m: amount(m[1].replace(".", "")), value)
     v = re.sub(r"(\d),(\d+)%", r"\1.\2%", v)
     v = re.sub(r"\b[Tt]uần (\d+)\b",r"week \1",v)
+    v = re.sub(r"Chỉ thu được ([\d.]+)% số tiền dự kiến của week (\d+)",r"Only \1% of the expected week \2 receipts collected",v)
+    v = re.sub(r"Khoản thu week (\d+) về trễ ",r"Week \1 receipt delayed by ",v)
+    v = re.sub(r"Nhu cầu nếu (thu muộn|hoãn chi) (\d+) (tuần|ngày)",
+               lambda m: "Funding need if "+("collection is delayed by " if m[1]=="thu muộn" else "payment is deferred by ")+m[2]+" "+m[3],v)
     for unit, noun in [("tuần","week"),("ngày","day"),("tháng","month"),("người","employee"),("kỳ","instalment")]:
         v = re.sub(r"(-?\d+) "+unit+r"\b",lambda m: m[1]+" "+noun+("" if m[1]=="1" else "s"), v)
     for source, target in FRAGMENTS.items():
@@ -180,6 +184,33 @@ def evidence(value):
 
 
 FRAGMENTS = {
+    "Dòng tiền trung vị lịch sử thấp hơn nghĩa vụ của ít nhất một tháng. Cần xét khoản thu theo mùa và dự trữ.":
+        "Median historical cash flow falls short in at least one repayment month. Check seasonal receipts and reserves.",
+    "Kịch bản bất lợi kết hợp làm thiếu ":"The combined stress scenario leaves a shortfall of ",
+    " so với đệm.":" against the buffer.",
+    "Sau trả nợ còn hụt ":"After repayment the shortfall is ", " so với đệm ở week ":" against the buffer in week ",
+    "Chưa gắn được khoản thu có giá trị với lịch trả.":"No quantified receipt has been matched to the repayment schedule.",
+    "Sổ hóa đơn và số công nợ xác nhận khác phạm vi. Không cộng hai nguồn.":
+        "The invoice ledger and confirmed receivables differ in scope. Do not add the two sources.",
+    "Riêng sổ phải thu đến kỳ cuối còn thấp hơn gốc lãi và phí ":"By maturity, the ledger alone falls short of principal, interest and fees by ",
+    "Chưa xét nguồn khác.":"Other sources are excluded.",
+    "Chưa có lịch gốc và lãi của dư nợ cũ. Các chỉ số chi trả chỉ là ước tính.":
+        "The existing debt schedule is unknown. Repayment ratios are estimates only.",
+    "Chưa rõ phần tiền cần giữ lại cho sinh hoạt của chủ.":"The owner's living expense reserve is unknown.",
+    "Lịch tùy chỉnh cần ngân hàng xác nhận kỳ trả, phí và cách giải ngân.":
+        "The bank must confirm the custom schedule, fees and disbursement method.",
+    "Lãi và phí cho đúng số tiền và kỳ hạn của ":"Interest and fees for the specified amount and term of ",
+    " cộng với chiết khấu ":" plus a discount of ",
+    "Không nhận được tiền dự kiến thu ở week ":"No expected receipts collected in week ",
+    "chi mỗi tuần tăng ":"weekly expenses rise by ",
+    "Chi mỗi tuần tăng ":"Weekly expenses rise by ",
+    "nhà cung cấp giữ hạn cũ":"supplier keeps the original due date",
+    "bên mua từ chối trả sớm":"buyer declines early payment",
+    "vốn chủ chưa về":"owner funds unavailable", "vốn vay về trễ một tuần":"loan proceeds arrive one week late",
+    ".. Nhu cầu ":". Nhu cầu ", "Nhu cầu tăng ":"Funding need increases by ",
+    "Nhu cầu giảm ":"Funding need decreases by ", "Nhu cầu vốn không đổi":"Funding need is unchanged",
+    " so với dự báo gốc.":" compared with the original forecast.",
+    "Tiền về ngoài 26 weeks":"Receipt falls outside the 26-week horizon",
     "Tổng thu week ":"Total inflows in week ", "Hóa đơn HĐ_":"Invoice HĐ_", "trễ ":"delayed by ",
     "thu được ":"collected ", "Giãn ":"Defer ", " thêm ":" by ", ", giả định không phí.":", assuming no fees.",
     " Nghĩa vụ chuyển ra ngoài kỳ.":" The obligation moves beyond the forecast horizon.",
@@ -190,7 +221,7 @@ FRAGMENTS = {
     "Thu ròng ":"Net receipt of ", ", cần ứng ":", required advance of ", " qua P-":" via P-", "Trần còn ":"Remaining cap of ",
     "Sau khi trả, số dư thấp nhất trong 26 weeks là ":"After repayment the lowest balance over 26 weeks is ",
     "Giả định thu sớm ngày ":"Assuming early collection on ", ", thu phí cuối kỳ và dùng vốn ":", fees at maturity and a funding period of ",
-    "Lãi và phí ":"Interest and fees of ", " cộng với chiết khấu ":" plus a discount of ",
+    "Lãi và phí ":"Interest and fees of ",
     "Cần xác nhận phần hóa đơn còn lại.":"Confirm the remaining invoice balance.",
     "Với số tiền thu sớm này, mức chiết khấu cao nhất còn rẻ hơn và đủ đệm trong dải thử 0–3% là ":
         "For this early receipt the highest discount that reduces costs and preserves the buffer in the 0–3% test is ",
@@ -210,6 +241,41 @@ def shown(key, value):
 
 
 VALUES = {
+    "Dòng tiền dự kiến về không thay thế cho một nguồn trả có chứng từ. Cần khớp bên trả, số tiền và thời điểm thu với hạn trả nợ.":
+        "Forecast receipts alone do not establish a documented repayment source. Match the payer, amount and receipt date to the repayment deadline.",
+    "Sổ phải thu và số xác nhận trên hồ sơ có thể khác phạm vi. Cần chốt từng hóa đơn để tránh vừa tính thu sớm vừa dùng cùng khoản đó làm nguồn trả.":
+        "The ledger and confirmed receivables may differ in scope. Reconcile each invoice to avoid counting early proceeds again for repayment.",
+    "Kiểm tra thời điểm tiền thực về và phần tiền phải giữ lại cho các nghĩa vụ khác.":
+        "Check when cash will arrive and how much must be set aside for other obligations.",
+    "Đã có hồ sơ tham chiếu. Cần bổ sung hoặc kiểm tra chứng từ.":"Reference file available. Complete or verify the documents.",
+    "Đã có hồ sơ tham chiếu. Nên xác nhận thay đổi gần nhất với chủ doanh nghiệp.":"Reference file available. Confirm recent changes with the owner.",
+    "Đối chiếu ngày hiệu lực và phạm vi của từng tài liệu với kỳ cần tài trợ.":"Check each document’s validity and scope against the funding period.",
+    "Lời khách khai cần được xác minh riêng. Chỉ dùng thông tin đã rà soát khi lập phương án.":"Verify customer statements separately. Use only reviewed information when planning.",
+    "Có thể hỏi về một tuần cụ thể hoặc cho biết số ngày chậm thu để thử tác động.":"Ask about a specific week or specify a collection delay in days.",
+    "Cần tách chênh lệch thời điểm thu chi khỏi vấn đề biên lợi nhuận.":"Distinguish a timing mismatch from a margin problem.",
+    "Chưa ghi nhận kết quả mô phỏng. Số liệu trong hồ sơ vẫn giữ nguyên.":"No simulation result recorded. The case figures are unchanged.",
+    "Đối chiếu nguồn trả trước khi đề xuất.":"Verify the repayment source before making a proposal.",
+    "Mô phỏng nội bộ. Chưa có quyết định cấp tín dụng.":"Internal simulation only. No credit decision has been made.",
+    "Kiểm tra sức chịu đựng · đây là giả định":"Stress test · hypothetical scenario",
+    "Đệm trừ đáy số dư sau cú sốc, có xét phương án":"Buffer less the post-shock minimum balance, including the selected plan",
+    "Phần đệm và làm tròn trong nhu cầu vốn":"Buffer and rounding included in the funding need",
+    "Nhu cầu trừ thiếu hụt thực tế, tính từ 26 tuần gốc":"Funding need less the actual shortfall in the original 26-week forecast",
+    "Mức giảm chi vận hành để hòa vốn mỗi tháng":"Monthly operating cost reduction needed to break even",
+    "Đối chiếu chi phí hiện tại và biên gộp, giả định doanh thu giữ nguyên":"Current expenses and gross margin, assuming unchanged revenue",
+    "Các khoản phải trả cùng ngày đến hạn":"Payments falling due on the same date",
+    "Thử riêng trên dự báo gốc, cần bên bán đồng ý":"Separate test on the original forecast, subject to supplier agreement",
+    "Dời khoản thu tuần phục hồi trong dự báo gốc":"Delay the recovery-week receipt in the original forecast",
+    "Phép thử riêng, không thay đổi dữ liệu gốc":"Separate simulation. Original data unchanged",
+    "Kết quả mô phỏng trước của cùng phiên":"Previous simulation in this session",
+    "Tờ khai thuế":"Tax return", "Sao kê tài khoản":"Account statement",
+    "Ngân hàng đang cấp hạn mức":"Existing credit line provider",
+    "NhanhVon (tổ chức giả lập)":"NhanhVon (simulated institution)",
+    "Sổ công nợ và khoản thu dự kiến đối chiếu với hồ sơ":"Receivables ledger and expected receipts checked against the file",
+    "Chênh lệch công nợ cần đối chiếu":"Receivables discrepancy to reconcile",
+    "Hai nguồn trong hồ sơ, không cộng dồn":"Two sources in the file. Do not add them together",
+    "So với ứng nguyên khoản":"Compared with a full advance",
+    "Tính lại chiết khấu, tiền ứng ròng, lãi, phí và trần ứng":"Recalculated discount, net advance, interest, fees and advance cap",
+    "Cùng hóa đơn, cùng biểu phí":"Same invoice and fee schedule",
     "Giải ngân hạn mức vốn lưu động đang có":"Draw on existing working capital line",
     "Thấu chi có tài sản bảo đảm":"Secured overdraft",
     "Thấu chi tín chấp theo dòng tiền":"Unsecured cash flow overdraft",
@@ -442,7 +508,42 @@ _RM_LABELS = {
 }
 
 
-def public_turn(result):
+def _rm_notes(view, result, financials):
+    """Project rule-generated notes before the browser archives a new turn."""
+    tool, facts = result["tool"], view["facts"]
+    text = result.get("body")
+    if not text:
+        return
+    if result.get("decision") and result.get("title")==result["decision"]:
+        view["title"]=view["decision"]
+    if tool=="forecast" and financials:
+        status=("The balance does not recover within the forecast." if financials["first"] and not financials["back"]
+                else "The buffer is tracked separately from the actual shortfall.")
+        view["body"]=(f"In {facts['week']['value']}, inflows are {facts['inflow']['value']} and "
+                      f"outflows are {facts['outflow']['value']}. {status}")
+    elif tool=="compare" and financials and financials["comparison"] and not financials["loss"]:
+        view["body"]=facts["vp"]["value"]
+    elif tool=="risk" and "worst" in facts:
+        view["body"]=facts["worst"]["value"]+". This is a stress test, not a probability forecast."
+    elif tool=="recovery" and result["extra"].get("recovery"):
+        r=result["extra"]["recovery"]
+        view["title"]=(f"Operating break-even requires a monthly cut of about {facts['target']['value']} "
+                       "at unchanged revenue and gross margin.")
+        status="The projected balance maintains the buffer throughout the forecast."
+        if r["gap"]:
+            low=r["curve"].index(min(r["curve"]))+1
+            status=(f"The balance is negative for {facts['cutweeks']['value']}. "
+                    f"The buffer shortfall in week {low} is {facts['aftercut']['value']}.")
+        view["body"]=(f"A {facts['reduction']['value']} cut saves {facts['saving']['value']} per month. "
+                      f"{status} {evidence(r['method'])}")
+    elif text.startswith("Chi phí vận hành chiếm ") and "ratio" in facts:
+        view["body"]=(f"Operating expenses represent {facts['ratio']['value']} of revenue against a gross margin "
+                      f"of {facts['margin']['value']}. New debt adds repayments before operations generate sufficient cash.")
+    else:
+        view["body"]=evidence(text)
+
+
+def public_turn(result, financials=None):
     """Translate only the new response projection. Never touch snapshots or checksummed content."""
     if not english():
         return result
@@ -466,7 +567,16 @@ def public_turn(result):
         if key in prefixes and k!=key:
             code=re.search(r'P-[A-Z0-9-]+',row["label"])
             return prefixes[key]+(" "+code[0] if code else "")
-        return labels.get(k,row["label"])
+        return labels[k] if k in labels else evidence(row["label"])
     facts = {k:dict(row, label=heading(k,row), value=evidence(row["value"]), source=evidence(row["source"]))
              for k,row in result["facts"].items()}
-    return dict(result, facts=facts, carry=[evidence(s) for s in result["carry"]])
+    view = dict(result, facts=facts, carry=[evidence(s) for s in result["carry"]])
+    # This field is a rule outcome, not model prose. Use the exact calculation
+    # behind this turn, even when a temporary run differs from the saved case.
+    if result.get("decision") and result["tool"]=="capacity":
+        view["decision"]=evidence(result["decision"])
+    elif financials and result.get("decision") and result.get("writer")!="CALCULATION":
+        from chat_draft import decision
+        view["decision"]=decision(result["decision"], financials, None)
+    _rm_notes(view,result,financials)
+    return view

@@ -113,7 +113,7 @@ function fallbackNote(r){
 }
 // Escape the source first. Only highlight amounts, percentages and time markers.
 function emphasis(value){
- return esc(value).replace(/(?:[-−]?\d+(?:[.,]\d+)*[ \u00a0]?(?:tỷ(?: đồng)?|triệu(?: đồng)?|đồng|đ(?![a-zà-ỹ])|%|tuần|ngày|tháng)|tuần \d{1,2}|\d{2}\/\d{2}\/\d{4})/giu,t=>`<strong class="dfFact">${t}</strong>`)
+ return esc(value).replace(/(?:[-−]?\d+(?:[.,]\d+)*[ \u00a0]?(?:tỷ(?: đồng)?|triệu(?: đồng)?|đồng|đ(?![a-zà-ỹ])|%|tuần|ngày|tháng)|tuần \d{1,2}|\bweek \d{1,2}\b|\d{2}\/\d{2}\/\d{4})/giu,t=>`<strong class="dfFact">${t}</strong>`)
 }
 function reasoning(title,value,kind='lead'){
  if(!value)return ''

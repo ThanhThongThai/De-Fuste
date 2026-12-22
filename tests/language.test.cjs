@@ -83,6 +83,27 @@ test('amounts, duration, rate, date and validation stay distinct in English',()=
   for (let [vi,en] of cases) assert.equal(lang.text(vi),en)
 })
 
+test('Switching an open advisory translates the rule, checks and deadline without rewriting quoted text',()=>{
+  const {doc,node,select}=setup()
+  const parts=['Chưa chốt vay. Khoản thu ','tuần 21',
+    ' chưa có hóa đơn, đơn hàng hoặc vụ mùa đủ căn cứ để làm nguồn trả nợ.']
+  const advice=parts.map(s=>node(s))
+  const check=node('Nhu cầu nếu thu muộn 2 tuần')
+  const source=node('Lãi và phí cho đúng số tiền và kỳ hạn của P-MB-WC')
+  const original=node('Chưa chốt vay. Khoản thu tuần 21',true)
+  const question=node('Nhà cung cấp có cho phép lùi khoản chi 5.779.504.000 đ ngày 25/12/2026 mà không thu phí không? Nếu có, được lùi bao nhiêu ngày?')
+  doc.body.childNodes.push(...advice,check,source,original,question)
+  select('en')
+  assert.equal(advice.map(n=>n.data).join(''),'Hold off on borrowing. The receipt in week 21 lacks sufficient evidence from invoices, orders or harvest proceeds to use as a repayment source.')
+  assert.equal(check.data,'Funding need if collection is delayed by 2 weeks')
+  assert.match(source.data,/Interest and fees .* P-MB-WC$/)
+  assert.match(question.data,/5,779,504,000 VND due on 25\/12\/2026 at no cost/)
+  assert.equal(original.data,'Chưa chốt vay. Khoản thu tuần 21')
+  select('vi')
+  assert.deepEqual(advice.map(n=>n.data),parts)
+  assert.equal(check.data,'Nhu cầu nếu thu muộn 2 tuần')
+})
+
 test('English intake fields can switch back without mutating the server response',()=>{
   const {lang,select}=setup('en')
   const data={facts:{

@@ -208,7 +208,7 @@ See [product rules](rules.py), [forecasts and pricing](engine.py), [combinations
 
 ### 4.1. Offline checks
 
-Across separate Windows runs, **1,225 Python tests** passed, including 735 checks against the official practice set. All **14 interface logic tests** passed. Chat tests used controlled responses in place of the model provider. Live model behavior remains unverified.
+Across separate Windows runs, **1,227 Python tests** passed, including 735 checks against the official practice set. All **16 interface logic tests** passed. Chat tests used controlled responses in place of the model provider. Live model behavior remains unverified.
 
 After completing setup, stop the server and keep the terminal where you set `VK_DATA`. Use Python from `.venv` or an existing environment with all [required libraries](requirements.txt).
 

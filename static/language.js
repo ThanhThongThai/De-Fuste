@@ -50,8 +50,9 @@ const language = (() => {
       result = (result + formatNumbers(copy.slice(offset)))
         .replace(/(?<![\d,.])\b1 businesses need /g,'1 business needs ')
         .replace(/\s+\?/g,'?')
+        .replace(/\bVND days (?=\d{2}\/\d{2}\/\d{4}\b)/g,'VND due on ')
         .replace(/\/(months|years|days)\b/g,(_,unit)=>'/'+unit.slice(0,-1))
-        .replace(/(?<![\d,.])\b1 (weeks|months|days|turns|installments|cases|years)\b/g,(_,u)=>'1 '+u.slice(0,-1))
+        .replace(/(?<![\d,.])\b1 (weeks|months|days|turns|installments|cases|years|employees)\b/g,(_,u)=>'1 '+u.slice(0,-1))
         .replace(/(?<![\d,.])\b1 mixes\b/g,'1 mix')
         .replace(/(?<![\d,.])\b1 businesses\b/g,'1 business')
     }

@@ -550,7 +550,6 @@ def start(u,b):
 def event(kind,**kw):
     if kind=='error':kw['text']=lang.error(kw['text'])
     if kind=='progress':kw['text']=lang.evidence(kw['text'])
-    if kind=='result':kw['turn']=lang.public_turn(kw['turn'])
     return json.dumps(dict(kind=kind,**kw),ensure_ascii=False,allow_nan=False,separators=(',',':'))+'\n'
 
 def execute_primary(t):
@@ -646,7 +645,7 @@ def stream(u,b,setup,state):
                     journey.reveal(u,i,current)
                 db.execute('UPDATE sessions SET context=? WHERE token=?',(store.dump({'desk':ctx}),u['token']))
                 store.audit(db,u,i,'Trao đổi với trợ lý RM',info)
-                out=event('result',turn=result,case=state(u,i,current))
+                out=event('result',turn=lang.public_turn(result,job.f),case=state(u,i,current))
         yield out
     except HTTPException as exc:
         if calls or issues:
