@@ -344,9 +344,42 @@ test('only the opted-in RM sees the batch action and edits show the largest sign
  assert.match(ui.radarOverview(),/signalBatch/)
  const s={kind:'batch',batchCount:2,editedCount:1,batchChanges:[
     {week:3,kind:'income',delta:20000000},{week:6,kind:'expense',delta:-280000000}]}
- assert.match(ui.signalEvent(s),/2 entries · Outflow W6 −280/)
+ assert.match(ui.signalEvent(s),/lang="en" translate="no">Batch update · 2 entries · Outflow W6 −280,000,000 VND/)
+ assert.match(ui.signalEvent(s),/lang="vi" translate="no">Cập nhật theo đợt · 2 khoản · Chi T6 −280\.000\.000 đ/)
  assert.doesNotMatch(ui.signalEvent(s),/new outflow/)
  assert.match(ui.signalEvent({...s,kind:'batch_undo'}),/Reverted batch/)
  ui.S.role='sme'
  assert.doesNotMatch(ui.radarOverview(),/signalBatch/)
+})
+
+test('batch timing comes from the full review even when the largest change was later',()=>{
+  const review={status:'ready',timing:'pre_existing',batchStartWeek:4,path:'recovered',
+    trial:{tool:'without_buffer',need:3858000000,first:3,negative:8},alternatives:[],
+    outlook:{back:11,closing:0},checks:['payments','receipts','coverage'].map(topic=>({topic,vi:'Hỏi gì?',en:'Which receipts?'}))}
+  const c=row('SME1091',{kind:'batch',entryKind:null,week:null,amount:null,batchCount:2,
+    need:4735000000,delta:700000000,autoReview:review,
+    batchChanges:[{week:4,kind:'expense',delta:700000000},{week:7,kind:'income',delta:850000000}]})
+  const ui=setup([c]),html=ui.radarChanges()
+  assert.match(html,/Dòng tiền đã âm từ tuần 3, trước thay đổi đầu tiên ở tuần 4/)
+  assert.match(html,/before the first change in week 4/)
+  assert.match(html,/recover in week 11/)
+  assert.match(html,/4\.735\.000\.000/)
+  assert.doesNotMatch(html,/null|undefined|week 7 entry|before the first change in week 7/)
+  delete review.batchStartWeek
+  assert.doesNotMatch(ui.alertStrip(c),/null|undefined|before the first change/)
+  assert.equal(ui.requests.length,0)
+})
+
+test('rejected reviews use safe, bilingual reasons with no model text or partial review',()=>{
+  for(const [reason,label] of Object.entries({timing:'timing',effect:'scenario result',path:'cash flow pattern',
+        tool:'valid scenario',format:'response format',questions:'suggested questions','<script>':'available for this update'})){
+    const c=row('SME1091',{autoReview:{status:'unavailable',reason}})
+    const ui=setup([c]),html=ui.alertStrip(c)
+    assert.match(html,/4\.335\.000\.000/)
+    assert.doesNotMatch(html,/<script>|sgCopy|sgQuestion|đủ căn cứ/)
+    const notice=html.match(/class="sgStatus">([^<]+)</)[1]
+    assert.match(notice,/AI/)
+    assert.ok(ui.text(notice).includes(label))
+    assert.equal(ui.requests.length,0)
+  }
 })

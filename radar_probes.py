@@ -13,6 +13,7 @@ expected receipts test sensitivity to further payment delays, if available.
 Where projected cash never recovers, avoid treating a short deferral as a solution.
 Consider bringing collections forward if it could shorten the negative period.
 A batch lists at most three of the largest signed weekly changes in VND.
+Its event.week is the earliest changed weekly total across the entire batch.
 Assess the combined result and never attribute it to one payment.
 Use only the supplied schedule. A sourceChange is a forecast revision, not a transaction.
 A funding need includes a buffer and is never an approved or recommended loan."""
@@ -23,7 +24,10 @@ confirm a cause, payment terms, a loan amount, approval or an actual transaction
 Classify timing of the observed event using these rules in order:
 closed if current need is zero, buffer_only if no negative week, earlier if the first
 negative week is new or earlier, later if later, pre_existing if the same first negative
-week precedes the event week, otherwise same_start.
+week strictly precedes event.week, otherwise same_start. For a batch, event.week
+is the earliest week with a changed inflow or outflow total, even if it is absent
+from largestChanges. Treat this as the start of the combined changes, never a
+single payment. If event.week is null, do not infer pre_existing.
 Classify the current path: clear when there is no need, buffer if no negative week,
 persistent if the first deficit never recovers by week 26 (late_onset if it first
 appears in week 26), repeated if it returns after recovery, otherwise recovered.
@@ -88,7 +92,10 @@ def context(f, change):
     event={k:change.get(k) for k in ('kind','week','amount')}
     if change['kind']=='batch':
         deltas=change.get('batchChanges',[])
-        event.update(count=change['batchCount'],edits=change['editedCount'],
+        # movement() has already netted reversals and removed unchanged totals.
+        # Anchor the comparison before ranking. A combined edit is never shiftable.
+        first_change=min((x['week'] for x in deltas),default=None)
+        event.update(week=first_change,amount=None,count=change['batchCount'],edits=change['editedCount'],
                      changedTotals=len(deltas),largestChanges=sorted(deltas,key=lambda x:-abs(x['delta']))[:3])
     if change.get('sourceChange'):
         event['sourceChange']={k:change['sourceChange'][k] for k in ('kind','week','delta')}
@@ -258,17 +265,37 @@ def priorities(answer):
     return result
 
 
+class ReviewRejected(ValueError):
+    """Only a fixed diagnostic code may leave validation, never model text."""
+
+
 def validate(answer,payload):
-    if not isinstance(answer,dict) or set(answer)!=set(SCHEMA['required']):raise ValueError('shape')
+    if not isinstance(answer,dict) or set(answer)!=set(SCHEMA['required']):raise ReviewRejected('format')
     delta=payload['trial']['need']-payload['current']['need']
     effect='lower' if delta<0 else 'higher' if delta>0 else 'unchanged'
-    if answer['timing']!=timing(payload) or answer['effect']!=effect or answer['path']!=path(payload['current']):
-        raise ValueError('wrong diagnosis')
-    checks=priorities(answer)
+    if answer['timing']!=timing(payload):raise ReviewRejected('timing')
+    if answer['effect']!=effect:raise ReviewRejected('effect')
+    if answer['path']!=path(payload['current']):raise ReviewRejected('path')
+    try:
+        checks=priorities(answer)
+    except (ValueError,TypeError,KeyError):
+        raise ReviewRejected('questions') from None
     return dict(timing=answer['timing'],effect=effect,path=answer['path'],checks=checks,
                 questions={lang:checks[0][lang] for lang in ('vi','en')})
 
 
 def interpret(payload,trials):
-    return agent.plan({**payload,'trial':trials[0],'alternatives':trials[1:]},True,
-                      instructions=INTERPRET,schema=SCHEMA,validate=validate)
+    # agent.plan records validation failures as FORMAT. Retain the category
+    # for this call only, without logging the rejected response or retrying it.
+    reason='format'
+    def checked(answer,data):
+        nonlocal reason
+        try:
+            return validate(answer,data)
+        except ReviewRejected as exc:
+            reason=exc.args[0]
+            raise
+    result=agent.plan({**payload,'trial':trials[0],'alternatives':trials[1:]},True,
+                      instructions=INTERPRET,schema=SCHEMA,validate=checked)
+    if result.get('mode')=='FORMAT':raise ReviewRejected(reason)
+    return result

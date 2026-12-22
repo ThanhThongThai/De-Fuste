@@ -78,7 +78,7 @@ async function openRadarBatch(){
   }
   return list
  }
- function status(r,live){
+ function status(r,live,issue){
   const reason={
    amount:t('Chênh lệch từ 100 triệu','Change of at least VND 100m'),
    crossing:t('Đổi trạng thái thiếu vốn','Funding status changed'),
@@ -90,7 +90,7 @@ async function openRadarBatch(){
    disabled:t('AI nền đang tắt','Background AI off'),budget:t('Không đủ lượt AI','AI budget exhausted'),
    eligible:t('Dự kiến gọi AI','AI expected')+' · '+reason,
    pending:t('Đang chờ AI','Waiting for AI'),ready:t('Đã có nhận định AI','AI review ready'),
-   unavailable:t('Chưa có nhận định đủ căn cứ','No verified review'),stale:t('Hồ sơ đã thay đổi','Case updated')
+   unavailable:language.text(reviewIssue(issue)),stale:t('Hồ sơ đã thay đổi','Case updated')
   }
   return states[live||r.status]
  }
@@ -102,7 +102,7 @@ async function openRadarBatch(){
    if(!current?.signal){closePanel();return}
    const s=current.signal,box=body.querySelector('[data-status="'+r.id+'"]')
    const state=current.rev!==preview.revisions[r.id]?'stale':s.autoReview?.status
-   const msg=status(r,state||(r.status==='eligible'?'unavailable':null))
+   const msg=status(r,state||(r.status==='eligible'?'unavailable':null),s.autoReview?.reason)
    box.dataset.outcome=state||r.status
    if(box.textContent!==msg)box.textContent=msg
    if(state==='pending')pending=true

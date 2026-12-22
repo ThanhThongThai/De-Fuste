@@ -99,7 +99,9 @@
 .sgNeed dd { color:var(--deep); font-weight:760; font-size:clamp(21px,2.4cqw,26px) }
 .sgIncrease dd { color:#9a400c }
 .sgBalance,.sgAdvice { font-weight:580; margin-bottom:8px }
-.sgNote:empty,html[lang="vi"] .sgCopy[lang="en"],html[lang="en"] .sgCopy[lang="vi"] { display:none }
+.sgNote:empty,
+html[lang="vi"] :is(.sgCopy,.sgBatchLabel)[lang="en"],
+html[lang="en"] :is(.sgCopy,.sgBatchLabel)[lang="vi"] { display:none }
 .sgNote { display:flex; align-items:center; gap:7px; color:#00664f; margin-bottom:10px }
 @container (min-width: 945px) {
   .sgNote:has(.sgStatus) { flex-basis:auto; order:-2; margin:0 }

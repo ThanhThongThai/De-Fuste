@@ -174,7 +174,9 @@ def test_provider_failure_leaves_local_alert_and_other_workflows_intact(live,mon
     change(rm)
     jobs.run_next()
     s=current(rm)['signal']
-    assert s['autoReview']==dict(status='unavailable')
+    expected=dict(status='unavailable')
+    if failure=='FORMAT':expected['reason']='tool'
+    assert s['autoReview']==expected
     assert s['need']==4_335_000_000
     assert change(rm,'undo')['need']==BASE
     assert act(rm,'review',live=False).json()['need']==BASE
@@ -311,6 +313,37 @@ def test_no_partial_ai_review_when_an_extra_check_fails(live,monkeypatch,error):
     change(rm)
     jobs.run_next()
     signal=current(rm)['signal']
-    assert len(calls)==2 and signal['autoReview']=={'status':'unavailable'}
+    reason='path' if error=='path' else 'format' if error=='missing' else 'questions'
+    assert len(calls)==2 and signal['autoReview']==dict(status='unavailable',reason=reason)
     assert signal['need']==4_335_000_000
     assert not store.get(CASE).get('draft')
+
+
+@pytest.mark.parametrize('reason',['timing','path','effect','questions','format'])
+def test_format_keeps_only_safe_category_when_planner_masks_validation(live,monkeypatch,reason):
+    rm,_,_,calls=live
+    original=agent.plan
+    def provider(payload,enable,**kwargs):
+        if kwargs.get('functions'):return original(payload,enable,**kwargs)
+        calls.append(payload)
+        broken=answer()
+        if reason=='format':del broken['timing']
+        elif reason=='questions':broken['third']['en']='Which account has private-sentinel?'
+        else:broken[reason]='private-sentinel'
+        try:
+            kwargs['validate'](broken,payload)
+        except ValueError:
+            return dict(mode='FORMAT')
+        pytest.fail('An invalid review reached the RM')
+    monkeypatch.setattr(agent,'plan',provider)
+    change(rm)
+    jobs.run_next()
+    for _ in range(2):
+        signal=current(rm)['signal']
+        assert signal['autoReview']==dict(status='unavailable',reason=reason)
+        assert signal['need']==4_335_000_000
+    assert len(calls)==2 and jobs._jobs.empty()
+    with store.connect() as db:
+        assert db.execute('SELECT output FROM radar_checks').fetchone()[0]==''
+        line=db.execute("SELECT info FROM events WHERE action='Radar AI' ORDER BY seq DESC").fetchone()[0]
+        assert f'unavailable {reason}' in line and 'private-sentinel' not in line

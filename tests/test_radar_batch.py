@@ -8,6 +8,7 @@ import agent
 import engine
 import radar_ai
 import radar_batch
+import radar_probes as probes
 import store
 
 PATH='/api/radar/batch'
@@ -88,7 +89,7 @@ def test_one_new_review_for_several_entries_and_edit_replaces_amount(users,monke
     assert case['signal']['delta']==275000000
     assert len(case['changes'])==2 and case['changes'][0]['amount']==300
     assert case['rev']==a['rev']+1 and radar_ai._jobs.qsize()==1
-    answer=dict(timing='same_start',effect='lower',path='recovered')
+    answer=dict(timing='pre_existing',effect='lower',path='recovered')
     from test_radar_ai import answer as fixture
     def send(payload,live,*,validate,functions=None,**kwargs):
         calls.append(payload)
@@ -99,6 +100,7 @@ def test_one_new_review_for_several_entries_and_edit_replaces_amount(users,monke
     assert radar_ai.view(store.get(A))['status']=='ready'
     assert len(calls)==2 and A not in json.dumps(calls)
     assert calls[0]['event']['count']==2 and calls[0]['event']['amount'] is None
+    assert calls[0]['event']['week']==calls[1]['event']['week']==4
     assert calls[0]['event']['largestChanges']==[
         dict(kind='expense',week=4,delta=275_000_000),dict(kind='income',week=6,delta=100_000_000)]
 
@@ -156,3 +158,65 @@ def test_moving_an_entry_reverses_its_old_week_without_double_counting(users):
                                           dict(kind='expense',week=8,delta=10000000)]
     assert c['changes']==[dict(kind='expense',week=8,amount=10)]
     assert not calls and radar_ai._jobs.empty()
+
+
+def test_two_week_four_expenses_deepen_a_week_three_gap(users,monkeypatch):
+    from test_radar_ai import answer
+    rm,observer,sme,calls=users
+    preview=post(rm,'preview',rows=[row(),row(amount=400)]).json()
+    assert not calls
+    assert post(rm,'apply',ticket=preview['ticket']).is_success
+    assert radar_ai._jobs.qsize()==1
+    def send(payload,live,*,validate,functions=None,**kwargs):
+        calls.append(payload)
+        if functions:assert 'shift_entry' not in {f['name'] for f in functions}
+        return dict(mode='GPT',**validate('without_buffer' if functions else answer(),payload))
+    monkeypatch.setattr(agent,'plan',send)
+    radar_ai.run_next()
+    radar_ai.run_next()
+    assert len(calls)==2 and A not in json.dumps(calls)
+    assert calls[0]['event']==calls[1]['event']==dict(
+        kind='batch',week=4,amount=None,count=2,edits=0,changedTotals=1,
+        largestChanges=[dict(week=4,kind='expense',delta=700_000_000)])
+    s=rm.get('/api/current').json()['signal']
+    assert (s['previousNeed'],s['need'],s['delta'])==(4_035_000_000,4_735_000_000,700_000_000)
+    assert (s['first'],s['negative'],s['deficit'],s['buffer'])==(3,8,3_857_704_000,877_044_000)
+    assert s['week'] is None and s['amount'] is None and probes.shiftable(s) is None
+    review=s['autoReview']
+    assert (review['status'],review['timing'],review['batchStartWeek'])==('ready','pre_existing',4)
+    assert review['path']=='recovered' and review['outlook']['back']==11
+    assert observer.get('/api/current').json()['signal']['autoReview']==review
+    assert 'signal' not in sme.get('/api/current').json()
+    assert not store.get(A).get('draft') and len(calls)==2
+
+
+@pytest.mark.parametrize('weeks,anchor,expected',[
+    ([4,4],4,'pre_existing'),([6,4],4,'pre_existing'),([12,6,8,2],2,'same_start'),
+    ([7,3],3,'same_start'),([],None,'same_start')])
+def test_batch_timing_uses_all_changed_totals_before_truncation(weeks,anchor,expected):
+    f=engine.compute_forecast(A)
+    changes=[dict(kind='expense',week=w,delta=1000-n) for n,w in enumerate(weeks)]
+    event=dict(kind='batch',batchCount=len(changes),editedCount=0,batchChanges=changes,
+               previousFirst=3,previousNeed=f['need'])
+    payload=probes.context(f,event)
+    assert payload['event']['week']==anchor
+    assert probes.timing(payload)==expected
+    assert len(payload['event']['largestChanges'])==min(len(changes),3)
+    if len(weeks)>3:
+        assert anchor not in {x['week'] for x in payload['event']['largestChanges']}
+    assert 'shift_entry' not in probes.available(f,event)
+    assert 'week' not in event
+
+
+def test_moving_or_cancelling_a_row_uses_changed_weekly_totals():
+    def entry(week,amount):
+        return dict(kind='expense',week=week,amount=amount)
+    changes=radar_batch.movement([entry(1,30),entry(4,50)],[entry(1,10),entry(1,20),entry(7,50)])
+    assert changes==[dict(kind='expense',week=4,delta=-50_000_000),
+                     dict(kind='expense',week=7,delta=50_000_000)]
+    event=dict(kind='batch',batchCount=3,editedCount=2,batchChanges=changes,
+               previousFirst=3,previousNeed=4_035_000_000)
+    payload=probes.context(engine.compute_forecast(A),event)
+    assert payload['event']['week']==4 and probes.timing(payload)=='pre_existing'
+    for old,timing in [(None,'earlier'),(5,'earlier'),(2,'later')]:
+        assert probes.timing(dict(payload,previous=dict(first=old)))==timing

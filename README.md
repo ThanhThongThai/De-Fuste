@@ -198,6 +198,10 @@ Use a fresh private test store and a separate copy of the casebook. Enable `VK_R
 | SME1091 · week 4 · VND 300m outflow | VND 4.035bn → 4.335bn. Eligible for automatic review. Editing that entry to VND 320m later raises the need by VND 20m. |
 | SME0458 · week 7 · VND 500m outflow | Need stays at VND 2.476bn. The lowest balance was in week 2. The local alert explains why there was no AI call. |
 
+**Two outflows in the same week.** Start with the unmodified SME1091 schedule. Add two outflows of 300 and 400 million VND in week 4 and save them together. Expect one alert, a VND 700 million increase in buffered need from VND 4,035,000,000 to VND 4,735,000,000 and eight negative weeks (3–10). The first deficit predates both changes. The balance is projected to recover in week 11. Verify the receipts expected then. The estimate does not establish a loan amount.
+
+For changes across weeks, Radar compares the first negative week with the earliest changed weekly inflow or outflow total, even if the largest change comes later. It never moves a batch as one payment. If the AI response conflicts with the forecast, the alert explains the failed check and retains the local figures. Opening the alert again does not trigger another paid review.
+
 Available examples follow role, consent, intake and portfolio filters. The sample-only group uses a smaller outflow in SME0009 for the unchanged case if SME0458 is outside the group. [Automated checks](tests/test_radar_batch.py) cover scoped access, edits, preview, atomicity, expiry of stale revisions and undo.
 
 ### Cash radar for RMs

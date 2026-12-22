@@ -17,6 +17,7 @@ _jobs = queue.Queue()
 _TIMEOUT = 180
 _SYSTEM = {'login':'auto'}
 _ACTION = 'Radar AI'
+_REJECTIONS = frozenset(('tool','format','timing','effect','path','questions'))
 
 
 def limit():
@@ -91,6 +92,8 @@ def view(st):
             row=db.execute('SELECT * FROM radar_checks WHERE ticket=?',(ticket,)).fetchone()
         if not row:return dict(status='budget')
         if row['status']=='ready':return dict(status='ready',**json.loads(row['output']))
+        if row['status'] in _REJECTIONS:
+            return dict(status='unavailable',reason=row['status'])
         if row['status']=='pending' and time.time()-row['created']<_TIMEOUT:
             return dict(status='pending')
         return dict(status='unavailable')
@@ -130,25 +133,33 @@ def _review(i,ticket,created):
         f,event=snapshot
         payload=probes.context(f,event)
     chosen=probes.choose(f,event,payload)
+    if chosen.get('mode')=='FORMAT':raise probes.ReviewRejected('tool')
     if chosen.get('mode')!='GPT':return None
     trials=probes.compare(f,event,chosen['tool'])
     with store.LOCK:
         if not _snapshot(i,ticket,created):return None
     answer=probes.interpret(payload,trials)
     if answer.get('mode')!='GPT':return None
-    return dict(trial=trials[0],alternatives=trials[1:],timing=answer['timing'],effect=answer['effect'],
+    review=dict(trial=trials[0],alternatives=trials[1:],timing=answer['timing'],effect=answer['effect'],
                 outlook=probes.outlook(f),path=answer['path'],checks=answer['checks'],
                 previousFirst=event['previousFirst'],questions=answer['questions'])
+    if event['kind']=='batch':
+        review['batchStartWeek']=payload['event']['week']
+    return review
 
 
 def run_next():
+    from radar_probes import ReviewRejected
     try:private,i,ticket,created=_jobs.get_nowait()
     except queue.Empty:return
     if private!=settings.PRIVATE:return
     result=None
+    rejection=None
     with store.trace_calls() as calls:
         try:
             result=_review(i,ticket,created)
+        except ReviewRejected as exc:
+            if exc.args and exc.args[0] in _REJECTIONS:rejection=exc.args[0]
         except Exception as exc:
             logging.warning('Radar check withheld (%s)',type(exc).__name__)
     with store.LOCK:
@@ -156,9 +167,10 @@ def run_next():
         with store.connect() as db:
             status='ready' if result else 'unavailable'
             db.execute("UPDATE radar_checks SET status=?,output=? WHERE ticket=? AND status='pending'",
-                       (status,store.dump(result) if result else '',ticket))
-            tool=result['trial']['tool'] if result else ''
-            store.audit(db,_SYSTEM,i,_ACTION,f"{status} {tool} · API {','.join(map(str,calls))}")
+                       (rejection or status,store.dump(result) if result else '',ticket))
+            detail=result['trial']['tool'] if result else rejection
+            label=f'{status} {detail}' if detail else status
+            store.audit(db,_SYSTEM,i,_ACTION,f"{label} · API {','.join(map(str,calls))}")
 
 
 async def worker():

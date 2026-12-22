@@ -75,18 +75,23 @@ function signalPreview(){
  return signalPanel(priority[0],count+more)
 }
 
+function batchLabel(s,lang){
+ const en=lang==='en',undone=s.kind==='batch_undo'
+ const label=en?(undone?'Reverted batch':'Batch update'):(undone?'Hoàn tác đợt':'Cập nhật theo đợt')
+ const count=label+' · '+esc(s.batchCount)+(en?(s.batchCount===1?' entry':' entries'):' khoản')
+ const changes=s.batchChanges||[]
+ if(!changes.length)return count
+ const x=changes.reduce((a,b)=>Math.abs(a.delta)>=Math.abs(b.delta)?a:b)
+ const type=x.kind==='income'?(en?'Inflow':'Thu'):(en?'Outflow':'Chi')
+ const value=en?Math.abs(x.delta).toLocaleString('en-US')+' VND':cash(Math.abs(x.delta))
+ return count+' · '+type+(en?' W':' T')+esc(x.week)+' '+(x.delta>0?'+':'−')+esc(value)+
+  (changes.length>1?(en?' (largest change)':' (biến động lớn nhất)'):'')
+}
+
 function signalEvent(s){
  if(s.kind==='baseline')return ''
  if(s.kind==='batch'||s.kind==='batch_undo'){
-   const undone=s.kind==='batch_undo',en=language.code==='en'
-   const label=en?(undone?'Reverted batch':'Batch update'):(undone?'Hoàn tác đợt':'Cập nhật theo đợt')
-   const count=label+' · '+esc(s.batchCount)+(en?(s.batchCount===1?' entry':' entries'):' khoản')
-   const changes=s.batchChanges||[]
-   if(!changes.length)return count
-   const x=changes.reduce((a,b)=>Math.abs(a.delta)>=Math.abs(b.delta)?a:b)
-   const type=x.kind==='income'?(en?'Inflow':'Thu'):(en?'Outflow':'Chi')
-   return count+' · '+type+(en?' W':' T')+esc(x.week)+' '+(x.delta>0?'+':'−')+esc(cash(Math.abs(x.delta)))+
-    (changes.length>1?(en?' (largest change)':' (biến động lớn nhất)'):'')
+   return ['vi','en'].map(lang=>`<span class="sgBatchLabel" lang="${lang}" translate="no">${batchLabel(s,lang)}</span>`).join('')
  }
  if(s.kind==='source'){
    const x=s.sourceChange,bank=s.bankChange,parts=[]
@@ -215,15 +220,20 @@ function reviewCopy(s,review,lang){
  const en=lang==='en',t=review.trial
  const amount=v=>Number(v).toLocaleString(en?'en-US':'vi-VN')+(en?' VND':' đ')
  const first=s.first,old=review.previousFirst,week=s.sourceChange?.week??s.week
+ const start=review.batchStartWeek
  const finding=en?{
-  pre_existing:`Cash was already negative in week ${first}, before the week ${week} entry.`,
+  pre_existing:s.kind==='batch'?
+   (start?`Cash first turns negative in week ${first}, before the first change in week ${start}.`:`Cash still turns negative in week ${first}.`):
+   `Cash was already negative in week ${first}, before the week ${week} entry.`,
   earlier:old?`The first negative week moved from week ${old} to week ${first}.`:`Cash now turns negative in week ${first}.`,
   later:`The first negative week moved back from week ${old} to week ${first}.`,
   buffer_only:'Cash stays non-negative but falls below the buffer.',
   closed:'The updated balances cover the buffer throughout the forecast.',
   same_start:`Cash still turns negative in week ${first}.`
  }:{
-  pre_existing:`Dòng tiền đã âm từ tuần ${first}, trước phát sinh ở tuần ${week}.`,
+  pre_existing:s.kind==='batch'?
+   (start?`Dòng tiền đã âm từ tuần ${first}, trước thay đổi đầu tiên ở tuần ${start}.`:`Dòng tiền vẫn bắt đầu âm ở tuần ${first}.`):
+   `Dòng tiền đã âm từ tuần ${first}, trước phát sinh ở tuần ${week}.`,
   earlier:old?`Tuần âm đầu đến sớm hơn, từ tuần ${old} sang tuần ${first}.`:`Dòng tiền bắt đầu âm ở tuần ${first}.`,
   later:`Tuần âm đầu lùi từ tuần ${old} sang tuần ${first}.`,
   buffer_only:'Số dư không âm nhưng vẫn thấp hơn đệm.',
@@ -257,13 +267,26 @@ function reviewCopy(s,review,lang){
  </div>`
 }
 
+function reviewIssue(reason){
+ const labels={
+  timing:'Đã ẩn nhận định AI vì mốc thời gian không khớp dự báo.',
+  effect:'Đã ẩn nhận định AI vì kết luận không khớp kết quả mô phỏng.',
+  path:'Đã ẩn nhận định AI vì diễn biến dòng tiền không khớp dự báo.',
+  questions:'Đã ẩn nhận định AI vì câu hỏi gợi ý chưa qua kiểm tra.',
+  tool:'AI chưa chọn được phép thử hợp lệ.',
+  format:'Đã ẩn nhận định AI vì phản hồi sai định dạng.',
+  unknown:'Chưa có nhận định AI cho lần cập nhật này.'
+ }
+ return Object.hasOwn(labels,reason)?labels[reason]:labels.unknown
+}
+
 function reviewNote(s){
  const r=s.autoReview
  if(!r)return ''
  if(r.status==='ready')return reviewCopy(s,r,'vi')+reviewCopy(s,r,'en')
  const notice={pending:'AI đang kiểm tra giả định…',
    budget:'Đã hết lượt kiểm tra AI.',
-   unavailable:'Chưa có nhận định AI đủ căn cứ.'}
+   unavailable:reviewIssue(r.reason)}
  return ic(r.status==='pending'?'Sparkles':'Info',16)+'<span class="sgStatus">'+esc(notice[r.status]||notice.unavailable)+'</span>'
 }
 
