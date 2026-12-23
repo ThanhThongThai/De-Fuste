@@ -136,8 +136,10 @@ def abstract(f,profile,brief,d):
     facts=dict(
         lien_ket='chưa có hồ sơ liên kết' if bc.is_new(profile) else 'đã có hồ sơ',
         khac_nganh=bc.mismatch(profile,f),
-        phan_thieu='chưa tính được' if gap is None else 'còn thiếu trước khi thu' if gap else 'đủ cho đợt chi',
-        muc_xin_vay='chưa so sánh được' if gap is None or 'need' not in f else 'cao hơn phần thiếu' if f['need']>gap else 'thấp hơn phần thiếu' if f['need']<gap else 'bằng phần thiếu',
+        phan_thieu='chưa tính được' if gap is None else 'còn thiếu sau khi trừ tiền dùng được' if gap else 'đủ cho đợt chi',
+        co_de_nghi_vay=bool(f.get('need')),
+        co_khoan_thu=bool(f.get('incoming') or f.get('payday') or f.get('paydayRelative')),
+        muc_xin_vay='chưa ghi nhận đề nghị vay' if not f.get('need') else 'chưa so sánh được' if gap is None else 'cao hơn phần thiếu' if f['need']>gap else 'thấp hơn phần thiếu' if f['need']<gap else 'bằng phần thiếu',
         thu_so_voi_han_goc='chưa rõ' if lag is None else 'sau' if lag>0 else 'trước' if lag<0 else 'trùng ngày',
         thu_so_voi_han_moi='chưa xác định' if not days or slack is None else 'sau' if slack<0 else 'trước' if slack>0 else 'trùng ngày',
         neu_thu_du='chưa so sánh được' if gap is None or 'incoming' not in f else 'vẫn thiếu' if gap>f['incoming'] else 'đủ bù phần thiếu của đợt chi',
@@ -147,6 +149,8 @@ def abstract(f,profile,brief,d):
     key=(brief.get('next') or {}).get('key')
     from intake import interview
     facts['muc_can_xac_minh']=interview.LABELS.get(key,{'difference':'lý do chênh lệch','sectorCheck':'hoạt động cần vốn','serviceProof':'nghiệm thu dịch vụ'}.get(key,'độ chắc chắn của nguồn tiền'))
+    if key=='need' and not facts['co_de_nghi_vay']:
+        facts['muc_can_xac_minh']='nguồn tiền có thể dùng trước hạn và chứng từ thanh toán'
     return facts
 
 def validate(obj,request):
@@ -155,6 +159,14 @@ def validate(obj,request):
         v=obj[k]
         if not isinstance(v,str) or not lo<=len(v.strip())<=hi:raise ValueError('length')
         lang.check_prose(v,agent.norm(v))
+        if request.get('co_de_nghi_vay') is False and re.search(
+                r'\b(?:(?:wants?|plans?|intends?|needs?|would like) to borrow|seeking (?:credit|financing|a loan)|'
+                r'(?:the|their|this|s) (?:loan request|requested loan|requested amount|borrowing request)|'
+                r'(?:asks?|asked|applied|applying) for (?:a )?loan|requested (?:a )?loan|'
+                r'(?:khach(?: hang)?|ho|chu ho|doanh nghiep) (?:dang |da )?(?:muon|xin|can|de nghi) vay|'
+                r'so tien (?:khach )?(?:muon|xin|de nghi) vay)\b',re.sub(
+                    r'\b(?:not |never )(?:requested (?:a )?loan|asked for (?:a )?loan|seeking (?:a )?loan)\b','',agent.norm(v))):
+            raise ValueError('undeclared loan request')
         v=' '.join(v.strip().replace(';',',').replace(':',',').split()).rstrip('?')
         obj[k]=v
         if re.search(r'[\d@<>:/;#*_\[\]{}%$?\\\n]|https?|(?:^|\s)www\.',v,re.I):raise ValueError('format')

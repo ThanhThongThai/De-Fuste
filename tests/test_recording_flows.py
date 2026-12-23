@@ -1,7 +1,7 @@
 """Exercise the public chat and review APIs with an isolated ledger and model boundary."""
 import json
 import pytest
-from chat import chat_locale as lang, comparison, desk, free_chat
+from chat import chat_locale as lang, comparison, desk, free_chat, rm_brief
 from database import store
 from finance import engine
 from intake import interview, business_context
@@ -77,6 +77,30 @@ def test_uncertain_supplier_amount_requires_clarification(sandbox,monkeypatch):
     assert 'supplier' in turn['prompt'] and '?' in turn['prompt']
     assert not {'bill','cash','need'} & turn['facts'].keys()
     assert 'gap' not in rm.get('/api/current').json()['intake']['metrics']
+
+
+@lang.request_language('en')
+def test_payment_gap_cannot_become_a_loan_request_in_rm_commentary():
+    profile=business_context.snapshot(store.NEW_INTAKE,dict(consent=True))
+    facts=dict(bill=60_000_000,cash=20_000_000,due='2026-12-10')
+    brief=dict(next=dict(key='need'))
+    request=rm_brief.abstract(facts,profile,brief,{})
+    assert not request['co_de_nghi_vay'] and not request['co_khoan_thu']
+    assert 'vay' not in request['muc_can_xac_minh'] and not any(c.isdigit() for c in str(request))
+    note=dict(heading='Verify the supplier payment',
+              reading='The payment gap reflects the reported bill and available cash. No loan request was recorded.',
+              alternative='If more funds become available before the deadline, verify their timing and source.',
+              action='Check the bill and the cash available by the deadline.')
+    assert rm_brief.validate(note.copy(),request)==note
+    for sentence in ('The customer wants to borrow to pay for supplies.',
+                     'The loan request and the supplier payment gap are distinct.',
+                     'Khách muốn vay để thanh toán tiền hàng.'):
+        with lang.request_language('vi' if 'Khách' in sentence else 'en'), pytest.raises(ValueError,match='undeclared loan request'):
+            rm_brief.validate(dict(note,heading=sentence),request)
+    actual=rm_brief.abstract(dict(facts,need=10_000_000),profile,brief,{})
+    assert actual['co_de_nghi_vay']
+    assert rm_brief.validate(dict(note,heading='The customer wants to borrow.'),actual)
+    assert rm_brief.validate(dict(note,heading='A cash gap is not a loan request.'),request)
 
 
 def test_original_quotes_not_deferral_and_retry_on_false_absence(sandbox,monkeypatch):
