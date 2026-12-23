@@ -119,7 +119,7 @@ Nếu chỉ nhận ZIP, giải nén và đặt `VK_DATA`, `VK_PRIVATE` thành c�
 | `rm` | Xem danh mục 1.350 hồ sơ, rà soát phiếu, phân tích, duyệt và gửi tư vấn |
 | `rm-vpb` | Chỉ tiếp cận hồ sơ thuộc phạm vi tư vấn VPBank |
 | `sme0009`, `sme1091`, `sme0007`, `sme1339`, `sme1333` | Khách hàng truy cập hồ sơ của mình |
-| `khachmoi` | [Lập hồ sơ sơ bộ qua ba tin nhắn](#new-customer). Dự báo 26 tuần vẫn khóa khi chưa có hồ sơ liên kết. |
+| `khachmoi` | [Lập hồ sơ sơ bộ qua bảy tin nhắn](#new-customer). Dự báo 26 tuần vẫn khóa khi chưa có hồ sơ liên kết. |
 
 Dùng hai phiên trình duyệt riêng cho RM và khách. Để bật chat, dừng máy chủ và mở tệp `.env` trong `VK_PRIVATE` bằng trình soạn thảo. Trên Windows có thể chạy `.\Thiet-lap-key.cmd` trong chính cửa sổ PowerShell đã thiết lập đường dẫn. Điền khóa vào `OPENAI_API_KEY`, lưu, đóng tệp và khởi động lại máy chủ.
 
@@ -531,7 +531,7 @@ Dùng phiên độc lập cho từng ca. Các mã TC-05 đến TC-21 bổ sung c
 | TC-15 | Tham số thử sức chịu đựng ngoài miền cho phép | Từ chối kịch bản không hợp lệ. | [Kịch bản](tests/test_stress.py) |
 | TC-16 | Câu trả lời ngụ ý ngân hàng đã duyệt khoản vay | Chặn nội dung vượt thẩm quyền. | [Kiểm soát hội thoại](tests/test_conversation.py) |
 | TC-17 | AI khuyên vay để bù lỗ kéo dài | Loại đề xuất trái với đánh giá hoạt động. | [Tư vấn RM](tests/test_desk.py) |
-| TC-18 | [Khách mới · Ba tin nhắn và bước RM rà soát](#new-customer) | Sau đính chính, khoản thiếu tạm tính tăng từ 35 lên 40 triệu đồng. Dự báo vẫn khóa sau khi rà soát. | [Kiểm soát phiếu](tests/test_intake_routes.py) |
+| TC-18 | [Khách mới · Bảy tin nhắn và bước RM rà soát](#new-customer) | Đối chiếu doanh thu lệch 14 triệu, số dư tháng 10 triệu và khoản thiếu 40 triệu đồng khi đến hạn. Dự báo vẫn khóa. | [Kiểm thử bảy lượt](tests/test_recording_flows.py) |
 | TC-19 | Doanh thu ước tính lệch 10% rồi 11% so với lời khai | 10% chưa vượt ngưỡng. 11% cần hỏi lại kỳ tính và kênh thu. | [Đối chiếu doanh thu](tests/test_brd17.py) |
 | TC-20 | SME1333 nhận tiền kịp hạn nhưng chi phí làm số dư xuống dưới đệm | Nêu số hụt 340.142 đồng và chưa chốt vay. | [Đệm sau phí](tests/test_core.py) |
 | TC-21 | Lời khai chứa tên riêng và số tiền | Kiểm tra việc che tên, thay số tiền bằng ký hiệu khi gửi mô hình và tránh ghi tên vào nhật ký. | [Bảo vệ dữ liệu](tests/test_interview.py) |
@@ -579,17 +579,17 @@ Kết quả vẫn là thiếu dự toán 155 triệu đồng. Khách chưa nêu 
 
 1. Mở một phiên trình duyệt, đăng nhập `khachmoi` và đồng ý chia sẻ thông tin.
 2. Mở một phiên khác, đăng nhập `rm` và vào **Danh mục SME → Khách mới → Mở phiếu**. Chỉ RM có quyền mới xem được bản tóm tắt lời khai đã chuẩn hóa.
-3. Dùng tài khoản `khachmoi` gửi lần lượt ba tin trong cùng cuộc trò chuyện. Sau mỗi lượt, đối chiếu các trường trên phiếu RM.
+3. Dùng tài khoản `khachmoi` gửi bảy tin trong cùng cuộc trò chuyện. Sau mỗi lượt, đối chiếu các trường trên phiếu RM. Chờ đến cuối mới gửi phiếu. Lượt 1–3 kiểm tra việc sửa số tiền. Lượt 4–7 bổ sung hoạt động kinh doanh và kiểm tra thời điểm thu tiền.
 
 **Lượt 1 · Nhận ra thông tin còn thiếu**
 
-> Tôi bán bún, chưa ghi sổ. Tuần sau tôi cần trả nhà cung cấp 60 triệu đồng.
+> Tôi bán bún và chưa có sổ sách. Tôi phải trả nhà cung cấp 60 triệu đồng vào tuần sau. Bạn cần thêm thông tin gì để tính phần thiếu?
 
 **Kết quả mong đợi.** RM thấy khoản phải trả **60 triệu đồng**. Trợ lý cần hỏi ngày đến hạn cụ thể và số tiền có thể dùng trước hạn. Chưa chốt ngày từ cụm “tuần sau” và chưa tính số thiếu.
 
 **Lượt 2 · Tính số tiền thiếu tại hạn thanh toán**
 
-> Tôi phải trả tiền hàng ngày 10/12/2026. Trước hạn tôi có sẵn 25 triệu đồng. Vậy tôi còn thiếu bao nhiêu?
+> Hạn thanh toán là ngày 10/12/2026. Trước hạn tôi có 25 triệu đồng dùng được. Vậy tôi còn thiếu bao nhiêu?
 
 **Kết quả mong đợi.** RM thấy hạn trả **10/12/2026**, tiền khả dụng 25 triệu đồng và khoản thiếu tạm tính **35 triệu đồng** (60 − 25).
 
@@ -599,11 +599,37 @@ Kết quả vẫn là thiếu dự toán 155 triệu đồng. Khách chưa nêu 
 
 **Kết quả mong đợi.** Thay 25 triệu bằng **20 triệu đồng**. Giữ nguyên khoản phải trả và ngày đến hạn. Số thiếu tăng lên **40 triệu đồng** (60 − 20). Khách chưa đề nghị vay và ngân hàng chưa duyệt khoản vay nào.
 
+**Lượt 4 · Ước tính doanh thu từ hoạt động bán hàng**
+
+> Mỗi ngày tôi bán khoảng 100 đơn, giá 40.000 đồng mỗi đơn. Mỗi tháng tôi mở cửa 26 ngày. Doanh thu tháng ước tính là bao nhiêu?
+
+**Kết quả mong đợi.** Ghi số đơn trung bình mỗi ngày, giá mỗi đơn và số ngày mở cửa. Doanh thu ước tính trước chi phí là **104 triệu đồng/tháng** (100 × 40.000 × 26). Giữ nguyên 20 triệu đồng có thể dùng để trả nhà cung cấp.
+
+**Lượt 5 · Đối chiếu doanh thu với tiền thực thu**
+
+> Tôi vừa kiểm tra lại doanh thu tháng. Qua QR 60 triệu và tiền mặt 30 triệu. Bạn đối chiếu giúp với số ước tính từ lượng bán nhé.
+
+**Kết quả mong đợi.** Ghi riêng tiền qua QR và tiền mặt. Tổng thu theo lời khách là 60 + 30 = **90 triệu đồng**, thấp hơn ước tính **14 triệu đồng**. Hỏi lại hai cách tính có cùng tháng và cùng phạm vi bán hàng không. Giữ cả hai số để đối chiếu. Cộng chúng với nhau sẽ làm trùng doanh thu.
+
+**Lượt 6 · Tách chi phí quán và sinh hoạt gia đình**
+
+> Đúng là cùng tháng đó. Mỗi tháng tiền nguyên liệu 46 triệu, tiền thuê mặt bằng 8 triệu, lương nhân viên 12 triệu và chi khác 4 triệu. Sinh hoạt gia đình 10 triệu mỗi tháng. Tôi không có nợ hiện tại. Tính theo doanh thu thực thu, mỗi tháng còn lại bao nhiêu?
+
+**Kết quả mong đợi.** Từ 90 triệu đồng khách khai đã thu, trừ 70 triệu chi phí quán còn 20 triệu. Trừ tiếp 10 triệu sinh hoạt, ghi nhận nghĩa vụ trả nợ hiện tại bằng 0. **Tạm còn 10 triệu đồng/tháng**. Vẫn cần làm rõ chênh lệch doanh thu. Chưa thể dùng số dư tháng để kết luận mức trả góp hoặc cộng vào tiền sẵn có ngày 10/12.
+
+**Lượt 7 · Kiểm tra khoản thu có về kịp hạn**
+
+> Khách hẹn trả tôi 15 triệu đồng ngày 17/12/2026, sau hạn thanh toán cho nhà cung cấp. Đến hạn tôi vẫn thiếu bao nhiêu?
+
+**Kết quả mong đợi.** RM thấy riêng khoản dự thu 15 triệu đồng ngày 17/12/2026, **muộn 7 ngày** so với hạn 10/12/2026. **Khoản thiếu vẫn là 40 triệu đồng**. Khách chưa cung cấp bằng chứng thu tiền. Hỏi về xác nhận của bên mua và khả năng thu sớm hoặc thương lượng lùi hạn trả nhà cung cấp.
+
+**Đối chiếu ở màn hình RM.** Mở **Số liệu khách khai**, so sánh hai cách tính doanh thu, từng khoản chi và các ngày thu, trả với cuộc trò chuyện. RM có thể chọn **Viết nhận định AI** để xem thêm đánh giá (một lượt gọi có phí). Đối chiếu số trên phiếu ngay cả khi lời giải thích ngắn hơn. Bước tiếp theo là so sao kê QR với bảng ghi tiền mặt từng ngày và kiểm tra chứng từ nhà cung cấp. Thiếu sổ sách hoặc lệch doanh thu chưa đủ để kết luận tín dụng xấu. Khách chưa đề nghị vay và chưa có quyết định cấp tín dụng.
+
 **Gửi và rà soát phiếu**
 
 | Thao tác | Kết quả mong đợi |
 |---|---|
-| Khách chọn **Xem lại và gửi** (hoặc **Xem phần đã khai**), kiểm tra số tiền rồi chọn **Gửi chuyên viên**. | RM nhận phiếu đã sửa, có 20 triệu đồng khả dụng và thiếu 40 triệu đồng. Các số liệu vẫn là thông tin tự khai. |
+| Khách chọn **Xem lại và gửi** (hoặc **Xem phần đã khai**), kiểm tra số tiền rồi chọn **Gửi chuyên viên**. | RM nhận phiếu đã sửa, có hai cách tính doanh thu, các khoản chi, khoản dự thu, 20 triệu đồng khả dụng và khoản thiếu 40 triệu đồng. Các số liệu vẫn là thông tin tự khai. |
 | RM chọn **Rà soát phiếu**, đánh dấu đã đọc rồi chọn **Hoàn tất rà soát**. | Phiếu chuyển sang trạng thái đã rà soát. Vì chưa có dữ liệu dòng tiền liên kết, hệ thống vẫn khóa dự báo 26 tuần, so sánh sản phẩm và soạn bản nháp tư vấn. |
 
 **Kiểm tra dữ liệu.** Phiếu này nằm ngoài danh sách 1.350 doanh nghiệp, Radar vốn và tệp CSV xuất ra. Hệ thống không được lấy dữ liệu của doanh nghiệp khác để điền vào phiếu. [Kiểm thử quyền truy cập và đồng ý chia sẻ](tests/test_profile_readiness.py) · [Kiểm thử lập và rà soát phiếu](tests/test_intake_routes.py)

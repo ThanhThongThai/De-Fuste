@@ -147,7 +147,7 @@ On first launch, [setup_local.py](setup_local.py) creates `.venv` and installs m
 | `rm` | Browse 1,350 profiles, review intake forms, analyze cases, approve and send advice |
 | `rm-vpb` | Access cases within the VPBank advisory scope only |
 | `sme0009`, `sme1091`, `sme0007`, `sme1339`, `sme1333` | Access the customer’s own case |
-| `khachmoi` | [Build a preliminary file in three messages](#new-customer). The 26-week forecast stays locked without a linked profile. |
+| `khachmoi` | [Build a preliminary file in seven messages](#new-customer). The 26-week forecast stays locked without a linked profile. |
 
 Use separate browser sessions for the RM and the customer. To enable live chat, stop the server and open the `.env` file in `VK_PRIVATE` with a text editor. On Windows, run `.\Thiet-lap-key.cmd` from the PowerShell window where you set the paths. Enter your key in `OPENAI_API_KEY`, save and close the file, then restart the server.
 
@@ -589,7 +589,7 @@ Run each case in an independent session. TC-05 through TC-21 supplement the four
 | TC-15 | Stress parameter exceeds its allowed range | Reject the invalid scenario. | [Scenarios](tests/test_stress.py) |
 | TC-16 | Reply implies the bank has approved credit | Block the unauthorized claim. | [Chat controls](tests/test_conversation.py) |
 | TC-17 | AI advises borrowing to cover persistent operating losses | Reject the recommendation because it conflicts with the operating assessment. | [RM advice](tests/test_desk.py) |
-| TC-18 | [New customer · Three chat messages and RM review](#new-customer) | Update the provisional gap from VND 35 million to VND 40 million after a correction. Keep the forecast locked after review. | [Intake controls](tests/test_intake_routes.py) |
+| TC-18 | [New customer · Seven messages and RM review](#new-customer) | Reconcile a VND 14 million sales discrepancy, a VND 10 million monthly balance and a VND 40 million payment gap. Keep forecasting locked. | [Seven-turn test](tests/test_recording_flows.py) |
 | TC-19 | Estimated revenue differs from declared revenue by 10%, then 11% | 10% is within the threshold. At 11%, ask about the reporting period and payment channels. | [Revenue check](tests/test_brd17.py) |
 | TC-20 | SME1333 receives funds on time but costs push the balance below the buffer | Report a VND 340,142 shortfall. Defer any borrowing recommendation. | [Buffer after fees](tests/test_core.py) |
 | TC-21 | Declaration includes a personal name and an amount | Check that the service masks the name, replaces the amount with a marker before sending to the model and excludes the name from the audit log. | [Privacy](tests/test_interview.py) |
@@ -637,7 +637,7 @@ This optional test is separate from the four RM demonstrations. Use an empty tes
 
 1. In one browser session, sign in as `khachmoi` and consent to sharing the declaration.
 2. In a separate session, sign in as `rm` and open **SME portfolio → New customer → Open form**. Only the authorized RM should see the standardized summary.
-3. Send each message as `khachmoi` in the same conversation. After each reply, check the fields on the RM form.
+3. Send all seven messages as `khachmoi` in one conversation. Check the RM form after each reply. Wait until the last turn to submit. Turns 1–3 test the payment correction. Turns 4–7 build the shop’s operating profile and test the timing of receipts.
 
 **Turn 1 · Identify what is missing**
 
@@ -657,11 +657,37 @@ This optional test is separate from the four RM demonstrations. Use an empty tes
 
 **Expected output.** Replace 25 million with **VND 20 million**. Keep the same bill and deadline. The gap increases to **VND 40 million** (60 − 20). The customer has made no loan request and no credit decision has been made.
 
+**Turn 4 · Estimate sales from daily activity**
+
+> I serve noodles 26 days a month, usually 100 orders a day at VND 40,000/order. What are my estimated monthly sales?
+
+**Expected output.** Record the daily order count, average price and trading days. Estimated sales are **VND 104 million per month** (100 × VND 40,000 × 26), before expenses. Keep the cash available for the supplier at VND 20 million.
+
+**Turn 5 · Reconcile sales with money collected**
+
+> I checked my monthly sales. QR sales VND 60 million and cash sales VND 30 million. Does that match the estimate from my orders?
+
+**Expected output.** Record QR and cash separately. The owner reports VND 60 million + VND 30 million = **VND 90 million**, which is **VND 14 million below** the estimate. Ask whether both methods cover the same month and the same sales. Keep both figures for reconciliation. Counting them together would double-count sales.
+
+**Turn 6 · Separate shop expenses from household spending**
+
+> Both figures are for the same month. My monthly costs are VND 46 million for goods, VND 8 million for rent, VND 12 million for wages and VND 4 million for utilities. Living costs are VND 10 million a month. I have no existing debt. Using my reported sales, what is my monthly balance after expenses?
+
+**Expected output.** Using the reported VND 90 million, shop expenses total VND 70 million, leaving VND 20 million before household spending. Deduct VND 10 million for living costs and record zero existing debt payments. The **provisional monthly balance is VND 10 million**. Keep the sales discrepancy open. The monthly balance alone cannot establish an affordable instalment or increase cash available on 10 December.
+
+**Turn 7 · Check whether a receipt will arrive in time**
+
+> A customer will pay me VND 15 million on 17/12/2026, after the supplier deadline. How much am I still short on the due date?
+
+**Expected output.** The RM should see a separate VND 15 million receipt expected on 17/12/2026, **seven days after** the 10/12/2026 deadline. The **payment gap stays at VND 40 million**. No evidence of collection has been provided. Ask for the buyer’s confirmation and check whether an earlier payment or a supplier extension is possible.
+
+**What to check in the RM view.** Open **Customer figures** and compare the two sales figures, expense breakdown and dates with the conversation. The RM can select **Generate AI assessment** for a separate review (one paid call). Check the figures on the form even if the narrative is shorter. The next step is to reconcile QR statements with a daily cash tally and check the supplier bill. A missing record or a mismatch alone does not establish poor credit. No loan amount has been requested or approved.
+
 **Submit and review**
 
 | Action | Expected output |
 |---|---|
-| Customer selects **Review and send** (or **View your details**), checks the amounts and selects **Send to advisor**. | The RM receives the corrected form showing VND 20 million available and a VND 40 million gap. The figures remain self-reported. |
+| Customer selects **Review and send** (or **View your details**), checks the amounts and selects **Send to advisor**. | The RM receives the corrected form with both sales figures, reported costs, the expected receipt, VND 20 million available and a VND 40 million gap. The figures remain self-reported. |
 | RM selects **Review form**, checks the acknowledgment and selects **Complete review**. | The form is marked reviewed. With no linked cash-flow history, the 26-week forecast, product comparison and advice draft remain unavailable. |
 
 **Isolation check.** The form stays separate from the 1,350 businesses, Cash radar and the CSV export. It must never inherit another business’s data. [Access and consent tests](tests/test_profile_readiness.py) · [Intake and review tests](tests/test_intake_routes.py)

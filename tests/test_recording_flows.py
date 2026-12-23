@@ -1,5 +1,6 @@
 """Exercise the public chat and review APIs with an isolated ledger and model boundary."""
 import json
+from pathlib import Path
 import pytest
 from chat import chat_locale as lang, comparison, desk, free_chat, rm_brief
 from database import store
@@ -68,6 +69,43 @@ def test_bind_only_unambiguous_outgoing_amounts(phrase,expected):
     assert ('bill' in job.payload['budget']['confirmed'])==(expected is not None)
     if expected:assert job.budget.values['bill']==expected
     assert '60000000' not in json.dumps(job.payload)
+
+
+def test_readme_new_customer_monthly_figures_and_late_receipt(sandbox,monkeypatch):
+    section=(Path(__file__).resolve().parents[1]/'README.md').read_text(encoding='utf8').split(
+        '#### TC-18 · ',1)[1].split('**Submit and review**',1)[0]
+    messages=[s[2:] for s in section.splitlines() if s.startswith('> ')]
+    assert len(messages)==7
+    rm,customer=map(english,open_chat(sandbox))
+    provider(monkeypatch,[
+        packet('The supplier is owed [bill]. What is the exact date and how much cash is available?',
+               accept=['activity','purpose'],focus='due'),
+        packet('Your provisional gap is [gap].',['due','cash']),
+        packet('The corrected gap is [gap].',intent='correction'),
+        packet('Monthly sales are estimated at [sales].',['days','qty','price']),
+        packet('Please reconcile [sales] with [revenue].',['revenue','revenue']),
+        packet('The remaining monthly balance is [balance].',['goods','rent','wages','other','home']),
+        packet('The expected [incoming] arrives on [payday], after [due]. The gap remains [gap].',
+               ['incoming','payday'])])
+    for n,question in enumerate(messages,1):
+        turn=send(customer,question)
+        if n>=3:assert turn['ownPreview']==dict(bill=60_000_000,cash=20_000_000,gap=40_000_000)
+        if n==5:assert '14,000,000 VND' in turn['prompt']
+    def verify(view):
+        fields=view['facts']
+        assert 'need' not in fields and fields['debt']['display']=='0 VND'
+        assert fields['due']['display']=='10/12/2026' and fields['payday']['display']=='17/12/2026'
+        assert fields['incoming']['display']=='15,000,000 VND'
+        assert fields['revenue']['display']=='90,000,000 VND'
+        expected=dict(sales=104_000_000,variance=14_000_000,operatingCosts=70_000_000,
+                      operatingBalance=20_000_000,balance=10_000_000,gap=40_000_000,lag=7)
+        assert {k:view['metrics'][k]['value'] for k in expected}==expected
+        assert view['locked']
+    verify(rm.get('/api/current').json()['intake'])
+    assert act(customer,'v6/interview',action='submit',checked=True).is_success
+    assert act(rm,'v6/interview',action='review',checked=True).is_success
+    verify(rm.get('/api/current').json()['intake'])
+    assert act(rm,'draft').status_code==409
 
 
 def test_uncertain_supplier_amount_requires_clarification(sandbox,monkeypatch):

@@ -143,6 +143,33 @@ test('English intake renders partial records before the first payment is confirm
   assert.equal(lang.text('Chưa rõ hoạt động · Chưa rõ mục đích'),'Chưa rõ hoạt động · Chưa rõ mục đích')
 })
 
+test('TC-18 localizes sales, cost breakdowns and late collections without changing figures',()=>{
+  const {lang,select,node,insert,doc}=setup('en')
+  assert.equal(lang.text('100 đơn × 40.000 đ × 26 ngày'),'100 orders × 40,000 VND × 26 days')
+  assert.equal(lang.text('Lệch giữa hai cách khai · 14.000.000 đ'),'Difference between sales figures · 14,000,000 VND')
+  assert.equal(lang.text('Còn lại sau chi đã khai'),'Balance after reported expenses')
+  assert.equal(lang.text('90.000.000 đ trừ tiền hàng mỗi tháng 46.000.000 đ, mặt bằng 8.000.000 đ, nhân viên 12.000.000 đ, chi khác mỗi tháng 4.000.000 đ, gia đình mỗi tháng 10.000.000 đ, trả nợ mỗi tháng 0 đ. Chưa tính khoản còn thiếu.'),
+    '90,000,000 VND minus monthly cost of goods 46,000,000 VND, rent 8,000,000 VND, payroll 12,000,000 VND, other monthly costs 4,000,000 VND, monthly household costs 10,000,000 VND, monthly debt payments 0 VND. Unreported expenses are excluded.')
+  assert.equal(lang.text('Khoản thu dự kiến về sau hạn chi 7 ngày. Cần kiểm tra cách xoay tiền trong thời gian chờ.'),
+    'The expected receipt is late by 7 days. Check how the business will cover the gap until then.')
+  assert.equal(lang.text('Khoản thu dự kiến về sau hạn chi 1 ngày.'),'The expected receipt is late by 1 day.')
+  assert.equal(lang.text('Đối chiếu doanh thu tiền mặt 30.000.000 đ với phần thu qua ngân hàng cùng tháng.'),
+    'Compare cash sales of 30,000,000 VND with bank receipts for the same month.')
+  const day=node(' ngày ')
+  day.nextSibling={textContent:'17/12/2026'}
+  const duration=node('7 ngày')
+  const suffix=node('. Cần kiểm tra cách xoay tiền trong thời gian chờ.')
+  doc.body.childNodes.push(day,duration,suffix)
+  insert(day);insert(duration);insert(suffix)
+  assert.equal(suffix.data,'. Check how the business will cover the gap until then.')
+  assert.equal(day.data,' on ')
+  assert.equal(duration.data,'7 days')
+  select('vi')
+  assert.equal(day.data,' ngày ')
+  assert.equal(duration.data,'7 ngày')
+  assert.equal(suffix.data,'. Cần kiểm tra cách xoay tiền trong thời gian chờ.')
+})
+
 test('TC-18 localizes changing checklists and the corrected gap without losing the deadline',()=>{
   const {lang,doc,node,insert,select}=setup('en')
   const pending=node('Cần làm rõ thêm về hoạt động kinh doanh, khoản cần chi, hạn thanh toán, tiền có thể dùng, nghĩa vụ trả nợ mỗi tháng, số tiền dự kiến thu, ngày tiền về, căn cứ khoản thu.')

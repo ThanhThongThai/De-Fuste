@@ -74,6 +74,8 @@ const language = (() => {
         .replace(/(?<![\d,.])\b1 businesses need /g,'1 business needs ')
         .replace(/\s+\?/g,'?')
         .replace(/\bVND days (?=\d{2}\/\d{2}\/\d{4}\b)/g,'VND due on ')
+        .replace(/\bVND\/tháng(?=[.\s]|$)/gu,'VND/month')
+        .replace(/\b1 orders ×/g,'1 order ×')
         .replace(/\/(months|years|days)\b/g,(_,unit)=>'/'+unit.slice(0,-1))
         .replace(/(?<![\d,.])\b1 (weeks|months|days|turns|installments|cases|years|employees)\b/g,(_,u)=>'1 '+u.slice(0,-1))
         .replace(/(?<![\d,.])\b1 mixes\b/g,'1 mix')
@@ -114,7 +116,11 @@ const language = (() => {
     const old = fields?.[field]
     if (!old && current === 'vi') return
     const source = old?.view === value ? old.source : value
-    const view = text(source)
+    // Dates and amounts in summaries are individually emphasized. In a
+    // separate text node before a date, "ngày" introduces the date.
+    const beforeDate = field==='text' && source.trim()==='ngày' &&
+      /^\d{2}\/\d{2}\/\d{4}$/.test(node.nextSibling?.textContent?.trim()||'')
+    const view = current==='en' && beforeDate ? source.replace('ngày','on') : text(source)
     if (value !== view) {
       if (!fields) sources.set(node,fields={})
       fields[field] = {source,view}
