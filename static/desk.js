@@ -46,6 +46,14 @@ function deskPlot(c,x,j,arr,mode){
 }
 function deskPanel(x,j,c){
  const mode=x.tab||x.blocks[0],e=x.extra,b=c.run?.board||{},f=x.facts
+ const schedules=()=>{
+   const comparison=e.schedules
+   if(!comparison)return ''
+   const names=['Lịch thanh toán gốc','Chỉ thu sớm','Chỉ giãn chi','Thu sớm và giãn chi']
+   return '<h4>'+esc(comparison.code)+' · '+esc(language.text('So sánh lịch thanh toán'))+'</h4>'+
+     dkRows([['Thu sớm',cash(comparison.face)],['Chi phí chiết khấu',cash(comparison.cut)],['Giãn chi không phí',comparison.days+' ngày']])+
+     dkTable(['Phương án','Tiền ứng','Tổng chi phí'],comparison.rows.map((row,n)=>[names[n],cash(row.debt),cash(row.total)]))
+ }
  const pairs=keys=>dkRows(keys.filter(k=>f[k]).map(k=>[f[k].label,f[k].value]))
  const amt=(label,n,cl)=>[label,fm(n),cl,cash(n)]
  const note=s=>s?`<p class="dkNote">${emphasis(s)}</p>`:''
@@ -56,11 +64,13 @@ function deskPanel(x,j,c){
   return deskStats([amt('Thiếu thực tế',c.deficit,'dkBad'),amt('Đệm an toàn',c.buffer),amt('Vốn cần chuẩn bị',c.need,'dkGood')])+deskPlot(c,x,j,c.cash,mode)+note((c.first?'Âm từ tuần '+c.first+' · Tổng cộng '+c.negative+' tuần âm · '+(c.back?'Trở lại không âm ở tuần '+c.back:'Chưa hồi phục trong 26 tuần'):'Không có tuần âm.')+' · Vốn cần chuẩn bị đã làm tròn lên triệu, chưa phải số vay.')
  case 'position':return pairs(['opening','receivable','payable','critical','due','expense','existing','available','loss','margin','ratio'])
  case 'options':{
-   const list=c.products.slice(0,3)
+   const list=e.standalone?c.products.filter(p=>e.standalone.includes(p.code)):c.products.slice(0,3)
    if(c.vp&&!list.some(p=>p.code===c.vp.code))list.push(c.vp)
-   return `<h4>Từng sản phẩm riêng lẻ</h4>${dkTable(['Sản phẩm','Số tiền thử','Lãi + phí','Kỳ hạn','Khả thi'],list.map(p=>[p.code,cash(p.amount),cash(p.cost),p.days?p.days+' ngày':'—',p.fit?'Theo mô phỏng':'Chưa đạt']))}
-   ${note(c.comparison)}${list.map(p=>`<details><summary>${esc(p.bank+' · '+p.product)}</summary>${dkRows([['Trần tài trợ',cash(p.cap)],['Lãi suất năm / phí',pc(p.rate)+' / '+pc(p.fee)],['Dự kiến nhận sau',p.lag+' ngày'],['Ngày nhận → hạn trả',fmtDate(p.draw)+' → '+fmtDate(p.repay)],['Bảo đảm',p.collateral],['Chứng từ',p.proof],['Điều kiện',p.issues?.join(' · ')||p.reason]])}</details>`).join('')}
-   ${b.best?`<h4>Tổ hợp có chi phí thấp nhất trong các phương án đạt</h4>${pairs(['shift','move','face','discount','owner','debt','code','total'])}`:''}
+   const table=e.standalone?dkTable(['Sản phẩm','Số tiền thử','Lãi + phí','Ngày nhận dự tính','Hạn trả dự tính','Khả thi'],list.map(p=>[p.code,cash(p.amount),p.cost==null?'—':cash(p.cost),p.ok&&p.amount?fmtDate(p.draw):'—',p.ok&&p.repay?fmtDate(p.repay):'—',p.fit?'Theo mô phỏng':'Chưa đạt'])):dkTable(['Sản phẩm','Số tiền thử','Lãi + phí','Kỳ hạn','Khả thi'],list.map(p=>[p.code,cash(p.amount),cash(p.cost),p.days?p.days+' ngày':'—',p.fit?'Theo mô phỏng':'Chưa đạt']))
+   return `<h4>Từng sản phẩm riêng lẻ</h4>${table}
+   ${f.window&&!x.leadRefs?.includes('window')&&!x.reasoning.some(r=>r.text.includes(f.window.value))?note(f.window.value):''}
+   ${note(c.comparison)}${schedules()}${list.map(p=>`<details><summary>${esc(p.bank+' · '+p.product)}</summary>${dkRows([['Trần tài trợ',cash(p.cap)],['Lãi suất năm / phí',pc(p.rate)+' / '+pc(p.fee)],['Dự kiến nhận sau',p.lag+' ngày'],['Kỳ hạn',p.days?p.days+' ngày':'—'],['Ngày nhận → hạn trả',fmtDate(p.draw)+' → '+fmtDate(p.repay)],['Bảo đảm',p.collateral],['Chứng từ',p.proof],['Điều kiện',p.issues?.join(' · ')||p.reason]])}</details>`).join('')}
+   ${b.best&&!e.schedules?`<h4>Tổ hợp có chi phí thấp nhất trong các phương án đạt</h4>${pairs(['shift','move','face','discount','owner','debt','code','total'])}`:''}
    ${b.deferOnly?note(b.deferOnly.description+' Vẫn cần chuẩn bị '+cash(b.deferOnly.need)+'.'):''}`
  }
  case 'receivables':return pairs(['confirmed','invoices','difference'])+note(c.conflict?'Hai tổng chưa khớp. Kiểm tra phạm vi và ngày chốt trước khi dùng.':'')+dkTable(['Hóa đơn','Hạn thu','Giá trị','Xác nhận'],c.arRows.map(r=>[r.label,fmtDate(r.d),cash(r.v),r.ok?'Có':'Chưa']))
@@ -76,7 +86,7 @@ function deskPanel(x,j,c){
  }
  case 'trial':{
    const t=e.trial
-   return note(t.description)+deskStats([amt('Dự báo gốc',c.need),...(e.lastneed!=null?[amt('Lần thử trước',e.lastneed)]:[amt('Chênh lệch',t.need-c.need)]),amt('Sau thay đổi',t.need,t.need>c.need?'dkBad':'dkGood')])+deskPlot(c,x,j,t.cash,mode)+pairs(['newdeficit','newduration'])
+   return schedules()+(e.schedules?'<h4>Chỉ giãn chi</h4>':'')+note(t.description)+deskStats([amt('Dự báo gốc',c.need),...(e.lastneed!=null?[amt('Lần thử trước',e.lastneed)]:[amt('Chênh lệch',t.need-c.need)]),amt('Sau thay đổi',t.need,t.need>c.need?'dkBad':'dkGood')])+deskPlot(c,x,j,t.cash,mode)+pairs(['newdeficit','newduration'])
  }
  case 'early':return dkTable(e.grid.columns,e.grid.rows)+(x.writer==='GPT'?`<details><summary>Chi tiết phép tính và ngưỡng chiết khấu</summary>${note(x.body)}</details>`:note(x.body))
  case 'questions':return e.questions?.length?dkRows(e.questions.map(t=>[t.title,t.text])):note(x.ask)
@@ -119,7 +129,7 @@ function deskTurn(x,j,c){
  ${deskBlock(x,j,c)}
  ${x.extra.checksRun?.length?`<details class="dkTest"><summary>${ic('ScanSearch',16)} Kiểm tra độc lập · ${x.extra.checksRun.length}</summary>${x.extra.checksRun.map(k=>{const row=x.facts[k];return `<div><span>${esc(row.label)}</span><b>${esc(row.value)}</b><small>${esc(row.source)}</small></div>`}).join('')}</details>`:''}
  ${x.reasoning.slice(1).map(r=>`<p class="dkPara">${emphasis(r.text)}</p>${deskRefs(x,r.refs,'Xem căn cứ')}`).join('')}
- ${x.decision&&x.blocks.length?`<div class="dkVerdict"><b>Điều kiện tư vấn</b><span>${emphasis(x.decision)}</span></div>`:''}
+ ${x.decision&&x.blocks.length&&!x.leadRefs?.includes('preparation')&&!x.reasoning.some(r=>x.facts.preparation&&r.text.includes(x.facts.preparation.value))?`<div class="dkVerdict"><b>Điều kiện tư vấn</b><span>${emphasis(x.facts.preparation?.value||x.decision)}</span></div>`:''}
  ${x.ask&&x.blocks.length?`<div class="dkAsk"><b>Gợi ý hỏi khách</b><span class="original" translate="no">${emphasis(x.ask)}</span></div>`:''}
  ${deskRefs(x,Object.keys(x.facts),'Đối chiếu toàn bộ số liệu')}
  ${last&&c.profileCheck?.locked?btn('profile','Kiểm tra hồ sơ','FileCheck2','btn'):''}

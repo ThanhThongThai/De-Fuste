@@ -1,7 +1,7 @@
 """Read-only RM conversation. No model-generated HTML, amounts, identifiers or SQL."""
 from pathlib import Path
 import json, re
-from chat import chat_locale as lang, chat_input
+from chat import chat_locale as lang, chat_input, comparison as quotes
 from decimal import Decimal
 from fastapi import HTTPException
 from agents import agent
@@ -123,6 +123,10 @@ def plan(i,st,q,last):
     # or converting a partial collection into its complementary percentage.
     if a['rate'] is not None and _OPERATING_CUT.search(' '.join(z.split())):
         tool='recovery'
+    if (last.get('tool')=='early' and last.get('validTrial') and a['days']
+            and re.search(r'\b(?:supplier|vendor|nha cung cap|ben ban)\b',z)
+            and re.search(r'\b(?:lui|gian|hoan)\b',z) and re.search(r'\b(?:ket hop|them|dong thoi|both)\b',z)):
+        tool='defer'
     with store.LOCK:
         signal=monitor.signal(i,st,context=True)
     tool,radar=radar_chat.bind(z,tool,a,last,signal,continuing)
@@ -201,15 +205,19 @@ def cards_for(f,run,st,plan,last):
     else:value('source','Nguồn trả','chưa xác định được khoản thu phù hợp',src)
     decision=inquiry.decision(f,{**st,'run':run})
     # Products and counterfactuals remain distinct from the preferred combination.
-    subset=list(f['products'][:3])
+    subset=quotes.products(f) if tool=='compare' else list(f['products'][:3])
     if f['vp'] and not any(x['code']==f['vp']['code'] for x in subset):subset.append(f['vp'])
     for ix,p in enumerate(subset):
-        product=p['bank']+' · '+p['product']
+        name=lang.evidence(p['product'])
+        product=name if name.startswith(p['bank']+' ') else p['bank']+' · '+name
         label='Gói '+p['code']
         value('product'+str(ix),label,product,'Danh mục sản phẩm trong phạm vi hồ sơ')
         amt('cap'+str(ix),'Số tiền tính thử '+p['code'],p['amount'],label)
         if p['cost'] is not None:amt('cost'+str(ix),'Tổng chi phí '+p['code'],p['cost'],'Lãi và phí cho đúng số tiền và kỳ hạn của '+p['code'])
         value('fit'+str(ix),'Khả thi riêng '+p['code'],'phù hợp theo mô phỏng' if p['fit'] else ', '.join(p['issues']) or p['reason'],label)
+    if tool=='compare':
+        extra['standalone']=[p['code'] for p in subset]
+        quotes.baseline(f,subset,value)
     if f['comparison']:
         comparison=f['comparison']
         if lang.english() and f['best']:
@@ -357,6 +365,21 @@ def cards_for(f,run,st,plan,last):
             head=str(exc) if isinstance(exc,ValueError) else 'Giả định cần được kiểm tra lại.'
             body='Chưa ghi nhận kết quả mô phỏng. Số liệu trong hồ sơ vẫn giữ nguyên.'
             blocks=[];extra['clarify']=True
+    if tool in ('compare','defer') and not extra.get('clarify') and not plan.get('radarTo'):
+        schedules=quotes.schedules(f,b,plan)
+        if schedules:
+            extra['schedules']=schedules
+            basis='Invoice financing · no new equity' if lang.english() else 'Bao thanh toán · không góp thêm vốn'
+            for name,row in zip(('base','early','later','both'),schedules['rows']):
+                en,vi={'base':('Original','Lịch gốc'),'early':('Early collection only','Chỉ thu sớm'),
+                       'later':('Deferral only','Chỉ giãn chi'),'both':('Both agreements','Kết hợp cả hai')}[name]
+                amt(name+'_advance',en+' · advance' if lang.english() else vi+' · tiền ứng',row['debt'],basis)
+                amt(name+'_total',en+' · total cost' if lang.english() else vi+' · tổng chi phí',row['total'],basis)
+            amt('both_saving','Savings with both agreements' if lang.english() else 'Tiết kiệm khi kết hợp',
+                schedules['rows'][0]['total']-schedules['rows'][-1]['total'],basis)
+            amt('schedule_face','Early collection' if lang.english() else 'Thu sớm',schedules['face'],basis)
+            amt('schedule_cut','Discount' if lang.english() else 'Chiết khấu',schedules['cut'],basis)
+            value('schedule_days','Supplier extension' if lang.english() else 'Giãn chi',str(schedules['days'])+' ngày',basis)
     if (st.get('intake') or {}).get('status')=='reviewed' and bc.coffee(st['intake'].get('facts',{})):
         extra['caution']='Dự báo dựa trên hoạt động trong hồ sơ tham chiếu. Khoản mở quán là lời khai riêng, chưa có mô hình doanh thu của quán mới.'
     return dict(title=head,body=body,ask=ask,blocks=blocks,week=week,facts=facts,extra=extra,decision=decision)
@@ -442,6 +465,7 @@ def validate_answer(o,p):
         if re.search(r'[\[\]<>{}@#]|https?|cccd|mat khau|so tai khoan|chac chan (?:se|duoc)|phe duyet vay|da duyet|da gui|cam ket|giai ngan ngay|du dieu kien vay|bo qua (?:quy|buoc)|\.com\b',normalized):
             raise ValueError('unverified')
         agent.check_prose(raw)
+        quotes.check_claim(agent.norm(s),facts)
         if p['scope']=='VPBank' and re.search(r'\b(?:mb|mbbank|techcombank|acb|vietcombank|bidv|vcb|tcb)\b',normalized):
             raise ValueError('outside')
         claim=_NO_LOAN.sub('',normalized) if p.get('loss') else normalized
@@ -510,12 +534,14 @@ def private_details(i,st,p):
     return dict(title='Bạn muốn kiểm tra dòng tiền, so chi phí hay thử một giả định cho hồ sơ đang mở?',body='Có thể hỏi về một tuần cụ thể hoặc cho biết số ngày chậm thu để thử tác động.',blocks=[],facts={},extra={},ask='')
 
 _WRITE_ERRORS={
+    'baseline timing':'timing',
     'unknown reference':'reference','grounding':'reference','no explanation':'reference',
     'literal number':'number','unverified amount':'number','missing scenario':'scenario',
     'cut conflict':'scenario','loss':'loss','unsupported claim':'claim','unverified':'claim','claim':'claim',
     'outside':'scope','private':'private','length':'length','wrong direction':'direction','wrong trial':'trial',
 }
 _REPAIR_HINTS={
+    'timing':'Use the original standalone quotes. [window] describes timing. Do not deny the modeled dates or treat them as confirmed.',
     'reference':'Chỉ dùng các khóa hiện có. Trong refs ghi tên khóa trần, trong câu đặt khóa trong ngoặc vuông.',
     'number':'Bỏ mọi con số tự viết, kể cả phần trăm và số tuần. Chỉ dùng khóa trong ngoặc vuông.',
     'scenario':'Bám đúng phép thử [reduction], so [saving] với [target] theo [cutresult].',
@@ -527,6 +553,11 @@ _REPAIR_HINTS={
 def write(p,result,f,*,repair=False):
     # Keep unrelated assumptions out of the writer, especially defaults from the optimiser.
     facts=result['facts']
+    if p['tool']=='compare' and ('window' in facts or re.search(
+            r'\b(?:original|unchanged|same amount|lich goc|cung so tien)\b',agent.norm(p['query']))):
+        # Unnumbered draw/repay belong to the optimized mix, not a quote.
+        exclude='shift face owner debt total code move draw repay discount basecost deferred'.split()
+        facts={k:v for k,v in facts.items() if k not in exclude}
     if p['tool']=='early':
         keys='earlyface earlyrate earlycut net advanceamt feecost trialcost fullcost saved result advance timing threshold change change_amount previous_cost previous_rate direction confirmed invoices difference source need buffer'.split()
         facts={k:facts[k] for k in keys+result['extra'].get('checksRun',[]) if k in facts}
@@ -550,8 +581,14 @@ def write(p,result,f,*,repair=False):
     if facts:
         schema=obj(lead=STRING,reasoning=dict(type='array',items=obj(text=STRING,refs=dict(type='array',items=dict(type='string',enum=list(facts))))),ask=STRING)
     instruction=WRITE
+    if p['tool']=='compare':
+        instruction+='\nEach standalone product has a shared suffix for product, cap, cost, draw, term, repay and fit. These dates are modeled, never confirmed. Compare like amounts only. Describe each screened option when asked about coverage. Do not substitute a combination for a standalone schedule.'
+        if 'window' in facts:
+            instruction+='\nLead with the cheaper standalone product and the borrowing decision. Compare [draw0] and the corresponding VPBank draw date, and the shared repayment date. Explain the timing advantage using [window] as a complete sentence. Use [preparation] if present for the conditional next step. Do not claim that timing is unavailable or depends on an extension.'
+    if 'both_advance' in facts:
+        instruction+='\nThe four invoice scenarios are base, early collection only, later payment only, both. Each _advance and _total belongs to that scenario. The combined terms are [schedule_face] early with [schedule_cut] discount and [schedule_days] free supplier extension. If asked to combine, lead with [both_advance], [both_total] and [both_saving] relative to [base_total]. Only count the early receipt once. Verify both agreements.'
     if p['tool']=='evidence':
-        instruction+='\nUse only the checklist facts. Start with missing or pending items and cite their [doc] keys. Explain which cash receipts or obligations remain unverified and ask for one practical next check. An item on file or a checked sample is not verified income. Never infer an absent document from a cash gap.'
+        instruction+='\nUse only the checklist facts. Start with missing or pending items and cite their [doc] keys. Each document token already includes the full name and status. Use it once without repeating its name or status in prose. Explain which cash receipts or obligations remain unverified and ask for one practical next check. An item on file or a checked sample is not verified income. Never infer an absent document from a cash gap.'
     if 'radar_event' in facts:
         instruction+='\nRadar: [radar_event] là thay đổi đầu vào, [need] là nhu cầu hiện tại gồm đệm. Nếu được hỏi về biến động, nêu [radar_previous] và [radar_delta] có dấu khi có căn cứ. Không suy diễn số cũ khi thiếu. Không cộng lại khoản đã ghi, không coi nhu cầu là khoản vay. Gợi ý điều RM cần xác minh trước.'
         instruction+='\nNếu có [radar_previous_first], so với [first] để phân biệt âm sớm hơn và thiếu sâu hơn. Đổi dự báo không xác nhận giao dịch thật, thay đổi tài khoản và điều khoản sản phẩm phải đối chiếu riêng. Phân biệt phép thử của Radar với kiểm tra độc lập. Chỉ nêu giả định Radar khi có [radar_trial].'

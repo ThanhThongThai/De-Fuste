@@ -186,7 +186,9 @@ function draftPanel(c){
  const d=c.draft
  if(!d)return
  const pending=d.status==='pending'
- show('Kiểm tra bản tư vấn',`<p>${esc(statusText(c))} · ${c.id}</p><div class="prompt pre reviewCopy">${emphasis(d.text)}</div>
+ show('Kiểm tra bản tư vấn',`<p role="status">${esc(statusText(c))} · ${c.id}</p>
+ ${pending||d.status==='approved'?'<p class="dkNote">RM duyệt nội dung tư vấn. Quyết định cấp tín dụng thuộc quy trình riêng.</p>':''}
+ <div class="prompt pre reviewCopy">${emphasis(d.text)}</div>
  ${pending?'<label class="check"><input id="checked" type="checkbox">Tôi đã kiểm tra nguồn, phạm vi và nội dung tư vấn.</label>':''}`,
  (pending||d.status==='approved'?btn('decision:reject','Trả lại'):'')+
  (pending?btn('decision:approve','Duyệt nội dung','Check','btn primary').replace('<button','<button disabled'):d.status==='approved'?btn('decision:send','Gửi vào cổng SME','Send','btn primary'):btn('newDraft','Tạo lại','FileText','btn primary')))

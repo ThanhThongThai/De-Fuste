@@ -132,6 +132,17 @@ test('TC-18 translates the unlinked case label and RM brief but preserves names 
   assert.equal(setup('en',{name}).lang.text(name),name)
 })
 
+test('English intake renders partial records before the first payment is confirmed',()=>{
+  const {lang,select}=setup('en')
+  assert.equal(lang.text('Chưa rõ hoạt động · Chưa rõ mục đích'),'Business activity unknown · Purpose unknown')
+  assert.equal(lang.text('Bán đồ ăn'),'food sales')
+  assert.equal(lang.text('Ban do an'),'food sales')
+  assert.equal(lang.text('Chưa tính được phần thiếu của đợt chi.'),'More information is needed to calculate the payment gap.')
+  assert.equal(lang.text('Thiếu 40.000.000 đ cho đợt chi.'),'Provisional payment gap of 40,000,000 VND.')
+  select('vi')
+  assert.equal(lang.text('Chưa rõ hoạt động · Chưa rõ mục đích'),'Chưa rõ hoạt động · Chưa rõ mục đích')
+})
+
 test('TC-18 localizes changing checklists and the corrected gap without losing the deadline',()=>{
   const {lang,doc,node,insert,select}=setup('en')
   const pending=node('Cần làm rõ thêm về hoạt động kinh doanh, khoản cần chi, hạn thanh toán, tiền có thể dùng, nghĩa vụ trả nợ mỗi tháng, số tiền dự kiến thu, ngày tiền về, căn cứ khoản thu.')

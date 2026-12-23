@@ -192,6 +192,22 @@ function interviewPage(c){const view=language.intakeView(c.intake);return isCust
 async function intakeAction(a,k,c){
  if(loading||!c.intake)return
  const i=c.intake
+ if(a==='ivSubmit'){
+   if(!isCustomer()||S.c!==c)return
+   // A private RM note may advance the revision between polling ticks.
+   // Reconcile before opening confirmation, never retry a signed submission.
+   loading=true
+   try{
+     const latest=await api('current')
+     if(S.c!==c||S.page!=='intake')return
+     if(latest.id!==c.id||!latest.consent||latest.grantedAt!==c.grantedAt||
+        JSON.stringify(latest.intake)!==JSON.stringify(i)){
+       await refresh()
+       return toast('Hồ sơ đã thay đổi. Vui lòng mở lại.')
+     }
+     S.c=latest
+   }finally{loading=false}
+ }
  if(a==='ivTalk'||a==='ivToForm'){S.talkSession=a==='ivTalk'?i.started:null;render();return}
  if(a==='ivNarrate')return dfNarrate(c)
  if(a==='ivUpload')return dfUpload()

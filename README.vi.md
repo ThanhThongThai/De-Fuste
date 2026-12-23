@@ -428,6 +428,8 @@ RM có thể cùng chủ doanh nghiệp đặt mục tiêu tiết kiệm hằng 
 
 **Căn cứ.** Lịch dòng tiền đã liên kết cho phép mô phỏng sơ bộ dù còn thiếu chứng từ. RM có thể kiểm tra căn cứ và thử giải pháp phi tín dụng trước khi tư vấn. [Chat RM](tests/test_desk.py) · [Phân tích năm bước](tests/test_journey.py)
 
+**Kiểm tra duyệt và gửi tư vấn.** Sau câu trả lời cuối, dùng tài khoản `rm` chọn **Soạn nháp**. Đọc nội dung, kiểm tra số liệu và giả định. Nút **Duyệt nội dung** chỉ mở sau khi RM tích xác nhận. Sau khi duyệt, kiểm tra ở phiên riêng của `sme1339` để thấy khách vẫn chưa nhận tư vấn. RM chọn **Gửi vào cổng SME**, sau đó tải lại cổng khách và đối chiếu nguyên văn với bản đã duyệt. Bước này chỉ duyệt nội dung tư vấn. Việc rà soát phiếu khách mới ở TC-18 không cấp quyền gửi tư vấn hay phê duyệt tín dụng. [Kiểm thử hồi quy](tests/test_recording_flows.py)
+
 <details>
 <summary>Thử riêng quy trình lập phiếu đã liên kết với hai vai trò và bốn tin</summary>
 

@@ -92,6 +92,17 @@ def prepare(t):
     spans=timing.spans.copy()
     tokens,_=iv.tokenize(''.join(masked),spans=spans)
     t.tokens=tokens
+    # Resolve a single, explicitly labelled payment date locally. A receipt,
+    # a reference date or a choice of dates still requires interpretation.
+    dates=[(j,x) for j,x in enumerate(tokens) if x['kind']=='date']
+    due_marker=None
+    if len(dates)==1 and not timing.updates and not timing.ambiguous:
+        j,token=dates[0]
+        clause=re.split(r'[.;!?\n]',token['prefix'])[-1]
+        if (re.search(r'\bhan thanh toan\s+(?:(?:la|ngay|on|is)\s+)*$',clause)
+                and not deadlines.RECEIPT.search(clause)
+                and not re.search(r'\b(?:not|khong|chua|might|maybe|possibly|hoac|chua ro|du kien)\b',clause)):
+            due_marker='V'+str(j)
     shop=t.shop=shop_sales.extract(z,spans,tokens,old)
     plan=t.budget=budget.extract(z,spans,tokens,old,exclude=shop.bindings)
     if shop.payroll:
@@ -148,7 +159,11 @@ def prepare(t):
         t.payload['budget'].update(confirmed=[],bindings={},derived={},clarify='')
         t.payload['timing']['reported']={}
     if not hypothetical and not integrity:
+        if due_marker:
+            t.payload['timing']['paymentDateMarker']=due_marker
         projected=f|plan.values|shop.values
+        if 'bill' in projected and 'dueRelative' in timing.updates and 'cash' not in projected:
+            t.payload['review']['priority']=['due','cash']
         t.payload['shop']=dict(bindings=shop.bindings,clarify=shop.clarify,monthlyPayroll=shop.payroll,
                                balanceRequested=shop.balance_query,parts=list(shop.parts))
         t.payload['canCalculate']=list(iv.derive(projected))
@@ -186,6 +201,9 @@ def validate(t,response):
         if marker=='none':continue
         if marker in seen or marker not in t.payload['markers'] or key not in iv.FIELDS:raise ValueError('marker')
         seen.add(marker)
+        if record and marker==t.payload.get('timing',{}).get('paymentDateMarker'):
+            if key not in iv.DATES:raise ValueError('unit')
+            continue
         if record and marker in shop.bindings:
             bound=shop.bindings[marker]
             if bound in shop_sales.CHANNELS or bound in ('salesOnly','pendingRevenue'):
@@ -219,7 +237,8 @@ def validate(t,response):
     # Optional exact-span extraction for a new line of work, with no lookup by case ID.
     if (2<=len(specialty)<=55 and len(specialty.split())<=7 and (' '+specialty+' ') in (' '+t.payload['query']+' ')
             and filtered(specialty)==specialty and not re.search(r'\d',specialty) and not re.search(r'\b(?:ten|dia chi|cong ty|so nha|goi la)\b',agent.norm(specialty))):
-        vals.setdefault('specialty',specialty.capitalize())
+        # Restore accents for normalized food-service descriptions in the local ledger.
+        vals.setdefault('specialty',{'ban do an':'Bán đồ ăn','do an':'Đồ ăn'}.get(specialty,specialty.capitalize()))
     if response.get('use','none')!='none' and not shop.payroll:
         vals.setdefault('purpose',{'stock':'Tiền hàng','operating':'Vận hành','investment':'Đầu tư','mixed':'Nhiều mục đích'}[response['use']])
     rel=response['relationship']
@@ -230,6 +249,9 @@ def validate(t,response):
     if t.candidates.get('backup')=='Chưa có phương án dự phòng' and not t.tokens and not response['entries']:
         vals={'backup':t.candidates['backup']} if 'backup' in accepted else {}
     if record:
+        due_marker=t.payload.get('timing',{}).get('paymentDateMarker')
+        if due_marker:
+            iv.assign(vals,'due',t.tokens[int(due_marker[1:])]['value'])
         for k,v in plan.values.items():iv.assign(vals,k,v)
         for k,v in shop.values.items():iv.assign(vals,k,v)
         if 'equipmentCost' in vals and ('bill' in vals or 'bill' in t.iv['facts']):
@@ -298,9 +320,17 @@ def validate(t,response):
         r'\b(?:tong (?:chi|du toan)|tien san co|von kha dung).{0,40}(?:bao nhieu|la may)\b',agent.norm(raw))))
     if lang.english() and '?' in text and re.search(r'\b(?:how much|what).{0,25}(?:total costs?|budget|usable funds|cash available|total expenses)\b',agent.norm(raw)):
         asks_known=True
+    asks_bill='?' in text and re.search(
+        r'\b(?:how much|what amount|what is the amount).{0,42}(?:owe|due|supplier|vendor|bill|pay)|'
+        r'\b(?:tra|thanh toan|tien hang).{0,30}bao nhieu\b',agent.norm(raw))
+    asks_known=asks_known or bool(asks_bill and 'bill' in f)
     if record and plan.clarify:
         if '[gap]' in text:raise ValueError('uncertain budget')
-        if '?' not in rendered:
+        if plan.clarify=='bill' and plan.supplier:
+            rendered=('What is the actual amount due to the supplier?' if lang.english() else
+                      'Bạn xác nhận số tiền thực tế phải trả nhà cung cấp là bao nhiêu?')
+            focus='bill'
+        elif '?' not in rendered:
             question={'cash':'Bạn dùng được bao nhiêu sau khi để riêng tiền dự phòng?',
                       'operatingBudget':'Khoản vận hành là cho cả giai đoạn hay tính theo tháng?',
                       'bill':'Khoản vận hành tính riêng hay đã nằm trong chi phí ban đầu?'}
@@ -311,7 +341,17 @@ def validate(t,response):
                 rendered+=' '+question.get(plan.clarify,'Could you confirm this amount?')
             else:
                 rendered+=' '+question.get(plan.clarify,'Bạn xác nhận lại số tiền cho khoản này được không?')
-    elif not hypothetical and not t.payload.get('integrityRequest') and 'gap' in calc and (plan.gap_query or asks_known or
+    elif record and 'bill' in f and 'cash' not in f and 'dueRelative' in vals and (
+            asks_known or '[bill]' not in text or focus not in ('due','timing') or
+            not re.search(r'\b(?:cash|available|funds|tien san co|co san|dung duoc)\b',agent.norm(text))):
+        # Keep both the amount and the relative deadline visible. Never use
+        # the machine clock to turn a week into a calendar day.
+        summary=('The payment of [bill] is due [dueRelative]. What is the exact due date, and how much cash will be available by then?'
+                 if lang.english() else 'Khoản phải trả là [bill], hạn [dueRelative]. Hạn cụ thể là ngày nào và đến lúc đó bạn có thể dùng bao nhiêu tiền?')
+        text=summary
+        rendered=re.sub(r'\[([a-zA-Z]+)\]',bind,summary)
+        focus='due'
+    elif not hypothetical and not t.payload.get('integrityRequest') and trial['marker']=='none' and 'gap' in calc and (plan.gap_query or asks_known or
             (record and ('bill' in plan.values or 'cash' in plan.values))):
         # A request for a calculation must yield the grounded result. Omit stale
         # requests for amounts already present, without accepting invented numbers.
@@ -332,7 +372,7 @@ def validate(t,response):
         # Display the accepted evidence even if the model omits the correction.
         for exact,k in deadlines.RELATIVE.items():
             if k not in vals:continue
-            if '['+k+']' not in text:
+            if lang.shown(k,vals[k]) not in rendered:
                 prefix=('Payment is due ' if exact=='due' else 'Collection is expected ') if lang.english() else (
                     'Hạn thanh toán là ' if exact=='due' else 'Thời điểm dự thu là ')
                 rendered=prefix+lang.shown(k,vals[k])+'. '+rendered

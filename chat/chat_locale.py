@@ -42,10 +42,10 @@ hello hi thanks thank goodbye please help yes no not now next stop pause save su
 i my me we our you your they their the a an to this that these those it is are am was were do does did
 only currently at on of and but with or how why what which who would should can could may will might
 be have has had there here assume assuming if suppose instead either both than rather without about
-need needs want plan expect expects estimate estimated estimates know feel think suggest advice recommend
+need needs want wants owe plan expect expects estimate estimated estimates know feel think suggest advice recommend
 for after before first last end by during until later early earlier late delay delayed delays longer less
 more per each all too most already still now just as then in from under over than beyond within including
-business company shop store cafe coffee new open opening launch startup set up setup repair renovation
+business company shop store cafe coffee noodles books new open opening launch startup set up setup repair renovation
 small household household owner enterprise client customer buyer supplier vendor sell sales daily days
 family salary month months monthly weeks week date day today tomorrow yesterday date due deadline specific
 cost costs expenses bill bills goods stock inventory equipment goods order orders price purchase supplies
@@ -68,7 +68,8 @@ costlier fast faster timing market full cheaper cheaper cheapest better best sam
 explain clarify tell show list calculate check give identify compare provide assess prioritise prioritize
 correct correction corrects wrong meant mean really actual actually already available unknown uncertain
 agreed verbal written contract signed agreed evidence proof alternative record send draft asked details
-working liquidity source receipts supplier deferring fail fail late later agreed overdue transfer qr sales
+working liquidity source receipts supplier deferring fail fail late later agreed agrees overdue transfer qr sales
+original unchanged alone standalone also earlier earliest later sooner availability fund funded funding much
 discount percentage partial percent back until reason this another keep risk accept action actions
 """.split())
 
@@ -384,6 +385,7 @@ VALUES = {
     "Chưa có chứng từ xác định":"no confirmed supporting documents",
     "Hóa đơn":"invoice","Hợp đồng":"contract","Phiếu đối soát":"reconciliation statement",
     "Tiền hàng":"goods","Vận hành":"operations","Đầu tư":"investment","Nhiều mục đích":"mixed purposes",
+    "Ban do an":"food sales","Do an":"food","Bán đồ ăn":"food sales","Đồ ăn":"food",
     "Ăn uống":"food and beverage","Bán lẻ":"retail","Dịch vụ":"services","Vận tải":"transport",
     "Hộ kinh doanh":"household business","Doanh nghiệp":"enterprise",
     "phù hợp theo mô phỏng":"feasible in the simulation",
@@ -562,6 +564,7 @@ def public_turn(result, financials=None):
         if re.fullmatch(r'instalment\d+',k):
             return "Instalment "+k[len("instalment"):]
         prefixes={"doc":"Document to check","product":"Product","fit":"Standalone feasibility",
+                  "draw":"Modeled funding date","repay":"Modeled repayment date","term":"Days used",
                   "cap":"Simulated amount","cost":"Total cost"}
         key=re.sub(r'\d+$', '', k)
         if key in prefixes and k!=key:

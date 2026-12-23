@@ -33,6 +33,7 @@ MONTHLY=re.compile(r'(?:/ *thang|\b(?:moi|mot|hang) thang\b)')
 GAP_QUERY=re.compile(r'\b(?:thieu|hut bao nhieu|chenh lech|tinh giup|tinh lai|can bu|con phai bu|bao nhieu nua)\b')
 OVERLAP=re.compile(r'\b(?:da gom|bao gom|da tinh ca|trong do|tinh ca|tinh chung|tron goi|gom ca)\b')
 AMBIGUOUS=re.compile(r'\b(?:hoac|hay la|chua chot|chua ro|khong ro|khong chac|co le|khong biet)\b')
+SUPPLIER_BILL=re.compile(r'\b(?:phai tra (?:tien (?:cho )?)?(?:nha cung cap|ncc)|tra tien hang)(?: la| khoang)?$')
 
 @dataclass
 class Plan:
@@ -42,6 +43,7 @@ class Plan:
     clarify:str=''
     gap_query:bool=False
     prospective:bool=False
+    supplier:bool=False
 
 def classify(left,right):
     """Only bind a uniquely labelled amount. Never infer by the order of numbers."""
@@ -86,7 +88,7 @@ def extract(z,spans,tokens,old,*,exclude=()):
     startup=bool(SETUP.search(z) or OPS.search(z) or GROSS.search(z) or RESERVE.search(z) or
         FUTURE.search(z) or 'sinh hoat' in z or 'luong' in z or 'setupCost' in f or 'savings' in f or
         TOTAL.search(z) and USABLE.search(z) or 'dung duoc' in z)
-    if not startup:return plan
+    if not startup and not re.search(r'\b(?:nha cung cap|ncc|tra tien hang)\b',z):return plan
     for ix,(a,b,marker) in enumerate(amounts):
         if marker in exclude:continue
         prev=z[amounts[ix-1][1] if ix else 0:a]
@@ -97,7 +99,21 @@ def extract(z,spans,tokens,old,*,exclude=()):
         right=re.split(r'[.,;!?+\n]|\b(?:va|nhung|nen|thi|con lai|cong them|cong voi|cong)\b',after)[0].strip()
         if re.search(r'\bneu (?:toi |minh )?vay,\s*[^.;!?]*$',prev):
             left='neu vay '+left
-        key=classify(left,right)
+        # A vendor's explicitly stated demand is a bill, not a request to
+        # borrow or a sale. Leave uncertain amounts and ranges unassigned.
+        supplier=SUPPLIER_BILL.search(left)
+        if plan.supplier and plan.clarify=='bill' and re.fullmatch(r'\s*(?:hoac|hay la|to|[-–])\s*',prev):
+            plan.bindings[marker]='bill'
+            continue
+        if supplier and not REQUEST.search(left) and not re.search(
+                r"\b(?:khong|chua|not|never|might|maybe|already|da tra|da thanh toan|khoan thu|khach hang|ben mua)\b",left):
+            plan.supplier=True
+            if AMBIGUOUS.search(left+' '+right) or re.match(r'(?:to\s+\d|[-–]\s*\d|per |moi |/)',right):
+                plan.clarify='bill'
+            key='bill'
+        else:
+            if not startup:continue
+            key=classify(left,right)
         if re.search(r'\b(?:nen |chi )?con\s*$',left) and RESERVE.search(z) and GROSS.search(z):key='cash'
         if not key:continue
         if key=='futurePayment':

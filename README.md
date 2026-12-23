@@ -486,6 +486,8 @@ Open **SME portfolio → SME1339 → AI chat** as `rm`. Use the original VPBank-
 
 **Why it is right.** A linked schedule can support a preliminary simulation even when supporting records are incomplete. The RM can challenge the evidence and test a non-credit solution before giving advice. [Shared RM chat](tests/test_desk.py) · [Five-step analysis](tests/test_journey.py)
 
+**Verify approval and delivery.** After the last answer, choose **Draft advice** as `rm`. Read the draft and check the figures and assumptions. **Approve advice** stays disabled until the RM checks the confirmation box. Approve the text, then check in a separate `sme1339` session that the advice is still private. Select **Send to SME portal** as RM and refresh the owner’s portal. The delivered text must match the approved draft. This approves the wording only. Completing a new customer's form review in TC-18 cannot authorize delivery or credit. [Regression tests](tests/test_recording_flows.py)
+
 <details>
 <summary>Separate linked intake test with two roles and four messages</summary>
 

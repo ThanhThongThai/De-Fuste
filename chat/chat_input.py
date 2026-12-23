@@ -39,6 +39,7 @@ def _units(z):
 # Keep the sensitive input allowlist downstream of this normalisation. A recognised
 # word indicates its role, never a value, customer identifier or invented date.
 _SME = [
+    (r"(?:i|we) (?:sell|serve) (?:noodles|meals|food|sandwiches|soup|snacks)", "ban do an"),
     (r"no (?:current |existing |outstanding |other |monthly )*(?:debt|debts|loans?|repayments?)|"
      r"(?:do not|don't) have (?:any )?(?:current |existing |outstanding )*(?:debts?|loans?)", "khong co no"),
     (r"no (?:cafe |business )?(?:revenue|sales)(?: yet)?", "chua co doanh thu"),
@@ -56,6 +57,11 @@ _SME = [
     (r"(?:verbal|oral) (?:agreement|confirmation|promise)|verbally", "xac nhan bang loi"),
     (r"(?:supplier|vendor) (?:has )?(?:just )?(?:agreed to|confirmed|granted|allowed) (?:a |an )?(?=\d+)", "nha cung cap dong y cho lui "),
     (r"(?:supplier|vendor) (?:has )?(?:not agreed|refused|declined)", "nha cung cap khong dong y cho lui"),
+    # Keep the direction before privacy filtering. "Wants to pay me" is the
+    # opposite of a request for payment, so require the amount immediately.
+    (r"(?:supplier|vendor) (?:wants|requests|demands|is asking for|asks for|requires) (?:payment of )?(?=\d)|"
+     r"(?:i|we) owe (?:my |our |the |a )?(?:supplier|vendor)(?= \d)", "phai tra nha cung cap "),
+    (r"(?:supplier|vendor) (?:wants to pay|owes|will pay) (?:me|us)", "khoan thu"),
     (r"goods payment|pay (?:the |my )?(?:supplier|vendor)|supplier payment|pay for goods", "tra tien hang"),
     (r"payment deadline|deadline|payment is due|due date", "han thanh toan"),
     (r"correction|actually|i meant", "dinh chinh"),

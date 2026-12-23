@@ -27,6 +27,11 @@ const language = (() => {
       return value.split(name).map(toEnglish).join(name)
     }
     const clean = copy.replace(/\s+/g,' ')
+    const gap=/^Thiếu ([\d.]+) đ cho đợt chi\.(?: Mức muốn vay (cao|thấp) hơn ([\d.]+) đ\.)?$/.exec(clean)
+    if(gap) {
+      const difference=gap[2]?' The requested amount is '+formatNumbers(gap[3])+' VND '+(gap[2]==='cao'?'higher':'lower')+'.':''
+      return value.replace(copy,'Provisional payment gap of '+formatNumbers(gap[1])+' VND.'+difference)
+    }
     // The checklist can contain any subset of fields, in priority order.
     const list=/^(Cần làm rõ thêm về|Có thể bổ sung sau về) (.+)\.$/.exec(clean)
     if (list) {
